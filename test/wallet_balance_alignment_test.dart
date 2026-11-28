@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:libwallet/libwallet.dart' show Network, NetworkType, Asset;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tibaneapp/constants/solana_constants.dart';
 import 'package:tibaneapp/l10n/gen/app_localizations.dart';
 import 'package:tibaneapp/screens/wallet/wallet_dashboard.dart';
@@ -147,6 +148,113 @@ TokenHolding _chiefPussy(int raw, {double? valueUsd}) => TokenHolding(
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('balance privacy masks wallet amounts and persists on reopen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final holdings = [_chiefPussy(2000000, valueUsd: 4.25)];
+    await _pumpDashboard(tester, holdings: holdings, change: 8);
+    final headline = find.byKey(const Key('wallet-total-balance'));
+    final headlineTap = tester.widget<InkWell>(headline);
+    expect(headlineTap.splashFactory, NoSplash.splashFactory);
+    expect(headlineTap.highlightColor, Colors.transparent);
+    final faces = find.byKey(const Key('wallet-hidden-balance-faces'));
+    final search = find.byKey(const Key('wallet-token-search'));
+    final token = find.byKey(ValueKey('wallet-coin-$chiefPussyMint'));
+    final originalPositions = [
+      headline,
+      search,
+      token,
+    ].map(tester.getRect).toList();
+    expect(find.text(r'$104.25'), findsOneWidget);
+    expect(find.text('1.0425 SOL'), findsOneWidget);
+    expect(find.text(r'$4.25'), findsOneWidget);
+
+    await tester.tap(headline);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Row>(faces).children.length,
+      9,
+    ); // Five faces, four gaps.
+    expect(find.bySemanticsLabel(r'$104.25'), findsNothing);
+    expect(find.bySemanticsLabel('1.0425 SOL'), findsNothing);
+    expect(find.bySemanticsLabel(r'$4.25'), findsNothing);
+    expect(find.bySemanticsLabel('2.0000'), findsNothing);
+    expect(
+      find.descendant(of: token, matching: find.text('******')),
+      findsNWidgets(2),
+    );
+    expect([headline, search, token].map(tester.getRect), originalPositions);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pumpDashboard(tester, holdings: holdings);
+    expect(faces, findsOneWidget);
+    await tester.tap(headline);
+    await tester.pumpAndSettle();
+    expect(faces, findsNothing);
+    expect(find.text(r'$104.25'), findsOneWidget);
+    expect(find.text(r'$4.25'), findsOneWidget);
+  });
+
+  testWidgets(
+    'coin list hides spam, supports overrides and isolates networks',
+    (tester) async {
+      final wallet = _Wallet();
+      final holdings = [
+        _chiefPussy(1000000, valueUsd: 2),
+        TokenHolding(
+          mint: 'test-spam-mint',
+          symbol: 'DROP',
+          name: 'Claim airdrop now',
+          balance: BigInt.one,
+          decimals: 0,
+          uiBalance: 1,
+        ),
+      ];
+      await _pumpDashboard(tester, fixtureWallet: wallet, holdings: holdings);
+      final menu = find.byKey(const Key('wallet-hide-coins'));
+      Finder checkbox(String mint) => find.descendant(
+        of: find.byKey(ValueKey('wallet-coin-$mint')),
+        matching: find.byType(Checkbox),
+      );
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('DROP'), findsNothing);
+      expect(find.text('ChiefPussy'), findsOneWidget);
+      expect(find.text('Hide coins (1)'), findsOneWidget);
+      await tap(menu);
+      final spam = checkbox('test-spam-mint');
+      final chief = checkbox(chiefPussyMint);
+      expect(tester.widget<Checkbox>(spam).value, isTrue);
+      expect(tester.widget<Checkbox>(chief).value, isFalse);
+      await tap(spam);
+      await tap(chief);
+      expect(find.text('Hide coins (1)'), findsOneWidget);
+      await tap(menu);
+      expect(find.text('DROP'), findsOneWidget);
+      expect(find.text('ChiefPussy'), findsNothing);
+      expect(find.text(r'$102.00'), findsOneWidget);
+
+      wallet.switchChain('devnet');
+      await tester.pumpAndSettle();
+      expect(find.text('DROP'), findsNothing);
+      expect(find.text('ChiefPussy'), findsOneWidget);
+      wallet.switchChain('mainnet');
+      await tester.pumpAndSettle();
+      expect(find.text('DROP'), findsOneWidget);
+      expect(find.text('ChiefPussy'), findsNothing);
+    },
+  );
+
   testWidgets('wallet search opens focused and finds a token by ticker', (
     tester,
   ) async {
@@ -272,7 +380,9 @@ void main() {
             matching: find.textContaining(RegExp(r'^[+-][0-9.]+%$')),
           );
           final total = find.byKey(const Key('wallet-total-balance'));
-          final totalText = tester.widget<Text>(total);
+          final totalText = tester.widget<Text>(
+            find.descendant(of: total, matching: find.byType(Text)),
+          );
           expect(
             totalText.style!.fontSize,
             closeTo(

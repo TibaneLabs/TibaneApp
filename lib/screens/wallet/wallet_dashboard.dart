@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:libwallet/libwallet.dart' show Asset, NetworkType;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/solana_constants.dart';
 import '../../l10n/l10n.dart';
@@ -34,9 +38,69 @@ class WalletDashboard extends StatefulWidget {
 }
 
 class _WalletDashboardState extends State<WalletDashboard> {
+  static const _balancePrivacyKey = 'wallet.dashboard.balance_hidden';
+  static const _balanceMask = '******';
+  static final _promotionalName = RegExp(
+    r'https?://|www\.|\b(?:claim|visit|redeem)\b.*\b(?:reward|airdrop|bonus|now)\b',
+    caseSensitive: false,
+  );
+
   LibwalletBackend? _catalogBackend;
   String? _catalogChain;
   Future<Set<String>>? _verifiedTokens;
+  SharedPreferences? _prefs;
+  bool _balancesHidden = true;
+  bool _preferencesReady = false;
+  String? _visibilityScope;
+  String? _editingScope;
+  final _visibilityOverrides = <String, Set<String>>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPreferences());
+  }
+
+  Future<void> _loadPreferences() async {
+    SharedPreferences? prefs;
+    var hidden = false;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      hidden = prefs.getBool(_balancePrivacyKey) ?? false;
+    } catch (error) {
+      debugPrint(
+        'Could not load wallet display preferences: ${error.runtimeType}',
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _prefs = prefs;
+      _balancesHidden = hidden;
+      _preferencesReady = true;
+    });
+  }
+
+  void _toggleBalancePrivacy() {
+    setState(() {
+      _balancesHidden = !_balancesHidden;
+    });
+    final prefs = _prefs;
+    if (prefs != null) {
+      unawaited(
+        _savePreference(prefs.setBool(_balancePrivacyKey, _balancesHidden)),
+      );
+    }
+  }
+
+  Future<void> _savePreference(Future<bool> save) async {
+    try {
+      await save;
+    } catch (error) {
+      debugPrint(
+        'Could not save wallet display preference: ${error.runtimeType}',
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,12 +140,57 @@ class _WalletDashboardState extends State<WalletDashboard> {
   ) {
     final l10n = context.l10n;
     final net = wallet.libwallet.currentNetwork;
+    final scope =
+        'wallet.dashboard.coins.${wallet.kind.name}.${wallet.publicKey ?? wallet.libwallet.accountId ?? ''}.${net?.type.name}.${net?.chainId}';
+    if (_visibilityScope != scope) {
+      _visibilityScope = scope;
+      _editingScope = null;
+    }
+    final editing = _editingScope == scope;
+    final overrides =
+        _visibilityOverrides[scope] ??
+        _prefs?.getStringList(scope)?.toSet() ??
+        {};
     final displayTokens = _displayTokens(
       wallet,
       store.holdings,
       nativeSolHolding: store.nativeSolHolding,
     );
-    final visibleTokens = displayTokens.where(_shouldShowTokenRow).toList();
+    final verified = net?.type == NetworkType.evm
+        ? verifiedTokens.map((address) => address.toLowerCase()).toSet()
+        : verifiedTokens;
+    String mintKey(TokenHolding holding) => net?.type == NetworkType.evm
+        ? holding.mint.toLowerCase()
+        : holding.mint;
+    bool isHidden(TokenHolding holding) {
+      final key = mintKey(holding);
+      if (overrides.contains('+$key')) return true;
+      if (overrides.contains('-$key')) return false;
+      return _shouldAutoHide(holding, verified: verified.contains(key));
+    }
+
+    void setHidden(TokenHolding holding, bool hidden) {
+      final key = mintKey(holding);
+      final next = {...overrides}
+        ..remove('+$key')
+        ..remove('-$key')
+        ..add('${hidden ? '+' : '-'}$key');
+      setState(() => _visibilityOverrides[scope] = next);
+      final prefs = _prefs;
+      if (prefs != null) {
+        unawaited(_savePreference(prefs.setStringList(scope, next.toList())));
+      }
+    }
+
+    final rows = displayTokens.where(
+      (holding) =>
+          holding.mint.endsWith('.NATIVE') || holding.balance > BigInt.zero,
+    );
+    final visibleTokens = <TokenHolding>[];
+    final hiddenTokens = <TokenHolding>[];
+    for (final holding in rows) {
+      (isHidden(holding) ? hiddenTokens : visibleTokens).add(holding);
+    }
 
     return RefreshIndicator(
       // Pull-to-refresh: the store forces fresh balances + on-chain SPL
@@ -167,32 +276,69 @@ class _WalletDashboardState extends State<WalletDashboard> {
                 final totalStyle = context.textTheme.displaySmall;
                 return Column(
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        nativeFiatUnknown
-                            ? '--'
-                            : '\$${totalUsd.toStringAsFixed(2)}',
+                    Tooltip(
+                      message: _balancesHidden
+                          ? l10n.dashboardShowBalances
+                          : l10n.dashboardHideBalances,
+                      child: InkWell(
                         key: const Key('wallet-total-balance'),
-                        style: totalStyle?.copyWith(
-                          fontSize: (totalStyle.fontSize ?? 36) * 1.38 * 1.15,
-                          fontWeight: FontWeight.w700,
-                          height: 1,
+                        borderRadius: BorderRadius.circular(8),
+                        splashFactory: NoSplash.splashFactory,
+                        highlightColor: Colors.transparent,
+                        onTap: _preferencesReady ? _toggleBalancePrivacy : null,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: _BalancePrivacySlot(
+                            hidden: _balancesHidden,
+                            mask: _PrivateBalanceFaces(
+                              color: totalStyle?.color ?? TibaneColors.text,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                nativeFiatUnknown
+                                    ? '--'
+                                    : '\$${totalUsd.toStringAsFixed(2)}',
+                                style: totalStyle?.copyWith(
+                                  fontSize:
+                                      (totalStyle.fontSize ?? 36) * 1.38 * 1.15,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                     if (totalInSol != null) ...[
-                      Text(
-                        '${totalInSol.toStringAsFixed(4)} SOL',
-                        style: monoStyle(
-                          fontSize: 13,
-                          color: TibaneColors.textMuted,
+                      _BalancePrivacySlot(
+                        hidden: _balancesHidden,
+                        mask: Text(
+                          _balanceMask,
+                          style: monoStyle(
+                            fontSize: 13,
+                            color: TibaneColors.textMuted,
+                          ),
+                        ),
+                        child: Text(
+                          '${totalInSol.toStringAsFixed(4)} SOL',
+                          style: monoStyle(
+                            fontSize: 13,
+                            color: TibaneColors.textMuted,
+                          ),
                         ),
                       ),
                     ],
                     if (performance != null) ...[
                       const SizedBox(height: 8),
-                      _PortfolioPerformanceLine(performance: performance),
+                      _BalancePrivacySlot(
+                        hidden: _balancesHidden,
+                        mask: const Text(_balanceMask),
+                        child: _PortfolioPerformanceLine(
+                          performance: performance,
+                        ),
+                      ),
                     ],
                   ],
                 );
@@ -265,157 +411,209 @@ class _WalletDashboardState extends State<WalletDashboard> {
           ),
           const SizedBox(height: 10),
 
+          if (visibleTokens.isEmpty && hiddenTokens.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  l10n.dashboardNoTokens,
+                  style: const TextStyle(color: TibaneColors.textMuted),
+                ),
+              ),
+            ),
           ...[
-            if (visibleTokens.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: Text(
-                    l10n.dashboardNoTokens,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+            for (final h in visibleTokens) (holding: h, hidden: false),
+            (holding: null, hidden: false),
+            if (editing)
+              for (final h in hiddenTokens) (holding: h, hidden: true),
+          ].map((row) {
+            final h = row.holding;
+            if (h == null) {
+              return Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('wallet-hide-coins'),
+                  onPressed: _preferencesReady
+                      ? () => setState(
+                          () => _editingScope = editing ? null : scope,
+                        )
+                      : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: TibaneColors.textDim,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l10n.dashboardHideCoins(hiddenTokens.length),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        editing ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                      ),
+                    ],
                   ),
                 ),
-              )
-            else
-              ...visibleTokens.map((h) {
-                final isNativeRow = h.mint.endsWith('.NATIVE');
-                final isSolanaNative =
-                    isNativeRow && net?.type == NetworkType.solana;
-                // Defer to TokenIcon's wsolMint → sol.png branch for
-                // Solana so it matches every other surface that shows
-                // SOL. Other networks fall back to the bundled brand
-                // logo since TokenIcon has no equivalent shortcut for
-                // them.
-                final assetPath = isNativeRow && !isSolanaNative && net != null
-                    ? networkLogoAsset(net)
-                    : null;
-                final isEvmNative = isNativeRow && net?.type == NetworkType.evm;
-                VoidCallback? openDetails;
-                if (isSolanaNative) {
-                  openDetails = () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          TokenDetailScreen(mint: wsolMint, initialHolding: h),
-                    ),
-                  );
-                } else if (isEvmNative) {
-                  openDetails = () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => TokenDetailScreen.native(
-                        holding: h,
-                        nativeAssetPath: assetPath,
+              );
+            }
+            final isNativeRow = h.mint.endsWith('.NATIVE');
+            final isSolanaNative =
+                isNativeRow && net?.type == NetworkType.solana;
+            // Defer to TokenIcon's wsolMint → sol.png branch for
+            // Solana so it matches every other surface that shows
+            // SOL. Other networks fall back to the bundled brand
+            // logo since TokenIcon has no equivalent shortcut for
+            // them.
+            final assetPath = isNativeRow && !isSolanaNative && net != null
+                ? networkLogoAsset(net)
+                : null;
+            final isEvmNative = isNativeRow && net?.type == NetworkType.evm;
+            VoidCallback? openDetails;
+            if (isSolanaNative) {
+              openDetails = () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      TokenDetailScreen(mint: wsolMint, initialHolding: h),
+                ),
+              );
+            } else if (isEvmNative) {
+              openDetails = () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => TokenDetailScreen.native(
+                    holding: h,
+                    nativeAssetPath: assetPath,
+                  ),
+                ),
+              );
+            } else if (!isNativeRow) {
+              openDetails = () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      TokenDetailScreen(mint: h.mint, initialHolding: h),
+                ),
+              );
+            }
+            // The mint we hand to TokenIcon: for Solana-native, use
+            // wsolMint so the bundled sol.png wins; otherwise pass
+            // the row's mint untouched (synthetic `.NATIVE` sentinel
+            // for non-Solana native, real on-chain mint for SPL).
+            final iconMint = isSolanaNative ? wsolMint : h.mint;
+            final isVerified = verified.contains(
+              net?.type == NetworkType.evm ? iconMint.toLowerCase() : iconMint,
+            );
+            final roundedBalance = _roundedTokenBalance(h);
+            return Padding(
+              key: ValueKey('wallet-coin-${h.mint}'),
+              padding: const EdgeInsets.only(bottom: 6),
+              child: TibaneCard(
+                padding: const EdgeInsets.all(12),
+                onTap: editing ? () => setHidden(h, !row.hidden) : openDetails,
+                child: Row(
+                  children: [
+                    if (editing)
+                      Checkbox(
+                        value: row.hidden,
+                        onChanged: (value) => setHidden(h, value ?? false),
+                        activeColor: TibaneColors.orange,
+                        semanticLabel: h.symbol.isNotEmpty ? h.symbol : h.name,
                       ),
+                    TokenIcon(
+                      imageUrl: h.imageUrl,
+                      assetPath: assetPath,
+                      mint: iconMint,
+                      symbol: h.symbol.isNotEmpty ? h.symbol : h.name,
+                      size: 44.85,
                     ),
-                  );
-                } else if (!isNativeRow) {
-                  openDetails = () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          TokenDetailScreen(mint: h.mint, initialHolding: h),
-                    ),
-                  );
-                }
-                // The mint we hand to TokenIcon: for Solana-native, use
-                // wsolMint so the bundled sol.png wins; otherwise pass
-                // the row's mint untouched (synthetic `.NATIVE` sentinel
-                // for non-Solana native, real on-chain mint for SPL).
-                final iconMint = isSolanaNative ? wsolMint : h.mint;
-                final isVerified = net?.type == NetworkType.evm
-                    ? verifiedTokens.any(
-                        (address) =>
-                            address.toLowerCase() == iconMint.toLowerCase(),
-                      )
-                    : verifiedTokens.contains(iconMint);
-                final roundedBalance = _roundedTokenBalance(h);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: TibaneCard(
-                    padding: const EdgeInsets.all(12),
-                    onTap: openDetails,
-                    child: Row(
-                      children: [
-                        TokenIcon(
-                          imageUrl: h.imageUrl,
-                          assetPath: assetPath,
-                          mint: iconMint,
-                          symbol: h.symbol.isNotEmpty ? h.symbol : h.name,
-                          size: 44.85,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      h.symbol.isNotEmpty ? h.symbol : h.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 16.1,
-                                        color: TibaneColors.text,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isVerified) ...[
-                                    const SizedBox(width: 4),
-                                    const VerifiedTokenBadge(),
-                                  ],
-                                ],
-                              ),
-                              if (h.name.isNotEmpty && h.name != h.symbol)
-                                Text(
-                                  h.name,
-                                  style: monoStyle(
-                                    fontSize: 13.2,
-                                    color: TibaneColors.textMuted,
+                              Flexible(
+                                child: Text(
+                                  h.symbol.isNotEmpty ? h.symbol : h.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 16.1,
+                                    color: TibaneColors.text,
                                   ),
                                 ),
+                              ),
+                              if (isVerified) ...[
+                                const SizedBox(width: 4),
+                                const VerifiedTokenBadge(),
+                              ],
                             ],
                           ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
+                          if (h.name.isNotEmpty && h.name != h.symbol)
                             Text(
-                              h.balance > BigInt.zero &&
-                                      roundedBalance == '0.0000'
-                                  ? '<0.0001'
-                                  : roundedBalance,
-                              style: monoStyle(fontSize: 18.4),
-                            ),
-                            if (h.valueUsd != null)
-                              Text(
-                                '\$${h.valueUsd!.toStringAsFixed(2)}',
-                                style: monoStyle(
-                                  fontSize: 13.2,
-                                  color: TibaneColors.textMuted,
-                                ),
+                              h.name,
+                              style: monoStyle(
+                                fontSize: 13.2,
+                                color: TibaneColors.textMuted,
                               ),
-                          ],
+                            ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _tokenBalanceText(
+                          h.balance > BigInt.zero && roundedBalance == '0.0000'
+                              ? '<0.0001'
+                              : roundedBalance,
+                          monoStyle(fontSize: 18.4),
                         ),
+                        if (h.valueUsd != null)
+                          _tokenBalanceText(
+                            '\$${h.valueUsd!.toStringAsFixed(2)}',
+                            monoStyle(
+                              fontSize: 13.2,
+                              color: TibaneColors.textMuted,
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                );
-              }),
-          ],
+                  ],
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
   }
 
+  Widget _tokenBalanceText(String value, TextStyle style) =>
+      _BalancePrivacySlot(
+        hidden: _balancesHidden,
+        alignment: AlignmentDirectional.centerEnd,
+        reserveMaskWidth: true,
+        mask: Text(_balanceMask, style: style),
+        child: Text(value, style: style),
+      );
+
   String _roundedTokenBalance(TokenHolding holding) =>
       formatTokenAmount(holding.balance, holding.decimals, displayDecimals: 4);
 
-  bool _shouldShowTokenRow(TokenHolding holding) {
-    if (holding.mint.endsWith('.NATIVE')) return true;
-    if (holding.balance <= BigInt.zero) return false;
-    // Only hide residuals when both displayed values would round to zero.
-    // An unknown USD value does not mean the holding is worthless.
-    return holding.valueUsd?.toStringAsFixed(2) != '0.00' ||
-        _roundedTokenBalance(holding) != '0.0000';
+  bool _shouldAutoHide(TokenHolding holding, {required bool verified}) {
+    if (holding.mint.endsWith('.NATIVE')) return false;
+    if (holding.valueUsd?.toStringAsFixed(2) == '0.00' &&
+        _roundedTokenBalance(holding) == '0.0000') {
+      return true;
+    }
+    // A missing price alone is not evidence of spam.
+    return !verified &&
+        !commonTokens.any((token) => token.mint == holding.mint) &&
+        (holding.valueUsd ?? 0) < 0.01 &&
+        (_promotionalName.hasMatch(holding.name) ||
+            _promotionalName.hasMatch(holding.symbol));
   }
 
   /// Tokens to render in the Tokens tab. Always prepends a synthetic
@@ -651,6 +849,73 @@ class _WalletDashboardState extends State<WalletDashboard> {
       ),
     );
   }
+}
+
+class _BalancePrivacySlot extends StatelessWidget {
+  const _BalancePrivacySlot({
+    required this.hidden,
+    required this.mask,
+    required this.child,
+    this.alignment = AlignmentDirectional.center,
+    this.reserveMaskWidth = false,
+  });
+
+  final bool hidden;
+  final Widget mask;
+  final Widget child;
+  final AlignmentGeometry alignment;
+  final bool reserveMaskWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep the revealed layout, but don't paint it or expose it to VoiceOver.
+    return Stack(
+      alignment: alignment,
+      children: [
+        Visibility.maintain(
+          visible: !hidden,
+          child: ExcludeSemantics(excluding: hidden, child: child),
+        ),
+        if (reserveMaskWidth)
+          Visibility.maintain(
+            visible: hidden,
+            child: ExcludeSemantics(excluding: !hidden, child: mask),
+          )
+        else if (hidden)
+          Positioned.fill(
+            child: Align(
+              alignment: alignment,
+              child: FittedBox(fit: BoxFit.scaleDown, child: mask),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PrivateBalanceFaces extends StatelessWidget {
+  const _PrivateBalanceFaces({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      key: const Key('wallet-hidden-balance-faces'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < 5; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          SvgPicture.asset(
+            'assets/icons/wallet-balance-hidden.svg',
+            width: 30,
+            height: 30,
+            colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _PortfolioPerformanceLine extends StatelessWidget {

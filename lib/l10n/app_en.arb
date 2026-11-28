@@ -1126,6 +1126,14 @@
     }
   },
   "dashboardNoTokens": "No tokens yet",
+  "dashboardHideCoins": "Hide coins ({count})",
+  "@dashboardHideCoins": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "dashboardHideBalances": "Hide balances",
+  "dashboardShowBalances": "Show balances",
   "dashboardNoTransactions": "No transactions yet",
   "dashboardTxSent": "Sent",
   "dashboardTxReceived": "Received",
