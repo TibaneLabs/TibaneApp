@@ -12,6 +12,7 @@ import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../widgets/keyboard_safe_form.dart';
 import 'post_create_backup_screen.dart';
+import 'widgets/mpc_recovery_contact_fields.dart';
 
 /// Three-step creation flow for the in-app MPC wallet:
 ///   1. Collect email or phone (international format) → libwallet sends a
@@ -28,8 +29,6 @@ class InAppCreateScreen extends StatefulWidget {
 
 enum _Step { identifier, code, password, creating, backup }
 
-enum _IdMode { email, phone }
-
 class _InAppCreateScreenState extends State<InAppCreateScreen> {
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = PhoneController(
@@ -41,7 +40,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
   final _pwCtrl2 = TextEditingController();
 
   _Step _step = _Step.identifier;
-  _IdMode _mode = _IdMode.email;
+  MpcContactMode _mode = MpcContactMode.email;
   bool _busy = false;
   String? _error;
   double? _progress;
@@ -88,7 +87,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
   Future<void> _sendCode() async {
     final l10n = context.l10n;
     String identifier;
-    if (_mode == _IdMode.email) {
+    if (_mode == MpcContactMode.email) {
       identifier = _emailCtrl.text.trim();
       if (!identifier.contains('@')) {
         setState(() => _error = l10n.inappCreateErrInvalidEmail);
@@ -234,7 +233,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
     }
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.inappCreateTitle)),
       body: SafeArea(
         child: switch (_step) {
@@ -250,7 +249,8 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
 
   Widget _buildIdentifier() {
     final l10n = context.l10n;
-    final introFontSize = Theme.of(context).textTheme.bodyMedium?.fontSize ?? 14;
+    final introFontSize =
+        Theme.of(context).textTheme.bodyMedium?.fontSize ?? 14;
     const emphasis = TextStyle(fontWeight: FontWeight.w700);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -272,61 +272,25 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
             ],
           ),
           style: TextStyle(
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
             fontSize: introFontSize * 1.2,
             height: 1.4,
           ),
         ),
         const SizedBox(height: 20),
-        SegmentedButton<_IdMode>(
-          segments: [
-            ButtonSegment(
-              value: _IdMode.email,
-              label: Text(l10n.labelEmail),
-              icon: const Icon(Icons.alternate_email, size: 18),
-            ),
-            ButtonSegment(
-              value: _IdMode.phone,
-              label: Text(l10n.labelPhone),
-              icon: const Icon(Icons.phone_outlined, size: 18),
-            ),
-          ],
-          selected: {_mode},
-          onSelectionChanged: _busy
-              ? null
-              : (s) => setState(() {
-                  _mode = s.first;
-                  _error = null;
-                }),
+        MpcRecoveryContactFields(
+          mode: _mode,
+          email: _emailCtrl,
+          phone: _phoneCtrl,
+          enabled: !_busy,
+          onModeChanged: (mode) => setState(() {
+            _mode = mode;
+            _error = null;
+          }),
         ),
-        const SizedBox(height: 20),
-        if (_mode == _IdMode.email)
-          TextField(
-            controller: _emailCtrl,
-            enabled: !_busy,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(labelText: l10n.inappCreateEmailLabel),
-          )
-        else
-          PhoneFormField(
-            controller: _phoneCtrl,
-            enabled: !_busy,
-            countryButtonStyle: const CountryButtonStyle(
-              showDialCode: true,
-              showIsoCode: false,
-              showFlag: true,
-            ),
-            decoration: InputDecoration(labelText: l10n.labelPhoneNumber),
-            validator: PhoneValidator.compose([
-              PhoneValidator.required(context),
-              PhoneValidator.valid(context),
-            ]),
-          ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const Spacer(),
         _primaryButton(
@@ -349,7 +313,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
       children: [
         Text(
           introText,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 24),
         TextField(
@@ -362,7 +326,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const Spacer(),
         _primaryButton(
@@ -394,16 +358,16 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TibaneColors.warning.withValues(alpha: 0.12),
+              color: context.tibaneColors.warning.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: TibaneColors.warning.withValues(alpha: 0.4),
+                color: context.tibaneColors.warning.withValues(alpha: 0.4),
               ),
             ),
             child: Text(
               l10n.inappCreateLowerSecurityWarning,
-              style: const TextStyle(
-                color: TibaneColors.warning,
+              style: TextStyle(
+                color: context.tibaneColors.warning,
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -413,7 +377,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
         ],
         Text(
           l10n.inappCreatePasswordIntro,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 24),
         TextField(
@@ -442,11 +406,11 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
         const SizedBox(height: 20),
         Text(
           l10n.inappCreateKeygenNote,
-          style: const TextStyle(color: TibaneColors.textMuted, fontSize: 12),
+          style: TextStyle(color: context.tibaneColors.textMuted, fontSize: 12),
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         if (creating) ...[
@@ -454,7 +418,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
           const SizedBox(height: 8),
           Text(
             l10n.inappCreateGenerating,
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
             textAlign: TextAlign.center,
           ),
         ],
@@ -474,7 +438,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
     return FilledButton(
       onPressed: onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: TibaneColors.orange,
+        backgroundColor: context.tibaneColors.orange,
         foregroundColor: TibaneColors.black,
         padding: const EdgeInsets.symmetric(vertical: 14),
       ),

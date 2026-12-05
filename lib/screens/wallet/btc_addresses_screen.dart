@@ -21,12 +21,14 @@ class BtcAddressesScreen extends StatefulWidget {
   final String accountId;
   final String? networkId;
   final String networkName;
+  final String? baseAddress;
 
   const BtcAddressesScreen({
     super.key,
     required this.accountId,
     this.networkId,
     this.networkName = 'Bitcoin',
+    this.baseAddress,
   });
 
   @override
@@ -74,6 +76,7 @@ class _BtcAddressesScreenState extends State<BtcAddressesScreen> {
         _formats = results[1] as lw.AddressFormatsResult;
         _selectedFormatKind = null; // always start on best format
         _showNextUnused = false;
+        _error = null;
         _loading = false;
       });
     } catch (e) {
@@ -94,7 +97,9 @@ class _BtcAddressesScreenState extends State<BtcAddressesScreen> {
   /// Address currently shown to the user. Null while loading.
   String? get _displayedAddress {
     final sel = _selectedFormatKind;
-    if (sel == null) return _defaultAddress ?? _next?.address;
+    if (sel == null) {
+      return widget.baseAddress ?? _defaultAddress ?? _next?.address;
+    }
     final formats = _formats?.formats ?? const [];
     for (final f in formats) {
       if (f.kind == sel) return f.address;
@@ -141,32 +146,34 @@ class _BtcAddressesScreenState extends State<BtcAddressesScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.btcAddrTitleForNetwork(widget.networkName)),
       ),
       body: SafeArea(
         child: Builder(
           builder: (context) {
-            if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+            if (_loading && _displayedAddress == null) {
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
-            if (_error != null) {
+            if (_error != null && _displayedAddress == null) {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
               );
             }
             return RefreshIndicator(
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
@@ -244,8 +251,8 @@ class _AddressCard extends StatelessWidget {
           Text(
             networkName,
             key: const ValueKey('receive-network-title'),
-            style: const TextStyle(
-              color: TibaneColors.orange,
+            style: TextStyle(
+              color: context.tibaneColors.orange,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
@@ -268,7 +275,10 @@ class _AddressCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             label,
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 4),
           InkWell(
@@ -288,12 +298,12 @@ class _AddressCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     address,
-                    style: monoStyle(fontSize: 12),
+                    style: context.tibaneMono(fontSize: 12),
                     textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Icon(Icons.copy, size: 14, color: TibaneColors.textDim),
+                Icon(Icons.copy, size: 14, color: context.tibaneColors.textDim),
               ],
             ),
           ),
@@ -326,8 +336,8 @@ class _NextUnusedSection extends StatelessWidget {
       children: [
         Text(
           l10n.btcAddrReuseSafeForNetwork(networkName),
-          style: const TextStyle(
-            color: TibaneColors.textMuted,
+          style: TextStyle(
+            color: context.tibaneColors.textMuted,
             fontSize: 12,
             height: 1.35,
           ),
@@ -339,7 +349,7 @@ class _NextUnusedSection extends StatelessWidget {
           icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
           label: Text(l10n.btcAddrShowNextUnused),
           style: ElevatedButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: Colors.black,
             padding: const EdgeInsets.symmetric(vertical: 13),
             shape: RoundedRectangleBorder(
@@ -393,18 +403,24 @@ class _AddressRowCard extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                    style: context.tibaneMono(
+                      fontSize: 10,
+                      color: context.tibaneColors.textDim,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     address,
-                    style: monoStyle(fontSize: 12, color: TibaneColors.text),
+                    style: context.tibaneMono(
+                      fontSize: 12,
+                      color: context.tibaneColors.text,
+                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.copy, size: 18, color: TibaneColors.textMuted),
+            Icon(Icons.copy, size: 18, color: context.tibaneColors.textMuted),
           ],
         ),
       ),
@@ -477,7 +493,7 @@ class _FormatPicker extends StatelessWidget {
     final l10n = context.l10n;
     final selected = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -493,7 +509,7 @@ class _FormatPicker extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: TibaneColors.textDim,
+                    color: context.tibaneColors.textDim,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -503,8 +519,8 @@ class _FormatPicker extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 body,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   height: 1.45,
                 ),
               ),
@@ -584,17 +600,21 @@ class _Chip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: selected
-              ? TibaneColors.orange.withValues(alpha: 0.15)
-              : TibaneColors.darker,
+              ? context.tibaneColors.orange.withValues(alpha: 0.15)
+              : context.tibaneColors.inset,
           border: Border.all(
-            color: selected ? TibaneColors.orange : TibaneColors.border,
+            color: selected
+                ? context.tibaneColors.orange
+                : context.tibaneColors.border,
           ),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? TibaneColors.orange : TibaneColors.text,
+            color: selected
+                ? context.tibaneColors.orange
+                : context.tibaneColors.text,
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
           ),
@@ -614,24 +634,26 @@ class _WarningCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TibaneColors.warning.withValues(alpha: 0.08),
+        color: context.tibaneColors.warning.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: TibaneColors.warning.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: context.tibaneColors.warning.withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
-            color: TibaneColors.warning,
+            color: context.tibaneColors.warning,
             size: 18,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: TibaneColors.text,
+              style: TextStyle(
+                color: context.tibaneColors.text,
                 fontSize: 12,
                 height: 1.4,
               ),
@@ -653,24 +675,24 @@ class _InfoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TibaneColors.darker,
+        color: context.tibaneColors.inset,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: TibaneColors.border),
+        border: Border.all(color: context.tibaneColors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.info_outline,
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
             size: 16,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 12,
                 height: 1.4,
               ),
@@ -690,6 +712,9 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
-    style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+    style: context.tibaneMono(
+      fontSize: 10,
+      color: context.tibaneColors.textDim,
+    ),
   );
 }

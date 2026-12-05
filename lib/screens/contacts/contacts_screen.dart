@@ -82,11 +82,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
       builder: (ctx) {
         final l10n = ctx.l10n;
         return AlertDialog(
-          backgroundColor: TibaneColors.card,
+          backgroundColor: context.tibaneColors.card,
           title: Text(l10n.contactsDeleteTitle),
           content: Text(
             l10n.contactsDeleteBody(c.name),
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
           actions: [
             TextButton(
@@ -97,7 +97,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
                 l10n.actionDelete,
-                style: const TextStyle(color: TibaneColors.error),
+                style: TextStyle(color: context.tibaneColors.error),
               ),
             ),
           ],
@@ -124,7 +124,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.contactsTitle)),
       floatingActionButton: GradientButton(
         onPressed: _add,
@@ -135,8 +135,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
             if (_error != null) {
@@ -145,7 +147,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -159,10 +161,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.people_outline,
                         size: 48,
-                        color: TibaneColors.textDim,
+                        color: context.tibaneColors.textDim,
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -172,7 +174,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         l10n.contactsEmptyHint,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -219,9 +221,9 @@ class _ContactRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.account_circle_outlined,
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
             size: 22,
           ),
           const SizedBox(width: 12),
@@ -232,20 +234,26 @@ class _ContactRow extends StatelessWidget {
               children: [
                 Text(
                   contact.name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${contact.type} · $preview',
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textMuted,
+                  ),
                 ),
                 if (contact.memo.isNotEmpty)
                   Text(
                     contact.memo,
-                    style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                    style: context.tibaneMono(
+                      fontSize: 11,
+                      color: context.tibaneColors.textDim,
+                    ),
                   ),
               ],
             ),
@@ -266,7 +274,7 @@ class _ContactRow extends StatelessWidget {
           IconButton(
             tooltip: context.l10n.actionDelete,
             icon: const Icon(Icons.delete_outline, size: 18),
-            color: TibaneColors.error,
+            color: context.tibaneColors.error,
             onPressed: onDelete,
           ),
         ],
@@ -364,7 +372,7 @@ class _ContactEditScreenState extends State<_ContactEditScreen> {
     final l10n = context.l10n;
     final isNew = widget.initial == null;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(isNew ? l10n.contactsNewContact : l10n.contactsEditContact),
       ),
@@ -384,7 +392,7 @@ class _ContactEditScreenState extends State<_ContactEditScreen> {
                 enabled: !_busy,
                 autocorrect: false,
                 decoration: InputDecoration(labelText: l10n.labelAddress),
-                style: monoStyle(fontSize: 13),
+                style: context.tibaneMono(fontSize: 13),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -413,14 +421,14 @@ class _ContactEditScreenState extends State<_ContactEditScreen> {
                 const SizedBox(height: 12),
                 Text(
                   _error!,
-                  style: const TextStyle(color: TibaneColors.error),
+                  style: TextStyle(color: context.tibaneColors.error),
                 ),
               ],
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _busy ? null : _save,
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),

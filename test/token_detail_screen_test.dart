@@ -15,6 +15,7 @@ import 'package:tibaneapp/services/jupiter_service.dart';
 import 'package:tibaneapp/services/rpc_service.dart';
 import 'package:tibaneapp/services/uk_compliance_service.dart';
 import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
+import 'package:tibaneapp/services/wallet/wallet_portfolio.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
 import 'package:tibaneapp/widgets/gradient_button.dart';
@@ -81,6 +82,68 @@ class _Pools extends ChiefStakerApi {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final (chain, units, price, amountLabel, usdLabel, priceLabel) in [
+    ('bitcoin', 10000, 50800.0, '0.00010', r'$5.08', r'$50,800.00'),
+    ('ethereum', 5000000000000000, 2300.0, '0.0050', r'$11.50', r'$2,300.00'),
+  ]) {
+    testWidgets(
+      '$chain details keep the wallet precision and group USD prices',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final wallet = _Wallet();
+        final compliance = UkComplianceService();
+        addTearDown(wallet.dispose);
+        addTearDown(compliance.dispose);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<WalletService>.value(value: wallet),
+              ChangeNotifierProvider<UkComplianceService>.value(
+                value: compliance,
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('en'),
+              theme: TibaneTheme.darkTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: TokenDetailScreen.native(
+                holding: portfolioNativeHolding(
+                  chain,
+                  balance: BigInt.from(units),
+                  price: price,
+                  change: 3.45,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final amount = find.text(amountLabel);
+        final usd = find.text(usdLabel);
+        final pill = find.text('+3.45%');
+        final priceText = find.text(priceLabel);
+        expect(amount, findsOneWidget);
+        expect(usd, findsOneWidget);
+        expect(pill, findsOneWidget);
+        expect(priceText, findsOneWidget);
+        expect(
+          tester.getRect(amount).right,
+          lessThan(tester.getRect(usd).left),
+        );
+        expect(tester.getRect(usd).right, lessThan(tester.getRect(pill).left));
+        expect(
+          tester.widget<Text>(usd).style!.fontSize!,
+          lessThan(tester.widget<Text>(priceText).style!.fontSize!),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'token info shows market stats and routes Fee Sharing via staking',
@@ -178,10 +241,10 @@ void main() {
       expect(percentage.fontSize, 14.4);
       expect(percentage.fontWeight, FontWeight.w500);
       expect(
-        tester.widget<Text>(find.text(r'$157.8K')).style!.color,
+        tester.widget<Text>(find.text(r'$157.82K')).style!.color,
         TibaneColors.text,
       );
-      final capCard = find.widgetWithText(TibaneCard, r'$157.8K');
+      final capCard = find.widgetWithText(TibaneCard, r'$157.82K');
       final balanceCard = find.widgetWithText(TibaneCard, 'BALANCE');
       expect(
         tester.getSize(balanceCard).height,
@@ -202,7 +265,7 @@ void main() {
         TibaneColors.error,
       );
       expect(find.byType(VerifiedTokenBadge), findsOneWidget);
-      for (final value in [r'$157.8K', r'$0.00016272']) {
+      for (final value in [r'$157.82K', r'<$0.01']) {
         final card = find.widgetWithText(TibaneCard, value);
         expect(card, findsOneWidget);
         expect(tester.getSize(card), tester.getSize(capCard));
@@ -213,7 +276,7 @@ void main() {
       }
       expect(
         tester.getTopLeft(price).dy,
-        lessThan(tester.getTopLeft(find.text(r'$0.00016272')).dy),
+        lessThan(tester.getTopLeft(find.text(r'<$0.01')).dy),
       );
       expect(find.byIcon(Icons.attach_money), findsNothing);
       expect(find.byIcon(Icons.pie_chart), findsNothing);

@@ -245,7 +245,11 @@ void main() {
         await _tap(tester, l10n.inappUnlockSetupTitle);
         await _toBackupWarning(tester);
         expect(find.text(l10n.mpcActivationBackupWarningTitle), findsOneWidget);
-        expect(find.text(l10n.mpcActivationBackupWarningBody), findsOneWidget);
+        for (final paragraph in l10n.mpcActivationBackupWarningBody.split(
+          '\n\n',
+        )) {
+          expect(find.text(paragraph), findsOneWidget);
+        }
         expect(find.byType(TextField), findsNothing);
         final cancel = find.widgetWithText(TextButton, l10n.actionCancel);
         expect(

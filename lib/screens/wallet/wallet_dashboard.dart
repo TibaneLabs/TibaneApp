@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:libwallet/libwallet.dart' show Asset, NetworkType;
+import 'package:libwallet/libwallet.dart' show Asset, Network, NetworkType;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,7 +14,11 @@ import '../../services/balances_store.dart';
 import '../../services/jupiter_service.dart';
 import '../../services/portfolio_performance.dart';
 import '../../services/wallet/asset_network.dart';
+import '../../services/wallet/bitcoin_native_balance.dart';
 import '../../services/wallet/libwallet_backend.dart';
+import '../../services/wallet/swap_asset.dart';
+import '../../services/wallet/unified_account.dart';
+import '../../services/wallet/wallet_portfolio.dart';
 import '../../services/uk_compliance_service.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
@@ -22,43 +26,233 @@ import '../../widgets/network_logos.dart';
 import '../../widgets/tibane_card.dart';
 import '../../widgets/token_icon.dart';
 import '../../widgets/token_picker_tile.dart';
+import '../../widgets/wallet_error_display.dart';
 import '../swap_screen.dart';
 import '../token_detail_screen.dart';
 import '../token_search_screen.dart';
 import 'receive_screen.dart';
 import 'send_screen.dart';
+import 'widgets/account_switcher_view_model.dart';
 import 'widgets/wallet_action_button.dart';
 import '../../utils/context_extensions.dart';
+import '../../utils/asset_display.dart';
 
 class WalletDashboard extends StatefulWidget {
-  const WalletDashboard({super.key});
+  const WalletDashboard({super.key, this.portfolioReader});
+
+  @visibleForTesting
+  final WalletPortfolioReader? portfolioReader;
 
   @override
   State<WalletDashboard> createState() => _WalletDashboardState();
 }
 
-class _WalletDashboardState extends State<WalletDashboard> {
+class _WalletDashboardState extends State<WalletDashboard>
+    with WidgetsBindingObserver {
   static const _balancePrivacyKey = 'wallet.dashboard.balance_hidden';
   static const _balanceMask = '******';
+  static const _coinLineHeight = 1.36;
+  static const _portfolioInterval = Duration(seconds: 15);
+  static const _retrySeconds = [3, 6, 12, 15];
   static final _promotionalName = RegExp(
     r'https?://|www\.|\b(?:claim|visit|redeem)\b.*\b(?:reward|airdrop|bonus|now)\b',
     caseSensitive: false,
   );
 
   LibwalletBackend? _catalogBackend;
-  String? _catalogChain;
-  Future<Set<String>>? _verifiedTokens;
+  String? _catalogScope;
+  Future<Map<String, Set<String>>>? _verifiedTokens;
   SharedPreferences? _prefs;
   bool _balancesHidden = true;
   bool _preferencesReady = false;
   String? _visibilityScope;
   String? _editingScope;
   final _visibilityOverrides = <String, Set<String>>{};
+  final _portfolioPositions = <String, List<PortfolioPosition>>{};
+  final _portfolioSnapshots = <String, Map<String, List<PortfolioPosition>>>{};
+  final _portfolioFailures = <String>{};
+  final _portfolioScanned = <String>{};
+  WalletPortfolioReader? _portfolioReader;
+  WalletService? _portfolioWallet;
+  List<UnifiedAccount> _portfolioAccounts = const [];
+  Future<void>? _portfolioLoad;
+  String? _portfolioScope;
+  int _portfolioGeneration = 0;
+  bool _changingActionAccount = false;
+  Timer? _portfolioTimer;
+  int _portfolioRetries = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadPreferences());
+  }
+
+  void _bindPortfolio(
+    WalletService wallet,
+    AccountSwitcherGroup? group,
+    UnifiedAccount? focused,
+  ) {
+    final accounts = focused != null
+        ? [focused]
+        : group?.mainAccounts
+                  .where((a) => portfolioChains.contains(a.chain))
+                  .toList() ??
+              [];
+    final scope = group == null
+        ? null
+        : [
+            group.id,
+            if (focused != null) 'account:${focused.id}',
+            for (final a in accounts) '${a.id}:${a.networkId}:${a.address}',
+          ].join('|');
+    if (identical(wallet, _portfolioWallet) && scope == _portfolioScope) return;
+    if (!identical(wallet, _portfolioWallet)) {
+      _portfolioWallet?.swapCommittedTick.removeListener(_onPortfolioCommit);
+      _portfolioReader?.dispose();
+      _portfolioReader = null;
+      _portfolioWallet = wallet;
+      wallet.swapCommittedTick.addListener(_onPortfolioCommit);
+      _portfolioSnapshots.clear();
+    } else if (_portfolioScope case final previousScope?) {
+      if (_portfolioPositions.isNotEmpty) {
+        _portfolioSnapshots.remove(previousScope);
+        _portfolioSnapshots[previousScope] = Map.of(_portfolioPositions);
+        if (_portfolioSnapshots.length > 8) {
+          _portfolioSnapshots.remove(_portfolioSnapshots.keys.first);
+        }
+      }
+    }
+    _portfolioScope = scope;
+    _portfolioAccounts = accounts;
+    _portfolioGeneration++;
+    _portfolioLoad = null;
+    _portfolioPositions
+      ..clear()
+      ..addAll(_portfolioSnapshots.remove(scope) ?? const {});
+    _portfolioFailures.clear();
+    _portfolioScanned.clear();
+    _portfolioTimer?.cancel();
+    _portfolioRetries = 0;
+    if (accounts.isEmpty) return;
+    _portfolioReader ??=
+        widget.portfolioReader ?? WalletPortfolioReader(wallet.libwallet);
+    final generation = _portfolioGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && generation == _portfolioGeneration) {
+        unawaited(_refreshPortfolio());
+      }
+    });
+  }
+
+  void _onPortfolioCommit() => unawaited(_refreshPortfolio());
+
+  bool get _foreground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _portfolioTimer?.cancel();
+    if (state == AppLifecycleState.resumed) {
+      _portfolioRetries = 0;
+      unawaited(_refreshPortfolio());
+    }
+  }
+
+  void _schedulePortfolioRefresh() {
+    if (!mounted || !_foreground || _portfolioAccounts.isEmpty) return;
+    _portfolioTimer?.cancel();
+    final retry = _portfolioFailures.isNotEmpty;
+    if (!retry) _portfolioRetries = 0;
+    final delay = retry
+        ? Duration(seconds: _retrySeconds[_portfolioRetries])
+        : _portfolioInterval;
+    if (retry && _portfolioRetries < _retrySeconds.length - 1) {
+      _portfolioRetries++;
+    }
+    _portfolioTimer = Timer(delay, _onPortfolioCommit);
+  }
+
+  Future<void> _refreshPortfolio() {
+    final reader = _portfolioReader;
+    if (reader == null || _portfolioAccounts.isEmpty || !_foreground) {
+      return Future.value();
+    }
+    _portfolioTimer?.cancel();
+    final generation = _portfolioGeneration;
+    return _portfolioLoad ??= reader
+        .load(_portfolioAccounts, (account, read) {
+          if (!mounted || generation != _portfolioGeneration) return;
+          setState(() {
+            final complete = read.state == PortfolioReadState.complete;
+            if (read.state != PortfolioReadState.provisional) {
+              _portfolioScanned.add(account.id);
+            }
+            if (complete) _portfolioFailures.remove(account.id);
+            if (read.state == PortfolioReadState.partial) {
+              _portfolioFailures.add(account.id);
+            }
+            final previous = {
+              for (final position
+                  in _portfolioPositions[account.id] ??
+                      const <PortfolioPosition>[])
+                position.holding.mint: position,
+            };
+            final next = complete
+                ? <String, PortfolioPosition>{}
+                : {...previous};
+            for (final holding in read.holdings) {
+              final old = previous[holding.mint]?.holding;
+              final retainMetadata =
+                  read.state == PortfolioReadState.provisional && old != null;
+              final price = holding.priceUsd ?? old?.priceUsd;
+              next[holding.mint] = PortfolioPosition(
+                account,
+                retainMetadata || (holding.priceUsd == null && price != null)
+                    ? TokenHolding(
+                        mint: holding.mint,
+                        symbol: retainMetadata ? old.symbol : holding.symbol,
+                        name: retainMetadata ? old.name : holding.name,
+                        imageUrl: holding.imageUrl ?? old?.imageUrl,
+                        balance: holding.balance,
+                        decimals: holding.decimals,
+                        uiBalance: holding.uiBalance,
+                        priceUsd: price,
+                        valueUsd: price == null
+                            ? holding.valueUsd
+                            : holding.uiBalance * price,
+                        priceChange24h:
+                            holding.priceChange24h ??
+                            (holding.priceUsd == null
+                                ? old?.priceChange24h
+                                : null),
+                      )
+                    : holding,
+              );
+            }
+            if (read.holdings.isNotEmpty || complete) {
+              _portfolioPositions[account.id] = next.values.toList();
+            }
+          });
+        })
+        .whenComplete(() {
+          if (generation == _portfolioGeneration) {
+            _portfolioLoad = null;
+            _schedulePortfolioRefresh();
+          }
+        });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _portfolioTimer?.cancel();
+    _portfolioWallet?.swapCommittedTick.removeListener(_onPortfolioCommit);
+    _portfolioReader?.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPreferences() async {
@@ -108,23 +302,42 @@ class _WalletDashboardState extends State<WalletDashboard> {
     final store = context.watch<BalancesStore>();
     final backend = wallet.libwallet;
     final network = backend.currentNetwork;
+    final groups = walletAccountGroups(wallet, context.l10n.walletsMgmtUnnamed);
+    final group = network?.testNet == true
+        ? null
+        : activeWalletGroup(wallet, groups);
+    final focused = focusedAdditionalWalletAccount(wallet, group);
+    _bindPortfolio(wallet, group, focused);
     final chain = network == null
         ? null
         : '${network.type.name}.${network.chainId}';
-    if (_catalogBackend != backend || _catalogChain != chain) {
+    final catalogScope = group == null ? chain : 'portfolio';
+    if (_catalogBackend != backend || _catalogScope != catalogScope) {
       _catalogBackend = backend;
-      _catalogChain = chain;
-      _verifiedTokens = chain == null
+      _catalogScope = catalogScope;
+      _verifiedTokens = catalogScope == null
           ? null
-          : backend.verifiedCuratedTokenAddresses(network: chain);
+          : () async {
+              final keys = group != null
+                  ? ['solana.mainnet', 'evm.1']
+                  : [chain!];
+              final values = await Future.wait(
+                keys.map(
+                  (key) => backend.verifiedCuratedTokenAddresses(network: key),
+                ),
+              );
+              return Map.fromIterables(keys, values);
+            }();
     }
 
-    return FutureBuilder<Set<String>>(
+    return FutureBuilder<Map<String, Set<String>>>(
       future: _verifiedTokens,
       builder: (context, snapshot) => _buildDashboard(
         context,
         wallet,
         store,
+        group,
+        focused,
         snapshot.connectionState == ConnectionState.done
             ? snapshot.data ?? const {}
             : const {},
@@ -136,12 +349,22 @@ class _WalletDashboardState extends State<WalletDashboard> {
     BuildContext context,
     WalletService wallet,
     BalancesStore store,
-    Set<String> verifiedTokens,
+    AccountSwitcherGroup? group,
+    UnifiedAccount? focused,
+    Map<String, Set<String>> verifiedTokens,
   ) {
     final l10n = context.l10n;
     final net = wallet.libwallet.currentNetwork;
-    final scope =
-        'wallet.dashboard.coins.${wallet.kind.name}.${wallet.publicKey ?? wallet.libwallet.accountId ?? ''}.${net?.type.name}.${net?.chainId}';
+    final nativeBalanceUnavailable =
+        net != null &&
+        BitcoinNativeBalance.supports(net) &&
+        !wallet.assets.any(
+          (asset) => asset.isNative && assetBelongsToNetwork(asset, net),
+        );
+    final scope = group != null
+        ? 'wallet.dashboard.portfolio.coins.${group.storageId}'
+              '${focused == null ? '' : '.account.${focused.id}'}'
+        : 'wallet.dashboard.coins.${wallet.kind.name}.${wallet.publicKey ?? wallet.libwallet.accountId ?? ''}.${net?.type.name}.${net?.chainId}';
     if (_visibilityScope != scope) {
       _visibilityScope = scope;
       _editingScope = null;
@@ -151,22 +374,70 @@ class _WalletDashboardState extends State<WalletDashboard> {
         _visibilityOverrides[scope] ??
         _prefs?.getStringList(scope)?.toSet() ??
         {};
-    final displayTokens = _displayTokens(
-      wallet,
-      store.holdings,
-      nativeSolHolding: store.nativeSolHolding,
-    );
-    final verified = net?.type == NetworkType.evm
-        ? verifiedTokens.map((address) => address.toLowerCase()).toSet()
-        : verifiedTokens;
-    String mintKey(TokenHolding holding) => net?.type == NetworkType.evm
-        ? holding.mint.toLowerCase()
-        : holding.mint;
+    final portfolio = group == null
+        ? const <PortfolioAsset>[]
+        : mergePortfolioPositions([
+            for (final account in _portfolioAccounts) ...[
+              ...?_portfolioPositions[account.id],
+              if (!(_portfolioPositions[account.id]?.any(
+                    (p) => p.holding.mint.endsWith('.NATIVE'),
+                  ) ??
+                  false))
+                PortfolioPosition(
+                  account,
+                  portfolioNativeHolding(account.chain),
+                  available: false,
+                ),
+            ],
+          ]);
+    final portfolioByHolding = {for (final row in portfolio) row.holding: row};
+    final displayTokens =
+        group != null
+              ? portfolio.map((row) => row.holding).toList()
+              : [
+                  ..._displayTokens(
+                    wallet,
+                    store.holdings,
+                    nativeSolHolding: store.nativeSolHolding,
+                  ),
+                ]
+          ..sort((a, b) => (b.valueUsd ?? 0).compareTo(a.valueUsd ?? 0));
+    final solVerified = verifiedTokens['solana.mainnet'] ?? const <String>{};
+    final ethVerified = (verifiedTokens['evm.1'] ?? const <String>{})
+        .map((a) => a.toLowerCase())
+        .toSet();
+    final activeVerified =
+        verifiedTokens['${net?.type.name}.${net?.chainId}'] ?? const <String>{};
+    final activeNormalized = net?.type == NetworkType.evm
+        ? activeVerified.map((key) => key.toLowerCase()).toSet()
+        : activeVerified;
+    String mintKey(TokenHolding holding) =>
+        portfolioByHolding[holding]?.id ??
+        (net?.type == NetworkType.evm
+            ? holding.mint.toLowerCase()
+            : holding.mint);
+    bool isVerified(TokenHolding holding, {String? iconMint}) {
+      final row = portfolioByHolding[holding];
+      final mint = iconMint ?? holding.mint;
+      final isBuiltInNative = portfolioChains.any(
+        (chain) => holding.mint == portfolioNativeMint(chain),
+      );
+      if (isBuiltInNative && (row != null || net?.testNet != true)) return true;
+      return switch (row?.chain) {
+        'solana' => solVerified.contains(mint),
+        'ethereum' => ethVerified.contains(mint.toLowerCase()),
+        null => activeNormalized.contains(
+          net?.type == NetworkType.evm ? mint.toLowerCase() : mint,
+        ),
+        _ => false,
+      };
+    }
+
     bool isHidden(TokenHolding holding) {
       final key = mintKey(holding);
       if (overrides.contains('+$key')) return true;
       if (overrides.contains('-$key')) return false;
-      return _shouldAutoHide(holding, verified: verified.contains(key));
+      return _shouldAutoHide(holding, verified: isVerified(holding));
     }
 
     void setHidden(TokenHolding holding, bool hidden) {
@@ -195,10 +466,13 @@ class _WalletDashboardState extends State<WalletDashboard> {
     return RefreshIndicator(
       // Pull-to-refresh: the store forces fresh balances + on-chain SPL
       // discovery + a tx-history backfill sweep, then reloads holdings + tx.
-      onRefresh: store.refresh,
-      color: TibaneColors.orange,
+      onRefresh: () async {
+        await Future.wait([store.refresh(), _refreshPortfolio()]);
+      },
+      color: context.tibaneColors.orange,
       child: ListView(
         padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Total portfolio balance from the current native position and
           // non-native token holdings.
@@ -221,17 +495,32 @@ class _WalletDashboardState extends State<WalletDashboard> {
                   (sum, a) => sum + (a.fiatAmount?.toDouble() ?? 0),
                 );
                 final nativeSol = store.nativeSolHolding;
-                final nativeHolding = displayTokens.firstOrNull;
+                final nativeHolding = displayTokens
+                    .where((holding) => holding.mint.endsWith('.NATIVE'))
+                    .firstOrNull;
                 final nativeFiat =
                     nativeHolding?.valueUsd ??
                     (wallet.libwallet.currentNetwork?.type == NetworkType.solana
                         ? nativeSol?.valueUsd
                         : null) ??
                     libwalletNativeFiat;
+                final partial =
+                    group != null &&
+                    (_portfolioFailures.isNotEmpty ||
+                        _portfolioAccounts.any(
+                          (a) => !_portfolioScanned.contains(a.id),
+                        ) ||
+                        portfolio.any(
+                          (row) =>
+                              row.holding.balance > BigInt.zero &&
+                              row.holding.valueUsd == null,
+                        ));
                 final nativeFiatUnknown =
-                    nativeHolding != null &&
-                    nativeHolding.uiBalance > 0 &&
-                    nativeHolding.valueUsd == null;
+                    group == null &&
+                    (nativeBalanceUnavailable ||
+                        (nativeHolding != null &&
+                            nativeHolding.uiBalance > 0 &&
+                            nativeHolding.valueUsd == null));
                 // Sum every non-native displayed token's USD value. On
                 // Solana these are the Jupiter holdings; on EVM/BTC they
                 // are the libwallet asset rows — keeping the headline in
@@ -239,8 +528,21 @@ class _WalletDashboardState extends State<WalletDashboard> {
                 final tokensFiat = displayTokens
                     .where((h) => !h.mint.endsWith('.NATIVE'))
                     .fold<double>(0, (sum, h) => sum + (h.valueUsd ?? 0));
-                final totalUsd = nativeFiat + tokensFiat;
-                final performance = nativeFiatUnknown
+                final totalUsd = group != null
+                    ? portfolio.fold<double>(
+                        0,
+                        (sum, row) => sum + (row.holding.valueUsd ?? 0),
+                      )
+                    : nativeFiat + tokensFiat;
+                final performance = group != null
+                    ? calculatePortfolioPerformance24h([
+                        for (final row in portfolio)
+                          PortfolioPosition24h(
+                            currentValueUsd: row.holding.valueUsd ?? 0,
+                            percentChange24h: row.holding.priceChange24h,
+                          ),
+                      ], allowPartial: true)
+                    : nativeFiatUnknown
                     ? null
                     : calculatePortfolioPerformance24h([
                         if (nativeHolding != null)
@@ -270,7 +572,7 @@ class _WalletDashboardState extends State<WalletDashboard> {
                 final solPriceUsd = (nativeFiat > 0 && solUi > 0)
                     ? nativeFiat / solUi
                     : null;
-                final totalInSol = solPriceUsd != null
+                final totalInSol = group == null && solPriceUsd != null
                     ? totalUsd / solPriceUsd
                     : null;
                 final totalStyle = context.textTheme.displaySmall;
@@ -291,14 +593,14 @@ class _WalletDashboardState extends State<WalletDashboard> {
                           child: _BalancePrivacySlot(
                             hidden: _balancesHidden,
                             mask: _PrivateBalanceFaces(
-                              color: totalStyle?.color ?? TibaneColors.text,
+                              color:
+                                  totalStyle?.color ??
+                                  context.tibaneColors.text,
                             ),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                nativeFiatUnknown
-                                    ? '--'
-                                    : '\$${totalUsd.toStringAsFixed(2)}',
+                                '\$${totalUsd.toStringAsFixed(2)}',
                                 style: totalStyle?.copyWith(
                                   fontSize:
                                       (totalStyle.fontSize ?? 36) * 1.38 * 1.15,
@@ -316,16 +618,16 @@ class _WalletDashboardState extends State<WalletDashboard> {
                         hidden: _balancesHidden,
                         mask: Text(
                           _balanceMask,
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 13,
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                           ),
                         ),
                         child: Text(
                           '${totalInSol.toStringAsFixed(4)} SOL',
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 13,
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                           ),
                         ),
                       ),
@@ -337,6 +639,7 @@ class _WalletDashboardState extends State<WalletDashboard> {
                         mask: const Text(_balanceMask),
                         child: _PortfolioPerformanceLine(
                           performance: performance,
+                          partial: partial || performance.isPartial,
                         ),
                       ),
                     ],
@@ -358,16 +661,22 @@ class _WalletDashboardState extends State<WalletDashboard> {
                     label: l10n.receiveTitle,
                     onTap: () => Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const ReceiveScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => group == null || focused != null
+                            ? ReceiveScreen(account: focused)
+                            : const ReceiveAccountsScreen(),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   WalletActionButton(
                     icon: WalletActionIcon.send,
                     label: l10n.dashboardSend,
-                    onTap: () => Navigator.push(
+                    onTap: () => _openAccountAction(
                       context,
-                      MaterialPageRoute(builder: (_) => const SendScreen()),
+                      group,
+                      focused: focused,
+                      swap: false,
                     ),
                   ),
                   if (!isUk) ...[
@@ -375,7 +684,12 @@ class _WalletDashboardState extends State<WalletDashboard> {
                     WalletActionButton(
                       icon: WalletActionIcon.swap,
                       label: l10n.swapButton,
-                      onTap: () => _openSwap(context),
+                      onTap: () => _openAccountAction(
+                        context,
+                        group,
+                        focused: focused,
+                        swap: true,
+                      ),
                     ),
                   ],
                 ],
@@ -398,9 +712,11 @@ class _WalletDashboardState extends State<WalletDashboard> {
             ),
             style: OutlinedButton.styleFrom(
               alignment: AlignmentDirectional.centerStart,
-              foregroundColor: TibaneColors.textMuted.withValues(alpha: 0.512),
+              foregroundColor: context.tibaneColors.textMuted.withValues(
+                alpha: 0.512,
+              ),
               side: BorderSide(
-                color: TibaneColors.orange.withValues(alpha: 0.324),
+                color: context.tibaneColors.orange.withValues(alpha: 0.324),
               ),
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -417,7 +733,7 @@ class _WalletDashboardState extends State<WalletDashboard> {
               child: Center(
                 child: Text(
                   l10n.dashboardNoTokens,
-                  style: const TextStyle(color: TibaneColors.textMuted),
+                  style: TextStyle(color: context.tibaneColors.textMuted),
                 ),
               ),
             ),
@@ -439,7 +755,7 @@ class _WalletDashboardState extends State<WalletDashboard> {
                         )
                       : null,
                   style: TextButton.styleFrom(
-                    foregroundColor: TibaneColors.textDim,
+                    foregroundColor: context.tibaneColors.textDim,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -459,20 +775,33 @@ class _WalletDashboardState extends State<WalletDashboard> {
                 ),
               );
             }
+            final portfolioRow = portfolioByHolding[h];
             final isNativeRow = h.mint.endsWith('.NATIVE');
             final isSolanaNative =
-                isNativeRow && net?.type == NetworkType.solana;
+                isNativeRow &&
+                (portfolioRow != null
+                    ? portfolioRow.chain == 'solana'
+                    : net?.type == NetworkType.solana);
             // Defer to TokenIcon's wsolMint → sol.png branch for
             // Solana so it matches every other surface that shows
             // SOL. Other networks fall back to the bundled brand
             // logo since TokenIcon has no equivalent shortcut for
             // them.
-            final assetPath = isNativeRow && !isSolanaNative && net != null
+            final assetPath = !isNativeRow || isSolanaNative
+                ? null
+                : portfolioRow != null
+                ? networkLogoAssetForChain(portfolioRow.chain)
+                : net != null
                 ? networkLogoAsset(net)
                 : null;
             final isEvmNative = isNativeRow && net?.type == NetworkType.evm;
             VoidCallback? openDetails;
-            if (isSolanaNative) {
+            if (portfolioRow != null) {
+              if (portfolioRow.available) {
+                openDetails = () =>
+                    _openPortfolioDetails(context, portfolioRow, assetPath);
+              }
+            } else if (isSolanaNative) {
               openDetails = () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) =>
@@ -501,15 +830,18 @@ class _WalletDashboardState extends State<WalletDashboard> {
             // the row's mint untouched (synthetic `.NATIVE` sentinel
             // for non-Solana native, real on-chain mint for SPL).
             final iconMint = isSolanaNative ? wsolMint : h.mint;
-            final isVerified = verified.contains(
-              net?.type == NetworkType.evm ? iconMint.toLowerCase() : iconMint,
-            );
-            final roundedBalance = _roundedTokenBalance(h);
+            final verified = isVerified(h, iconMint: iconMint);
+            final subtitle = portfolioRow != null
+                ? chainLabel(portfolioRow.chain)
+                : h.name;
             return Padding(
-              key: ValueKey('wallet-coin-${h.mint}'),
+              key: ValueKey('wallet-coin-${portfolioRow?.id ?? h.mint}'),
               padding: const EdgeInsets.only(bottom: 6),
               child: TibaneCard(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 onTap: editing ? () => setHidden(h, !row.hidden) : openDetails,
                 child: Row(
                   children: [
@@ -517,13 +849,15 @@ class _WalletDashboardState extends State<WalletDashboard> {
                       Checkbox(
                         value: row.hidden,
                         onChanged: (value) => setHidden(h, value ?? false),
-                        activeColor: TibaneColors.orange,
+                        activeColor: context.tibaneColors.orange,
                         semanticLabel: h.symbol.isNotEmpty ? h.symbol : h.name,
                       ),
                     TokenIcon(
                       imageUrl: h.imageUrl,
                       assetPath: assetPath,
                       mint: iconMint,
+                      useOnlyProvidedImage:
+                          portfolioRow?.chain == 'ethereum' && !isNativeRow,
                       symbol: h.symbol.isNotEmpty ? h.symbol : h.name,
                       size: 44.85,
                     ),
@@ -537,26 +871,29 @@ class _WalletDashboardState extends State<WalletDashboard> {
                               Flexible(
                                 child: Text(
                                   h.symbol.isNotEmpty ? h.symbol : h.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 16.1,
-                                    color: TibaneColors.text,
+                                    height: _coinLineHeight,
+                                    color: context.tibaneColors.text,
                                   ),
                                 ),
                               ),
-                              if (isVerified) ...[
+                              if (verified) ...[
                                 const SizedBox(width: 4),
                                 const VerifiedTokenBadge(),
                               ],
                             ],
                           ),
-                          if (h.name.isNotEmpty && h.name != h.symbol)
+                          if (subtitle.isNotEmpty && subtitle != h.symbol)
                             Text(
-                              h.name,
-                              style: monoStyle(
-                                fontSize: 13.2,
-                                color: TibaneColors.textMuted,
-                              ),
+                              subtitle,
+                              style: context
+                                  .tibaneMono(
+                                    fontSize: 13.2,
+                                    color: context.tibaneColors.textMuted,
+                                  )
+                                  .copyWith(height: _coinLineHeight),
                             ),
                         ],
                       ),
@@ -565,19 +902,24 @@ class _WalletDashboardState extends State<WalletDashboard> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         _tokenBalanceText(
-                          h.balance > BigInt.zero && roundedBalance == '0.0000'
-                              ? '<0.0001'
-                              : roundedBalance,
-                          monoStyle(fontSize: 18.4),
-                        ),
-                        if (h.valueUsd != null)
-                          _tokenBalanceText(
-                            '\$${h.valueUsd!.toStringAsFixed(2)}',
-                            monoStyle(
-                              fontSize: 13.2,
-                              color: TibaneColors.textMuted,
-                            ),
+                          formatWalletAssetBalance(
+                            h.balance,
+                            h.decimals,
+                            h.mint,
                           ),
+                          context
+                              .tibaneMono(fontSize: 18.4)
+                              .copyWith(height: _coinLineHeight),
+                        ),
+                        _tokenBalanceText(
+                          '\$${(h.valueUsd ?? 0).toStringAsFixed(2)}',
+                          context
+                              .tibaneMono(
+                                fontSize: 13.2,
+                                color: context.tibaneColors.textMuted,
+                              )
+                              .copyWith(height: _coinLineHeight),
+                        ),
                       ],
                     ),
                   ],
@@ -586,6 +928,140 @@ class _WalletDashboardState extends State<WalletDashboard> {
             );
           }),
         ],
+      ),
+    );
+  }
+
+  Future<UnifiedAccount?> _pickActionAccount(
+    BuildContext context,
+    List<UnifiedAccount> accounts,
+    String title,
+  ) {
+    if (accounts.length <= 1) return Future.value(accounts.firstOrNull);
+    return Navigator.of(context).push<UnifiedAccount>(
+      MaterialPageRoute(
+        builder: (_) => ReceiveAccountsScreen(
+          selectionTitle: title,
+          onlyAccounts: accounts.map((a) => a.id).toSet(),
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _activateForAction(
+    BuildContext context,
+    WalletService wallet,
+    UnifiedAccount account,
+  ) async {
+    if (_changingActionAccount) return false;
+    _changingActionAccount = true;
+    try {
+      bool matches(Network? net) => isPortfolioNetworkForAccount(account, net);
+
+      final active = wallet.libwallet.currentNetwork;
+      if (wallet.currentAccount?.id != account.id ||
+          wallet.libwallet.accountId != account.accountId ||
+          !matches(active)) {
+        final target = matches(active)
+            ? active
+            : (await wallet.libwallet.listNetworks())
+                  .where(matches)
+                  .firstOrNull;
+        if (!context.mounted) return false;
+        if (target == null ||
+            !await wallet.setCurrentAccount(account, networkId: target.id) ||
+            !matches(wallet.libwallet.currentNetwork) ||
+            wallet.libwallet.accountId != account.accountId) {
+          throw StateError('Could not select the expected signing account');
+        }
+      }
+      return context.mounted;
+    } catch (_) {
+      if (context.mounted) {
+        showWalletError(context, context.l10n.accountSwitcherSwitchFailed);
+      }
+      return false;
+    } finally {
+      _changingActionAccount = false;
+    }
+  }
+
+  Future<void> _openAccountAction(
+    BuildContext context,
+    AccountSwitcherGroup? group, {
+    UnifiedAccount? focused,
+    required bool swap,
+  }) async {
+    if (_changingActionAccount) return;
+    if (group != null) {
+      final wallet = context.read<WalletService>();
+      final l10n = context.l10n;
+      final accounts = (focused == null ? group.accounts : [focused])
+          .where((a) => !swap || (a.chain == 'solana' || a.chain == 'ethereum'))
+          .toList();
+      final target = await _pickActionAccount(
+        context,
+        accounts,
+        swap ? l10n.swapButton : l10n.dashboardSend,
+      );
+      if (target == null ||
+          !context.mounted ||
+          !await _activateForAction(context, wallet, target)) {
+        return;
+      }
+    }
+    if (!context.mounted) return;
+    if (swap) {
+      _openSwap(context);
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const SendScreen()));
+    }
+  }
+
+  Future<void> _openPortfolioDetails(
+    BuildContext context,
+    PortfolioAsset row,
+    String? assetPath,
+  ) async {
+    if (_changingActionAccount) return;
+    final wallet = context.read<WalletService>();
+    final funded = row.positions
+        .where((p) => p.available && p.holding.balance > BigInt.zero)
+        .toList();
+    final positions = funded.isNotEmpty
+        ? funded
+        : row.positions.where((p) => p.available).take(1).toList();
+    final accounts = {
+      for (final p in positions) p.account.id: p.account,
+    }.values.toList();
+    final target = await _pickActionAccount(
+      context,
+      accounts,
+      row.holding.symbol,
+    );
+    if (target == null ||
+        !context.mounted ||
+        !await _activateForAction(context, wallet, target) ||
+        !context.mounted) {
+      return;
+    }
+    final selected = mergePortfolioPositions(
+      positions.where((p) => p.account.id == target.id),
+    ).single.holding;
+    final native = selected.mint.endsWith('.NATIVE');
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => row.chain == 'solana' && selected.mint != wsolMint
+            ? TokenDetailScreen(
+                mint: native ? wsolMint : selected.mint,
+                initialHolding: selected,
+              )
+            : TokenDetailScreen.snapshot(
+                holding: selected,
+                nativeAssetPath: assetPath,
+              ),
       ),
     );
   }
@@ -836,14 +1312,18 @@ class _WalletDashboardState extends State<WalletDashboard> {
     String? outputMint,
   }) {
     final l10n = context.l10n;
+    final ethereum =
+        context.read<WalletService>().libwallet.currentNetwork?.type ==
+        NetworkType.evm;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          backgroundColor: TibaneColors.black,
+          backgroundColor: context.tibaneColors.background,
           appBar: AppBar(title: Text(l10n.swapButton)),
           body: SwapScreen(
-            initialInputMint: inputMint ?? wsolMint,
-            initialOutputMint: outputMint ?? chiefPussyMint,
+            initialInputMint:
+                inputMint ?? (ethereum ? evmNativeSwapMint : wsolMint),
+            initialOutputMint: outputMint ?? (ethereum ? null : chiefPussyMint),
           ),
         ),
       ),
@@ -920,13 +1400,19 @@ class _PrivateBalanceFaces extends StatelessWidget {
 
 class _PortfolioPerformanceLine extends StatelessWidget {
   final PortfolioPerformance24h performance;
+  final bool partial;
 
-  const _PortfolioPerformanceLine({required this.performance});
+  const _PortfolioPerformanceLine({
+    required this.performance,
+    required this.partial,
+  });
 
   @override
   Widget build(BuildContext context) {
     final positive = performance.amountUsd >= 0;
-    final color = positive ? TibaneColors.success : TibaneColors.error;
+    final color = positive
+        ? context.tibaneColors.cyan
+        : context.tibaneColors.error;
     final percent = _signedNumber(performance.percent, suffix: '%');
     final amount = NumberFormat.currency(
       locale: 'en_US',
@@ -934,9 +1420,13 @@ class _PortfolioPerformanceLine extends StatelessWidget {
       decimalDigits: 2,
     ).format(performance.amountUsd.abs());
     final signedAmount = '${positive ? '+' : '-'}$amount';
+    final l10n = context.l10n;
 
     return Semantics(
-      label: context.l10n.dashboardPnl24hSemantics(percent, signedAmount),
+      label: partial
+          ? l10n.dashboardPnl24hPartialSemantics(percent, signedAmount)
+          : l10n.dashboardPnl24hSemantics(percent, signedAmount),
+      excludeSemantics: true,
       child: Transform.translate(
         offset: const Offset(-3, 0),
         child: FittedBox(
@@ -955,7 +1445,7 @@ class _PortfolioPerformanceLine extends StatelessWidget {
                 child: Text(
                   amount,
                   style: GoogleFonts.dmSans(
-                    textStyle: monoStyle(fontSize: 12, color: color),
+                    textStyle: context.tibaneMono(fontSize: 12, color: color),
                     fontWeight: FontWeight.w700,
                   ).copyWith(fontFamilyFallback: cjkFallback),
                 ),
@@ -963,10 +1453,9 @@ class _PortfolioPerformanceLine extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 percent,
-                style: monoStyle(
-                  fontSize: 11,
-                  color: color,
-                ).copyWith(fontWeight: FontWeight.w800),
+                style: context
+                    .tibaneMono(fontSize: 11, color: color)
+                    .copyWith(fontWeight: FontWeight.w800),
               ),
             ],
           ),

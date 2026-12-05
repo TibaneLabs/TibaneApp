@@ -62,7 +62,7 @@ class _MpcKeyOperationIntroScreenState
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(
           leading: IconButton(
             tooltip: l10n.actionBack,
@@ -92,8 +92,8 @@ class _MpcKeyOperationIntroScreenState
                             height: 4,
                             decoration: BoxDecoration(
                               color: i <= _step
-                                  ? TibaneColors.orange
-                                  : TibaneColors.border,
+                                  ? context.tibaneColors.orange
+                                  : context.tibaneColors.border,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -125,7 +125,7 @@ class _MpcKeyOperationIntroScreenState
                                     : Icons.refresh)
                               : Icons.verified_user_outlined,
                           size: 64,
-                          color: TibaneColors.orange,
+                          color: context.tibaneColors.orange,
                         ),
                         const SizedBox(height: 24),
                         Text(
@@ -142,8 +142,8 @@ class _MpcKeyOperationIntroScreenState
                         Text(
                           bodies[_step],
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: TibaneColors.textMuted,
+                          style: TextStyle(
+                            color: context.tibaneColors.textMuted,
                             fontSize: 18,
                             height: 1.55,
                             letterSpacing: 0,
@@ -169,8 +169,8 @@ class _MpcKeyOperationIntroScreenState
                         key: const Key('mpc-key-operation-back'),
                         onPressed: _back,
                         style: TextButton.styleFrom(
-                          backgroundColor: TibaneColors.surface,
-                          foregroundColor: TibaneColors.textMuted,
+                          backgroundColor: context.tibaneColors.surface,
+                          foregroundColor: context.tibaneColors.textMuted,
                         ),
                         child: Text(
                           _step == 0 ? l10n.actionCancel : l10n.actionBack,

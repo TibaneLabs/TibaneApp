@@ -12,6 +12,18 @@ class Web3DocumentSession {
   final String? origin;
   final String token;
 
+  Iterable<String>? accountsChangedAddresses(Object? payload) {
+    if (origin == null || payload is! Map) return null;
+    final host = payload['host'];
+    final addresses = payload['accounts'];
+    if (host is! String ||
+        web3SecurityOrigin(host) != origin ||
+        addresses is! List) {
+      return null;
+    }
+    return addresses.whereType<String>();
+  }
+
   static String? _secureOrigin(String url) {
     final uri = Uri.tryParse(url);
     if (uri == null ||

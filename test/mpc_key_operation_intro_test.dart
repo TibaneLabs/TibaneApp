@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:tibaneapp/l10n/gen/app_localizations.dart';
 import 'package:tibaneapp/screens/settings/security_privacy_screen.dart';
 import 'package:tibaneapp/screens/wallet/mpc_key_operation_intro_screen.dart';
+import 'package:tibaneapp/screens/wallet/post_create_backup_screen.dart';
 import 'package:tibaneapp/services/wallet/accounts_service.dart';
 import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
@@ -92,7 +93,10 @@ void main() {
         testWidgets('$operation three-step guidance $language width $width', (
           tester,
         ) async {
-          tester.view.physicalSize = Size(width * 2, 896 * 2);
+          tester.view.physicalSize = Size(
+            width * 2,
+            (width == 320 ? 568 : 896) * 2,
+          );
           tester.view.devicePixelRatio = 2;
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);
@@ -141,21 +145,73 @@ void main() {
             find.text(l10n.mpcActivationBackupWarningTitle),
             findsOneWidget,
           );
-          expect(
-            find.text(
-              operation == MpcKeyOperation.activation
-                  ? l10n.mpcActivationBackupWarningBody
-                  : l10n.mpcDeviceResetBackupWarningBody,
-            ),
-            findsOneWidget,
-          );
+          final body = operation == MpcKeyOperation.activation
+              ? l10n.mpcActivationBackupWarningBody
+              : l10n.mpcDeviceResetBackupWarningBody;
+          for (final paragraph in body.split('\n\n')) {
+            expect(find.text(paragraph), findsOneWidget);
+          }
           expect(accepted, isNull);
-          await _tap(tester, find.text(l10n.actionConfirm));
+          final confirm = find.text(l10n.actionConfirm);
+          expect(confirm.hitTestable(), findsOneWidget);
+          expect(find.text(l10n.actionCancel).hitTestable(), findsOneWidget);
+          await tester.tap(confirm);
+          await tester.pumpAndSettle();
           expect(accepted, isTrue);
           expect(tester.takeException(), isNull);
         });
       }
     }
+  }
+
+  for (final contactWarning in [false, true]) {
+    testWidgets(
+      'compact backup screen keeps both actions in view (contact: $contactWarning)',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: TibaneTheme.darkTheme,
+            locale: const Locale('pt'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) => contactWarning
+                  ? MpcActivationWarningScreen(
+                      body: AppLocalizations.of(
+                        context,
+                      ).securityChangeContactBackupWarning,
+                    )
+                  : PostCreateBackupScreen(onDone: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
+        expect(
+          find
+              .text(
+                contactWarning
+                    ? l10n.actionConfirm
+                    : l10n.postCreateBackupButton,
+              )
+              .hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find
+              .text(
+                contactWarning ? l10n.actionCancel : l10n.postCreateBackupSkip,
+              )
+              .hitTestable(),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   for (final reset in [false, true]) {

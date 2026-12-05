@@ -231,7 +231,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
           icon: const Icon(Icons.check_circle_outline, size: 18),
           label: Text(l10n.walletDetailsUseButton),
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
@@ -241,7 +241,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
         const SizedBox(height: 8),
         Text(
           l10n.walletDetailsNeeds2faHint,
-          style: const TextStyle(color: TibaneColors.textMuted, fontSize: 12),
+          style: TextStyle(color: context.tibaneColors.textMuted, fontSize: 12),
         ),
       ],
       const SizedBox(height: 20),
@@ -342,14 +342,16 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.labelWallet)),
       body: SafeArea(
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
             if (_loadError != null || _wallet == null) {
@@ -358,7 +360,7 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _loadError ?? l10n.walletDetailsNoWallet,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -401,8 +403,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                         icon: const Icon(Icons.send_to_mobile, size: 16),
                         label: Text(l10n.walletDetailsTransferButton),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: TibaneColors.text,
-                          side: const BorderSide(color: TibaneColors.border),
+                          foregroundColor: context.tibaneColors.text,
+                          side: BorderSide(color: context.tibaneColors.border),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
@@ -415,8 +417,8 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
                         icon: const Icon(Icons.lock_reset, size: 16),
                         label: Text(l10n.walletDetailsResetPasswordButton),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: TibaneColors.text,
-                          side: const BorderSide(color: TibaneColors.border),
+                          foregroundColor: context.tibaneColors.text,
+                          side: BorderSide(color: context.tibaneColors.border),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
@@ -473,7 +475,7 @@ class _HeaderCard extends StatelessWidget {
               IconButton(
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 20),
-                color: TibaneColors.orange,
+                color: context.tibaneColors.orange,
                 tooltip: l10n.walletDetailsRenameTitle,
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
@@ -498,7 +500,10 @@ class _HeaderCard extends StatelessWidget {
                     wallet.keys.length,
                     sigAlgo,
                   ),
-            style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textMuted,
+            ),
           ),
         ],
       ),
@@ -523,7 +528,10 @@ class _SharesCard extends StatelessWidget {
       children: [
         Text(
           l10n.walletDetailsKeySharesSection,
-          style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 11,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
@@ -532,7 +540,7 @@ class _SharesCard extends StatelessWidget {
                     ? l10n.walletDetailsImportedProtectionDescription
                     : l10n.walletDetailsImportedDeviceProtectionDescription
               : l10n.walletDetailsSharesDescription(n, wallet.keys.length),
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 12),
         for (final k in wallet.keys) ...[
@@ -560,10 +568,10 @@ class _ShareRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: TibaneColors.orange.withValues(alpha: 0.10),
+              color: context.tibaneColors.orange.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: TibaneColors.orange, size: 18),
+            child: Icon(icon, color: context.tibaneColors.orange, size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -573,16 +581,16 @@ class _ShareRow extends StatelessWidget {
               children: [
                 Text(
                   shareTypeLabel(type, l10n),
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   protection,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     fontSize: 12,
                     height: 1.35,
                   ),
@@ -623,16 +631,16 @@ class _AccountsCard extends StatelessWidget {
       return TibaneCard(
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.account_circle_outlined,
-              color: TibaneColors.textMuted,
+              color: context.tibaneColors.textMuted,
               size: 18,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 l10n.walletDetailsNoAccounts,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ),
           ],
@@ -644,7 +652,10 @@ class _AccountsCard extends StatelessWidget {
       children: [
         Text(
           l10n.walletDetailsAccountsSection,
-          style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 11,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 10),
         for (var i = 0; i < accounts.length; i++) ...[
@@ -672,9 +683,9 @@ class _AccountRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.account_circle_outlined,
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
             size: 20,
           ),
           const SizedBox(width: 12),
@@ -685,20 +696,26 @@ class _AccountRow extends StatelessWidget {
               children: [
                 Text(
                   account.name.isEmpty ? account.type : account.name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${account.type} · $preview',
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textMuted,
+                  ),
                 ),
                 if (account.path.isNotEmpty)
                   Text(
                     l10n.accountsDerivationPath(account.path),
-                    style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                    style: context.tibaneMono(
+                      fontSize: 11,
+                      color: context.tibaneColors.textDim,
+                    ),
                   ),
               ],
             ),
@@ -749,7 +766,7 @@ class _RemoveWalletDialogState extends State<_RemoveWalletDialog> {
   Widget build(BuildContext context) {
     final l10n = widget.l10n;
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       scrollable: true,
       title: Text(l10n.walletDetailsRemoveTitle),
       content: Column(
@@ -759,26 +776,26 @@ class _RemoveWalletDialogState extends State<_RemoveWalletDialog> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TibaneColors.error.withValues(alpha: 0.12),
+              color: context.tibaneColors.error.withValues(alpha: 0.12),
               border: Border.all(
-                color: TibaneColors.error.withValues(alpha: 0.55),
+                color: context.tibaneColors.error.withValues(alpha: 0.55),
               ),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.warning_amber_rounded,
-                  color: TibaneColors.error,
+                  color: context.tibaneColors.error,
                   size: 22,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     l10n.walletDetailsRemoveBody,
-                    style: const TextStyle(
-                      color: TibaneColors.text,
+                    style: TextStyle(
+                      color: context.tibaneColors.text,
                       height: 1.35,
                     ),
                   ),
@@ -789,7 +806,10 @@ class _RemoveWalletDialogState extends State<_RemoveWalletDialog> {
           const SizedBox(height: 14),
           Text(
             l10n.walletDetailsRemoveConfirmInstruction(_phrase),
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.35),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -797,7 +817,7 @@ class _RemoveWalletDialogState extends State<_RemoveWalletDialog> {
             autocorrect: false,
             enableSuggestions: false,
             textInputAction: TextInputAction.done,
-            style: const TextStyle(color: TibaneColors.text),
+            style: TextStyle(color: context.tibaneColors.text),
             decoration: InputDecoration(
               hintText: l10n.walletDetailsRemoveConfirmHint(_phrase),
             ),
@@ -816,7 +836,9 @@ class _RemoveWalletDialogState extends State<_RemoveWalletDialog> {
           child: Text(
             l10n.walletDetailsRemoveConfirmButton,
             style: TextStyle(
-              color: _canContinue ? TibaneColors.error : TibaneColors.textDim,
+              color: _canContinue
+                  ? context.tibaneColors.error
+                  : context.tibaneColors.textDim,
             ),
           ),
         ),
@@ -867,7 +889,7 @@ class _RenameWalletDialogState extends State<_RenameWalletDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text(l10n.walletDetailsRenameTitle),
       content: TextField(
         controller: _ctrl,
@@ -892,7 +914,7 @@ class _RenameWalletDialogState extends State<_RenameWalletDialog> {
           onPressed: _submit,
           child: Text(
             l10n.actionSave,
-            style: const TextStyle(color: TibaneColors.orange),
+            style: TextStyle(color: context.tibaneColors.orange),
           ),
         ),
       ],
@@ -917,8 +939,8 @@ class _ActionsRow extends StatelessWidget {
           icon: const Icon(Icons.delete_outline, size: 16),
           label: Text(l10n.actionRemove),
           style: OutlinedButton.styleFrom(
-            foregroundColor: TibaneColors.error,
-            side: const BorderSide(color: TibaneColors.error),
+            foregroundColor: context.tibaneColors.error,
+            side: BorderSide(color: context.tibaneColors.error),
             padding: const EdgeInsets.symmetric(vertical: 12),
           ),
         ),
@@ -932,8 +954,8 @@ class _ActionsRow extends StatelessWidget {
             icon: const Icon(Icons.download_outlined, size: 16),
             label: Text(l10n.walletDetailsExportButton),
             style: OutlinedButton.styleFrom(
-              foregroundColor: TibaneColors.text,
-              side: const BorderSide(color: TibaneColors.border),
+              foregroundColor: context.tibaneColors.text,
+              side: BorderSide(color: context.tibaneColors.border),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
@@ -945,8 +967,8 @@ class _ActionsRow extends StatelessWidget {
             icon: const Icon(Icons.delete_outline, size: 16),
             label: Text(l10n.actionRemove),
             style: OutlinedButton.styleFrom(
-              foregroundColor: TibaneColors.error,
-              side: const BorderSide(color: TibaneColors.error),
+              foregroundColor: context.tibaneColors.error,
+              side: BorderSide(color: context.tibaneColors.error),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),

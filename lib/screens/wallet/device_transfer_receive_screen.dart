@@ -198,11 +198,11 @@ class _DeviceTransferReceiveScreenState
   Widget _buildScaffold() {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         backgroundColor: _phase == _Phase.scanning
             ? Colors.black
-            : TibaneColors.black,
+            : context.tibaneColors.background,
         foregroundColor: Colors.white,
         title: Text(l10n.deviceReceiveTitle),
         actions: _phase == _Phase.scanning
@@ -243,7 +243,10 @@ class _DeviceTransferReceiveScreenState
                   width: 260,
                   height: 260,
                   decoration: BoxDecoration(
-                    border: Border.all(color: TibaneColors.orange, width: 3),
+                    border: Border.all(
+                      color: context.tibaneColors.orange,
+                      width: 3,
+                    ),
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
@@ -257,7 +260,7 @@ class _DeviceTransferReceiveScreenState
                   style: TextStyle(
                     color: _scanHint == null
                         ? Colors.white.withValues(alpha: 0.85)
-                        : TibaneColors.orange,
+                        : context.tibaneColors.orange,
                     height: 1.4,
                   ),
                 ),
@@ -277,13 +280,13 @@ class _DeviceTransferReceiveScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const CircularProgressIndicator(color: TibaneColors.orange),
+          CircularProgressIndicator(color: context.tibaneColors.orange),
           const SizedBox(height: 24),
           Text(
             l10n.deviceReceiveWaiting,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TibaneColors.text,
+            style: TextStyle(
+              color: context.tibaneColors.text,
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -292,14 +295,17 @@ class _DeviceTransferReceiveScreenState
           Text(
             l10n.deviceReceiveWaitingHint,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 32),
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               l10n.actionCancel,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
           ),
         ],
@@ -320,17 +326,17 @@ class _DeviceTransferReceiveScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(
+            Icon(
               Icons.check_circle_outline,
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               size: 48,
             ),
             const SizedBox(height: 16),
             Text(
               l10n.deviceReceivePasswordTitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.text,
+              style: TextStyle(
+                color: context.tibaneColors.text,
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
               ),
@@ -339,8 +345,8 @@ class _DeviceTransferReceiveScreenState
             Text(
               l10n.deviceReceivePasswordHint,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.4,
               ),
             ),
@@ -359,7 +365,7 @@ class _DeviceTransferReceiveScreenState
               const SizedBox(height: 12),
               Text(
                 _message!,
-                style: const TextStyle(color: TibaneColors.error),
+                style: TextStyle(color: context.tibaneColors.error),
               ),
             ],
             const SizedBox(height: 24),
@@ -368,7 +374,7 @@ class _DeviceTransferReceiveScreenState
               FilledButton(
                 onPressed: _busy ? null : () => _activate(makeActive: true),
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -383,8 +389,8 @@ class _DeviceTransferReceiveScreenState
               OutlinedButton(
                 onPressed: _busy ? null : () => _activate(makeActive: false),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: TibaneColors.text,
-                  side: const BorderSide(color: TibaneColors.textDim),
+                  foregroundColor: context.tibaneColors.text,
+                  side: BorderSide(color: context.tibaneColors.textDim),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 child: Text(
@@ -397,7 +403,7 @@ class _DeviceTransferReceiveScreenState
               FilledButton(
                 onPressed: _busy ? null : () => _activate(makeActive: true),
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -423,22 +429,22 @@ class _DeviceTransferReceiveScreenState
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline,
-              color: TibaneColors.error,
+              color: context.tibaneColors.error,
               size: 48,
             ),
             const SizedBox(height: 16),
             Text(
               _message ?? l10n.transferFailed,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: TibaneColors.text, height: 1.4),
+              style: TextStyle(color: context.tibaneColors.text, height: 1.4),
             ),
             const SizedBox(height: 32),
             FilledButton(
               onPressed: _rescan,
               style: FilledButton.styleFrom(
-                backgroundColor: TibaneColors.orange,
+                backgroundColor: context.tibaneColors.orange,
                 foregroundColor: TibaneColors.black,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
@@ -452,7 +458,7 @@ class _DeviceTransferReceiveScreenState
               onPressed: () => Navigator.of(context).pop(false),
               child: Text(
                 l10n.actionCancel,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ),
           ],

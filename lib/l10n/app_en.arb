@@ -4,8 +4,20 @@
   "privateKeyExportAuthReason": "Verify your identity to show this private key",
   "reclaimSolClaimPrompt": "Claim {amount} SOL from empty accounts?",
   "reclaimSolDustClaimPrompt": "Burn dust and reclaim {amount} SOL?",
-  "@reclaimSolDustClaimPrompt": {"placeholders":{"amount":{"type":"String"}}},
-  "@reclaimSolClaimPrompt": {"placeholders":{"amount":{"type":"String"}}},
+  "@reclaimSolDustClaimPrompt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@reclaimSolClaimPrompt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "bulkSellSelectAll": "Select all",
   "seedCreateSetup": "Name your wallet. One 12-word recovery phrase protects your accounts on Solana, Ethereum, Bitcoin, Bitcoin Cash, Dogecoin and Litecoin.",
   "bulkSellTitle": "Bulk Sell",
@@ -112,9 +124,9 @@
   "@bottomNavSettingsLabel": {
     "description": "Bottom navigation label for the Settings tab."
   },
-  "settingsGeneralTitle": "General",
+  "settingsGeneralTitle": "Preferences",
   "@settingsGeneralTitle": {
-    "description": "Title of the Settings → General sub-screen."
+    "description": "Title of the Settings → Preferences sub-screen."
   },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
@@ -122,7 +134,7 @@
   },
   "settingsLanguageTileSubtitle": "App display language",
   "@settingsLanguageTileSubtitle": {
-    "description": "Subtitle under the Language row in Settings → General."
+    "description": "Subtitle under the Language row in Settings → Preferences."
   },
   "languageSystemDefault": "System default",
   "@languageSystemDefault": {
@@ -529,7 +541,16 @@
   "mpcIntroRestoreEmphasis": "We recommend restoring it on the new device before deleting the wallet or app from the old one.",
   "mpcIntroStart": "Start setup",
   "mpcIntroProgress": "Step {step} of {total}",
-  "@mpcIntroProgress": {"placeholders": {"step": {"type": "int"}, "total": {"type": "int"}}},
+  "@mpcIntroProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "inappCreateIdentifierContactLead": "Your email address or phone number alone does not give anyone access to your wallet.",
   "inappCreateIdentifierContactBody": " Tibane uses this contact to send security codes, not your keys.",
   "inappCreateIdentifierRestoreLead": "Keep access to your registered email or phone.",
@@ -1129,7 +1150,9 @@
   "dashboardHideCoins": "Hide coins ({count})",
   "@dashboardHideCoins": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dashboardHideBalances": "Hide balances",
@@ -1675,9 +1698,24 @@
   "reclaimSolDescription": "Recover SOL reserved in empty Solana token accounts. No tokens are burned or sold.",
   "reclaimSolReview": "Review account closures",
   "reclaimSolConfirm": "Close {count} empty token accounts and recover {amount} before network fees? No tokens will be burned.",
-  "@reclaimSolConfirm": {"placeholders":{"count":{"type":"int"},"amount":{"type":"String"}}},
+  "@reclaimSolConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "reclaimSolButton": "Reclaim {amount}",
-  "@reclaimSolButton": {"placeholders":{"amount":{"type":"String"}}},
+  "@reclaimSolButton": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "reclaimSolEmpty": "No empty token accounts to close.",
   "reclaimSolAccountRequired": "Select a Solana Mainnet account.",
   "reclaimSolAccountChanged": "The active account changed. Close this screen and try again.",
@@ -1686,7 +1724,16 @@
   "reclaimSolPreflightFailed": "The network could not simulate closing these accounts. This batch was not sent.",
   "reclaimSolExecutionError": "Could not finish closing the selected accounts.",
   "reclaimSolResult": "Confirmed closures: {closed} of {total}.",
-  "@reclaimSolResult": {"placeholders":{"closed":{"type":"int"},"total":{"type":"int"}}},
+  "@reclaimSolResult": {
+    "placeholders": {
+      "closed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "reclaimSolCheckActivity": "Some submissions could not be confirmed. Check Activity before trying again.",
   "incineratorBurnWarning": "Burning destroys the selected assets permanently. It does not sell them for SOL. To recover SOL from empty accounts, use Reclaim SOL.",
   "incineratorSponsoredBurnWarning": "Sponsored SPL burns also close the accounts after burning. The relayer keeps SOL from the refund to cover fees and the selected tip.",
@@ -2017,7 +2064,13 @@
   "stakingClaimConfirmed": "Rewards claimed.",
   "stakingClaimFailed": "The claim did not complete.",
   "stakingClaimUnconfirmed": "The claim could not be confirmed yet. Check Activity and refresh before trying again.",
-  "@stakingClaimEstimate": {"placeholders":{"amount":{"type":"String"}}},
+  "@stakingClaimEstimate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "stakingPoolsTitle": "Staking Pools",
   "stakingPoolsCount": "{count} pools",
   "@stakingPoolsCount": {
@@ -2056,7 +2109,7 @@
   "settingsConnectionsTitle": "Connections",
   "settingsConnectionsSubtitle": "Manage connected sites and DApps",
   "settingsBrowserSubtitle": "Start page, favorites",
-  "settingsGeneralSubtitle": "Region, language, about",
+  "settingsGeneralSubtitle": "Appearance, region, language, about",
   "settingsHelpFaqSubtitle": "Backups, moving phones, passwords & 2FA",
   "settingsDisconnectDialogTitle": "Disconnect wallet?",
   "settingsDisconnectDialogBody": "You can reconnect by tapping the wallet button at the top.",
@@ -2130,8 +2183,8 @@
   "securityChangePasswordSubtitle": "Set a new password. You'll need your current one.",
   "securityResetDeviceKeyTitle": "Reset this device's key",
   "securityResetDeviceKeySubtitle": "Replace the signing key stored on this phone. Use if this device may be compromised.",
-  "securityReset2faTitle": "Reset 2FA key",
-  "securityReset2faSubtitle": "Replace your email / SMS recovery key. Use if your 2FA may be compromised.",
+  "securityReset2faTitle": "Verify 2FA contact",
+  "securityReset2faSubtitle": "Confirm access to your current recovery email or phone.",
   "securitySetUpSigningTitle": "Set up signing on this device",
   "securitySetUpSigningSubtitle": "Use your password and a verification code if this wallet still needs activation on this phone.",
   "securityExternalWalletNotice": "Security options are managed by your external wallet. Switch to or create an in-app wallet to see password, key, and 2FA controls here.",
@@ -2140,10 +2193,10 @@
   "securitySendingCode": "Sending verification code…",
   "securityChangingPassword": "Changing password…",
   "securityPasswordChanged": "Password changed",
-  "securityRotate2faDialogTitle": "Rotate 2FA share?",
-  "securityRotate2faDialogBody": "This sends a fresh verification code to the email or phone tied to this wallet and reshares the remote TSS key. Use it if you suspect the 2FA channel has been compromised.",
-  "securityRotate2faStart": "Start",
-  "security2faShareRotated": "2FA share rotated",
+  "securityRotate2faDialogTitle": "Verify your recovery contact?",
+  "securityRotate2faDialogBody": "We’ll send a code to the email or phone already linked to this wallet. This does not change your contact or replace your backup.",
+  "securityRotate2faStart": "Send code",
+  "security2faShareRotated": "Recovery contact verified",
   "securityRotateDeviceDialogTitle": "Rotate device share?",
   "securityRotateDeviceDialogBody": "This invalidates the TSS share stored on this device and replaces it with a fresh one. Use it if you suspect the device has been compromised.",
   "securityRotateDeviceAction": "Rotate",
@@ -2721,7 +2774,16 @@
   "hwErrLedgerDashboard": "Close the open app on your Ledger and try again.",
   "hwErrLedgerLocked": "Unlock your Ledger and try again.",
   "securityCodeEntryStep": "Wallet {step} of {steps}: each of your wallets needs its own code.",
-  "@securityCodeEntryStep": {"placeholders": {"step": {"type": "int"}, "steps": {"type": "int"}}},
+  "@securityCodeEntryStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "recoverTitle": "Recover funds",
   "recoverToolDescription": "Move funds from another wallet into yours with its recovery phrase, private key, keystore file or Bitfi.",
   "recoverIntro": "Enter the secret your other wallet gave you. Tibane looks for funds on Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, Monacoin, Ethereum, Solana and Tron, and you review every transfer before it is sent. The secret is not added to your wallet.",
@@ -2741,16 +2803,37 @@
   "recoverErrMissingInput": "Fill in every field.",
   "recoverErrKeystoreFile": "Couldn't read that file. Pick the keystore JSON file.",
   "recoverScanSummary": "{checked} addresses checked, {funded} with funds.",
-  "@recoverScanSummary": {"placeholders": {"checked": {"type": "int"}, "funded": {"type": "int"}}},
+  "@recoverScanSummary": {
+    "placeholders": {
+      "checked": {
+        "type": "int"
+      },
+      "funded": {
+        "type": "int"
+      }
+    }
+  },
   "recoverFailedTitle": "{count} addresses couldn't be checked. They may still hold funds.",
-  "@recoverFailedTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@recoverFailedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recoverRetry": "Check again",
   "recoverNothingFound": "No funds found yet. If you're sure this wallet held funds, check more addresses or search more thoroughly, and check the extra password: a different one opens a different wallet.",
   "recoverScanFurtherHint": "Funds turned up on the last address checked: the next ones may hold some too.",
   "recoverScanMore": "Check the next addresses",
   "recoverScanThorough": "Search more thoroughly",
   "recoverEmptyCount": "{count} addresses checked were empty.",
-  "@recoverEmptyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@recoverEmptyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recoverDone": "Done, forget this secret",
   "recoverMove": "Move",
   "recoverSent": "Transfer sent",
@@ -2764,12 +2847,30 @@
   "recoverKeySpend": "Spend key",
   "recoverKeyView": "View key",
   "recoverDestinationTitle": "Where should the {symbol} go?",
-  "@recoverDestinationTitle": {"placeholders": {"symbol": {"type": "String"}}},
+  "@recoverDestinationTitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "recoverOtherAddress": "Another address",
   "recoverNoAccount": "None of your accounts can receive {symbol}. Enter an address on that network.",
-  "@recoverNoAccount": {"placeholders": {"symbol": {"type": "String"}}},
+  "@recoverNoAccount": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "recoverAddressLabel": "{symbol} address",
-  "@recoverAddressLabel": {"placeholders": {"symbol": {"type": "String"}}},
+  "@recoverAddressLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "recoverContinue": "Continue",
   "recoverConfirmTitle": "Review the transfer",
   "recoverConfirmAmount": "Amount",
@@ -2797,5 +2898,75 @@
   "signSheetDeviceTitle": "This device",
   "tokenDetailBalance": "Balance",
   "accountAddImportMenuTitle": "Import",
-  "accountAddImportMenuSubtitle": "Add a private key, seed phrase or Tibane MPC backup."
+  "accountAddImportMenuSubtitle": "Add a private key, seed phrase or Tibane MPC backup.",
+  "sendSimulationRpcUnavailable": "The Solana RPC is temporarily unavailable. Try again to preview your send.",
+  "receiveEthereumMainnetNotice": "Use Ethereum Mainnet on the sending platform. Do not use Base, Arbitrum, or BNB Smart Chain.",
+  "@receiveEthereumMainnetNotice": {
+    "description": "Advises users to choose Ethereum Mainnet before sending to this receive address."
+  },
+  "walletSetupGreeting": "Welcome",
+  "mnemonicUnknownWord": "Word {number} is not in the supported BIP-39 word list. Check its spelling and the language of your recovery phrase.",
+  "@mnemonicUnknownWord": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "mnemonicInvalidChecksum": "The recovery phrase did not pass its checksum. Check that all words were entered in the original order.",
+  "mnemonicAccountSetupFailed": "Tibane accepted the recovery phrase but could not set up the {network} account.",
+  "@mnemonicAccountSetupFailed": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "mnemonicImportSelectionChanged": "The active wallet or network changed during import. Try again without switching accounts.",
+  "dashboardPnl24hPartial": "Partial 24h P&L",
+  "dashboardPnl24hPartialSemantics": "Partial 24-hour P&L: {percent}, {amount}",
+  "@dashboardPnl24hPartialSemantics": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardPnl24hUnavailable": "24h P&L unavailable",
+  "dashboardPartialBalance": "Partial balance",
+  "accountSwitcherConnectCatCard": "Connect CatCard",
+  "catCardConnectLooking": "Looking for the CatCard...",
+  "catCardConnectUsbHint": "Connect your CatCard via USB",
+  "catCardConnectWorking": "Connecting to CatCard...",
+  "catCardConnectNotFound": "No CatCard is plugged in",
+  "catCardConnectFailed": "Couldn't connect to CatCard",
+  "accountAddChoiceTitle": "Add account",
+  "accountAddStandaloneBody": "A private key imports one account. Create a wallet to add derived accounts, or import another account separately.",
+  "accountAddChoiceBody": "Choose whether to create a new account or import an existing Solana or Ethereum account.",
+  "accountAddImportSubtitle": "Import a Solana or Ethereum private key as an account.",
+  "swapReceiptPending": "Swap submitted",
+  "swapReceiptFailed": "The swap failed on the network.",
+  "swapReceiptFailedTitle": "Swap failed",
+  "swapReceiptOrderId": "Order ID",
+  "transactionCheckStatus": "Check status",
+  "settingsAppearanceTitle": "Appearance",
+  "settingsAppearanceDark": "Dark",
+  "settingsAppearanceLight": "Light",
+  "securityChangeContactTitle": "Change recovery email or phone",
+  "securityChangeContactSubtitle": "We’ll send a verification code to your new email or phone number.",
+  "securityChangeContactActiveOnlyTitle": "Changing the active wallet 2FA contact",
+  "securityChangeContactActiveOnlyBody": "If you continue, only the active wallet's recovery contact will change.\n\nExport and save a new backup after the change.",
+  "securityChangeContactInput": "New email or phone number",
+  "securityChangeContactInvalid": "Enter a valid email or a phone number with its country code.",
+  "securityChangeContactPurpose": "change your recovery email or phone",
+  "securityChangeContactBackupWarning": "Once you change your recovery contact, your previous backups will no longer work. Your wallet address and funds stay the same.\n\nAfter the change, export and save a new backup file.",
+  "securityChangeContactProgress": "Changing recovery contact…",
+  "securityChangeContactSuccess": "Recovery contact changed",
+  "securityChangeContactPartial": "Recovery contact change incomplete",
+  "securityChangeContactSaveBackup": "Save a new backup now. Do not rely on a backup from before this change.",
+  "securityChangeContactBackupUnverified": "The contact may have changed, but the new signing keys could not be verified. Keep this wallet installed and contact support before trying again.",
+  "accountAddImportWalletSubtitle": "Restore a wallet from a seed phrase or a Tibane MPC backup."
 }

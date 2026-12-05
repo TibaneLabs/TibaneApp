@@ -11,6 +11,7 @@ import '../constants/solana_constants.dart';
 import '../services/balances_store.dart';
 import '../services/jupiter_service.dart';
 import '../services/rpc_service.dart';
+import '../services/swap_receipt_journal.dart';
 import '../services/tx_confirmation.dart';
 import '../services/uk_compliance_service.dart';
 import '../services/wallet/asset_network.dart';
@@ -27,7 +28,9 @@ import '../widgets/token_picker_tile.dart';
 import '../widgets/token_search.dart';
 import '../widgets/tx_success.dart';
 import 'wallet/widgets/authorize_and_sign.dart';
+import 'wallet/widgets/swap_receipt_card.dart';
 import '../utils/amount.dart';
+import '../utils/asset_display.dart';
 import '../utils/log.dart';
 import '../utils/wallet_error.dart';
 import '../widgets/wallet_error_display.dart';
@@ -95,6 +98,23 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   List<TokenHolding> _holdings = [];
   bool _loadingHoldings = false;
 
+  bool _sameMint(String a, String? b) =>
+      _isSolana ? a == b : a.toLowerCase() == b?.toLowerCase();
+
+  TokenHolding? _holdingFor(String? mint) =>
+      _holdings.where((h) => _sameMint(h.mint, mint)).firstOrNull;
+
+  TokenHolding _withoutBalance(TokenHolding holding) => TokenHolding(
+    mint: holding.mint,
+    symbol: holding.symbol,
+    name: holding.name,
+    imageUrl: holding.imageUrl,
+    balance: BigInt.zero,
+    decimals: holding.decimals,
+    uiBalance: 0,
+    priceUsd: holding.priceUsd,
+  );
+
   // Selected input/output
   TokenHolding? _selectedInput;
   _SwapToken? _selectedOutput;
@@ -118,7 +138,6 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   // Swap execution
   bool _swapping = false;
   bool _reviewingSwap = false;
-  bool _confirmationUnavailable = false;
   String? _error;
 
   // Output token metadata cache (for decimals)
@@ -453,17 +472,17 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.warning_amber_rounded,
-                color: TibaneColors.warning,
+                color: context.tibaneColors.warning,
                 size: 22,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   l10n.swapUnavailableOnNetwork(netName),
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -473,13 +492,16 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
           const SizedBox(height: 8),
           Text(
             _availabilityMessage(a, l10n),
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _switchingNetwork ? null : _switchToSolana,
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
@@ -531,9 +553,8 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     });
 
     try {
-      // Fetch the FULL holdings list (no output exclusion) so we can read the
-      // selected output token's own balance + price for the To section, then
-      // derive the input list by filtering the output mint out locally.
+      // Keep both sides in the snapshot. The input picker filters the output
+      // locally; an unowned token can still stay selected after inversion.
       final all = _isSolana
           ? await _jupiter.fetchHoldings(
               wallet.publicKey!,
@@ -541,53 +562,20 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             )
           : await _holdingsFromLibwallet(wallet);
       if (!isCurrent()) return;
-      final outMint = _selectedOutput?.mint;
-      final holdings = outMint == null
-          ? all
-          : all.where((h) => h.mint != outMint).toList();
-      final outputHolding = outMint == null
-          ? null
-          : all.cast<TokenHolding?>().firstWhere(
-              (h) => h!.mint == outMint,
-              orElse: () => null,
-            );
       setState(() {
-        _holdings = holdings;
-        _outputHolding = outputHolding;
+        _holdings = all;
+        _outputHolding = _holdingFor(_selectedOutput?.mint);
         _loadingHoldings = false;
-        // Update or clear selected input with fresh data
-        if (_selectedInput != null) {
-          final updated = holdings.cast<TokenHolding?>().firstWhere(
-            (h) => h!.mint == _selectedInput!.mint,
-            orElse: () => null,
-          );
-          if (updated != null) {
-            _selectedInput = updated;
-          } else {
-            _selectedInput = null;
-            _amountController.clear();
-          }
-        } else if (widget.initialInputMint != null) {
-          // Caller asked us to pre-select a specific input — find the
-          // matching holding now that the list is loaded. Falls through
-          // silently if the user doesn't hold that asset.
-          final wanted = widget.initialInputMint!;
-          final match = holdings.cast<TokenHolding?>().firstWhere(
-            (h) => h!.mint == wanted,
-            orElse: () => null,
-          );
-          if (match != null) _selectedInput = match;
-        }
-        // Default the "from" to this chain's native token (SOL / POL / ETH /
-        // …) when nothing else selected one — every network opens with its
-        // native asset. (The launch sites pass the Solana wSOL mint, which
-        // doesn't match a holding off-Solana, leaving the field empty.)
-        if (_selectedInput == null) {
-          final native = holdings.cast<TokenHolding?>().firstWhere(
-            (h) => h!.mint == _nativeMint,
-            orElse: () => null,
-          );
-          if (native != null) _selectedInput = native;
+        final input = _selectedInput;
+        if (input != null && !_sameMint(input.mint, _selectedOutput?.mint)) {
+          _selectedInput = _holdingFor(input.mint) ?? _withoutBalance(input);
+        } else {
+          final initial = _holdingFor(widget.initialInputMint);
+          final native = _holdingFor(_nativeMint);
+          _selectedInput = [initial, native]
+              .whereType<TokenHolding>()
+              .where((h) => !_sameMint(h.mint, _selectedOutput?.mint))
+              .firstOrNull;
         }
       });
     } catch (e) {
@@ -1000,13 +988,14 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   }
 
   Future<void> _reviewAndExecuteSwap() async {
-    if (!_hasQuote || _swapping || _confirmationUnavailable) return;
+    if (!_hasQuote || _swapping) return;
     final wallet = context.read<WalletService>();
     if (!wallet.isConnected) return;
     final accountContext = _accountContext;
     final pair = _swapPairKey;
     bool isCurrent() =>
         mounted && accountContext == _accountContext && pair == _swapPairKey;
+
     // Snapshot the trade before clearing state on success so the review +
     // success screens have names, amounts, and logos to display.
     final inputSymbol = _selectedInput?.symbol ?? '';
@@ -1015,9 +1004,13 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     final outputAmount = _quoteOutUi ?? 0;
     final inputMint = _selectedInput?.mint ?? '';
     final outputMint = _selectedOutput?.mint;
+    final outputName = _selectedOutput?.name;
+    final outputDecimals = _outputDecimals;
     final inputImageUrl = _selectedInput?.imageUrl;
     final outputImageUrl = _outputImageUrl ?? _selectedOutput?.imageUrl;
     final quoteRequest = _quoteRequest;
+    final network = wallet.libwallet.currentNetwork;
+    final feeText = _networkFeeText(context.l10n, network);
     final reviewedRaw = parseTokenAmount(
       _amountController.text,
       _selectedInput?.decimals ?? 0,
@@ -1030,6 +1023,8 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
 
     // Review the trade before asking the user to authorize the signature.
     final approved = await _showSwapReviewSheet(
+      feeText: feeText,
+      net: network,
       inputSymbol: inputSymbol,
       outputSymbol: outputSymbol,
       inputAmount: inputAmount,
@@ -1053,62 +1048,54 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     if (!isCurrent() || !_hasQuote || quoteRequest != _quoteRequest) return;
 
     final viaOkx = _lwQuote != null;
+    final receiptScope = wallet.swapReceiptScope;
+    final receiptNetwork = wallet.swapReceiptNetwork;
+    final isSolana = wallet.kind != WalletKind.inapp || _isSolana;
     setState(() {
       _swapping = true;
       _error = null;
     });
 
     try {
-      // Confirm the swap actually LANDED before declaring success. OKX's
-      // `execute` returns as soon as it *accepts* the broadcast — before the tx
-      // is even validated — so the returned hash is NOT proof it landed
-      // ("phantom success", seen on both Solana and EVM). Verify before showing
-      // the success sheet; otherwise surface a failure and DON'T clear input.
-      String signature;
+      String hash;
+      var orderId = '';
       if (viaOkx) {
         final result = await _executeSwapLibwallet(
           wallet,
           auth,
           closeTokenAccount: closeTokenAccount,
         );
-        if (!mounted) return;
-        signature = result.hash;
-        if (_isSolana) {
-          // Solana: authoritative on-chain signature check (Helius RPC).
-          if (!await _confirmLanded(signature)) {
-            if (!mounted) return;
-            _showUnconfirmedSwap(signature);
-            return;
-          }
-        } else {
-          // EVM: no in-app RPC client — confirm via OKX orderStatus.
-          final st = await _confirmOkxOrder(wallet, result.orderId);
-          if (!mounted) return;
-          if (st == null || !st.success) {
-            if (st == null || !st.failed) {
-              _showUnconfirmedSwap(st?.txHash ?? '');
-              return;
-            }
-            setState(
-              () => _error =
-                  'Swap failed${st.reason.isNotEmpty ? ': ${st.reason}' : ''}. '
-                  'Your funds were not moved.',
-            );
-            return;
-          }
-          if (st.txHash.isNotEmpty) signature = st.txHash;
-        }
+        hash = result.hash;
+        orderId = result.orderId;
       } else {
-        signature = await _executeSwapJupiter(wallet, auth);
-        if (!mounted) return;
-        if (!await _confirmLanded(signature)) {
-          if (!mounted) return;
-          _showUnconfirmedSwap(signature);
-          return;
-        }
+        hash = await _executeSwapJupiter(wallet, auth);
       }
-      if (!mounted) return;
-
+      final submitted = SwapReceipt(
+        id: orderId.isEmpty ? hash : orderId,
+        hash: hash,
+        orderId: orderId,
+        isSolana: isSolana,
+        usesNativeAsset:
+            inputMint == (isSolana ? wsolMint : evmNativeSwapMint) ||
+            outputMint == (isSolana ? wsolMint : evmNativeSwapMint),
+      );
+      final journal = SwapReceiptJournal.instance;
+      if (receiptScope != null) {
+        await journal.record(receiptScope, submitted).catchError((Object _) {});
+      }
+      if (!isCurrent()) return;
+      final receipt = await checkSwapReceipt(
+        submitted,
+        network: receiptNetwork,
+        orderStatus: wallet.swapOrderStatus,
+      );
+      if (receiptScope != null &&
+          (receipt.hash != hash || receipt.status != submitted.status)) {
+        await journal.record(receiptScope, receipt).catchError((Object _) {});
+      }
+      if (!mounted || !isCurrent()) return;
+      _quoteDebounce?.cancel();
+      _quoteRequest++;
       setState(() {
         _jupiterQuote = null;
         _lwQuote = null;
@@ -1120,35 +1107,39 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       // list + headline now and on the confirmation schedule, plus an adaptive
       // settle loop that keeps reloading until the balance actually moves
       // (covers slow Jupiter/RPC indexing past the fixed re-polls).
-      context.read<BalancesStore>().onTxCommitted(signature);
-      // Re-pull our OWN holdings too (the swap From-list has a different shape —
-      // it includes native SOL and excludes the selected output — so it stays
-      // screen-local). Runs now + on the confirmation-delay schedule.
-      refreshAfterTx(_loadHoldings);
-      // libwallet's auto-discovery doesn't always pick up a brand-new
-      // mint before the next Asset:list call. Register the swap output
-      // explicitly with the metadata we already have so the token row
-      // appears on the dashboard the moment the balance lands. We have
-      // to nudge again once it's in so the dashboard reloads after the
-      // first registration completes.
-      if (outputMint != null && outputMint != wsolMint) {
-        unawaited(
-          wallet.libwallet
-              .ensureTokenTracked(
-                mint: outputMint,
-                name: _selectedOutput?.name,
-                symbol: outputSymbol,
-                decimals: _outputDecimals,
-              )
-              .then((added) {
-                if (added && mounted) wallet.notifyTxCommitted();
-              }),
-        );
+      context.read<BalancesStore>().onTxCommitted(
+        receipt.hash.isEmpty ? null : receipt.hash,
+      );
+      void afterConfirmation() {
+        if (!mounted || accountContext != _accountContext) return;
+        refreshAfterTx(_loadHoldings);
+        // Register outputs that are new to the portfolio before reloading it.
+        if (outputMint != null && outputMint != wsolMint) {
+          unawaited(
+            wallet.libwallet
+                .ensureTokenTracked(
+                  mint: outputMint,
+                  name: outputName,
+                  symbol: outputSymbol,
+                  decimals: outputDecimals,
+                )
+                .then((added) {
+                  if (added && mounted && accountContext == _accountContext) {
+                    wallet.notifyTxCommitted();
+                  }
+                }),
+          );
+        }
       }
-      // Push the full-screen success view over the swap form; its own
-      // buttons return home. Delayed balance refreshes keep running behind it.
-      _pushSwapSuccess(
-        signature: signature,
+
+      if (receipt.status == SolanaSignatureStatus.confirmed) {
+        afterConfirmation();
+      }
+      _pushSwapReceipt(
+        receipt: receipt,
+        scope: receiptScope,
+        network: receiptNetwork,
+        onConfirmed: afterConfirmation,
         inputSymbol: inputSymbol,
         outputSymbol: outputSymbol,
         inputAmount: inputAmount,
@@ -1171,40 +1162,11 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     }
   }
 
-  void _showUnconfirmedSwap(String signature) {
-    _quoteDebounce?.cancel();
-    _quoteRequest++;
-    setState(() {
-      _confirmationUnavailable = true;
-      _hasQuote = false;
-      _lwQuote = null;
-      _jupiterQuote = null;
-    });
-    context.read<BalancesStore?>()?.onTxCommitted(
-      signature.isEmpty ? null : signature,
-    );
-  }
-
-  /// False means confirmation is unavailable, not necessarily a failed swap.
-  Future<bool> _confirmLanded(String signature) async {
-    if (signature.isEmpty) return false;
-    final rpc = RpcService();
-    try {
-      return await rpc.confirmTransaction(
-        signature,
-        timeout: const Duration(seconds: 25),
-      );
-    } catch (e) {
-      debugPrint('[swap.exec] confirm error: $e');
-      return false;
-    } finally {
-      rpc.dispose();
-    }
-  }
-
   /// Pre-authorization review of the swap: the two tokens + amounts and the
   /// network, mirroring the send review sheet. Returns true when confirmed.
   Future<bool?> _showSwapReviewSheet({
+    required String feeText,
+    required lw.Network? net,
     required bool closeTokenAccount,
     required String inputSymbol,
     required String outputSymbol,
@@ -1215,15 +1177,15 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     required String outputMint,
     required String? outputImageUrl,
   }) {
-    final net = context.read<WalletService>().libwallet.currentNetwork;
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => _SwapReviewSheet(
+        feeText: feeText,
         closeTokenAccount: closeTokenAccount,
         inputSymbol: inputSymbol,
         outputSymbol: outputSymbol,
@@ -1238,9 +1200,11 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     );
   }
 
-  /// Push the full-screen swap success view over the swap form.
-  void _pushSwapSuccess({
-    required String signature,
+  void _pushSwapReceipt({
+    required SwapReceipt receipt,
+    required String? scope,
+    required lw.Network? network,
+    required VoidCallback onConfirmed,
     required String inputSymbol,
     required String outputSymbol,
     required double inputAmount,
@@ -1251,12 +1215,13 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     required String? outputImageUrl,
   }) {
     if (!mounted) return;
-    final net = context.read<WalletService>().libwallet.currentNetwork;
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => _SwapSuccessScreen(
-            signature: signature,
+          builder: (_) => SwapReceiptScreen(
+            receipt: receipt,
+            scope: scope,
+            onConfirmed: onConfirmed,
             inputSymbol: inputSymbol,
             outputSymbol: outputSymbol,
             inputAmount: inputAmount,
@@ -1265,7 +1230,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             inputImageUrl: inputImageUrl,
             outputMint: outputMint,
             outputImageUrl: outputImageUrl,
-            net: net,
+            net: network,
           ),
         ),
       ),
@@ -1322,43 +1287,6 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     return result;
   }
 
-  /// Poll OKX `orderStatus` until the swap settles (or times out). `execute`
-  /// returns as soon as OKX *accepts* the broadcast — before the tx is even
-  /// validated — so this is how we confirm an EVM swap actually landed (there's
-  /// no EVM RPC client in-app to check the receipt directly). Returns a record
-  /// of the final state, or null on error / empty orderId. (libwallet 0.4.73
-  /// doesn't export the `SwapOrderStatus` type, so we map it to a record.)
-  Future<
-    ({bool success, bool pending, bool failed, String txHash, String reason})?
-  >
-  _confirmOkxOrder(WalletService wallet, String orderId) async {
-    if (orderId.isEmpty) return null;
-    try {
-      final client = await wallet.libwallet.ensureClient();
-      var st = await client.swap.orderStatus(orderId);
-      var attempts = 0;
-      while (st.isPending && attempts < 20) {
-        await Future.delayed(const Duration(seconds: 2));
-        st = await client.swap.orderStatus(orderId);
-        attempts++;
-      }
-      debugPrint(
-        '[swap.confirm] orderStatus=${st.status} txHash=${st.txHash} '
-        'failReason=${st.failReason}',
-      );
-      return (
-        success: st.isSuccess,
-        pending: st.isPending,
-        failed: st.isFailed,
-        txHash: st.txHash,
-        reason: st.failReason,
-      );
-    } catch (e) {
-      debugPrint('[swap.confirm] orderStatus error: $e');
-      return null;
-    }
-  }
-
   void _selectInput(TokenHolding holding) {
     setState(() {
       _selectedInput = holding;
@@ -1372,67 +1300,55 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   }
 
   void _flipTokens() {
-    if (_selectedInput == null && _selectedOutput == null) return;
-
     final oldInput = _selectedInput;
     final oldOutput = _selectedOutput;
-
-    // Find the output token in holdings to use as new input
-    TokenHolding? newInput;
-    if (oldOutput != null) {
-      newInput = _holdings.firstWhere(
-        (h) => h.mint == oldOutput.mint,
-        orElse: () => TokenHolding(
+    if (oldInput == null || oldOutput == null) return;
+    final oldOutputImage = _outputImageUrl ?? oldOutput.imageUrl;
+    final newInput =
+        _holdingFor(oldOutput.mint) ??
+        TokenHolding(
           mint: oldOutput.mint,
           symbol: oldOutput.symbol,
           name: oldOutput.name,
-          imageUrl: oldOutput.imageUrl,
+          imageUrl: oldOutputImage,
           balance: BigInt.zero,
           decimals: _outputDecimals,
           uiBalance: 0,
-        ),
-      );
-    }
+        );
 
-    _SwapToken? newOutput;
-    if (oldInput != null) {
-      newOutput = _SwapToken(
+    // An amount and any in-flight quote belong to the old direction.
+    _quoteDebounce?.cancel();
+    _quoteRequest++;
+    _amountRequest++;
+    setState(() {
+      _selectedInput = newInput;
+      _selectedOutput = _SwapToken(
         mint: oldInput.mint,
         symbol: oldInput.symbol,
         name: oldInput.name,
         imageUrl: oldInput.imageUrl,
       );
-    }
-
-    setState(() {
-      _selectedInput = newInput;
-      _selectedOutput = newOutput;
-      // The output token changed — drop the old holding; _loadHoldings below
-      // repopulates it for the new output.
-      _outputHolding = null;
-      if (newOutput != null) {
-        _outputDecimals = oldInput?.decimals ?? 9;
-        _outputImageUrl = oldInput?.imageUrl;
-      }
-      if (newInput != null) {
-        _outputImageUrl = oldOutput?.imageUrl;
-      }
+      _outputHolding = oldInput;
+      _outputDecimals = oldInput.decimals;
+      _outputImageUrl = oldInput.imageUrl;
       _jupiterQuote = null;
       _lwQuote = null;
+      _loadingQuote = false;
+      _loadingMax = false;
+      _amountPreset = null;
+      _maxSpendableRaw = null;
+      _maxSpendableForPair = null;
       _hasQuote = false;
       _quoteOutUi = null;
       _quoteError = null;
       _amountController.clear();
     });
-
-    // Reload holdings excluding new output
-    _loadHoldings();
   }
 
   void _showOutputPicker() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1440,7 +1356,11 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       builder: (context) => _OutputTokenPicker(
         isSolana: _isSolana,
         isVerifiedMint: _isVerifiedMint,
-        evmTokens: _isSolana ? const <TokenHolding>[] : _holdings,
+        evmTokens: _isSolana
+            ? const <TokenHolding>[]
+            : _holdings
+                  .where((h) => !_sameMint(h.mint, _selectedInput?.mint))
+                  .toList(),
         onSelect: (mint, symbol, name, imageUrl, decimals) {
           Navigator.pop(context);
           setState(() {
@@ -1477,16 +1397,19 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   }
 
   void _showInputPicker() {
-    if (_holdings.isEmpty) return;
+    final candidates = _holdings
+        .where((h) => !_sameMint(h.mint, _selectedOutput?.mint))
+        .toList();
+    if (candidates.isEmpty) return;
     showModalBottomSheet(
       context: context,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       isScrollControlled: true,
       builder: (context) => _InputTokenPicker(
-        holdings: _holdings,
+        holdings: candidates,
         isVerifiedMint: _isVerifiedMint,
         onSelect: (holding) {
           Navigator.pop(context);
@@ -1503,31 +1426,6 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     if (context.watch<UkComplianceService>().isUk) {
       return const _SwapUnavailableInRegion();
     }
-    if (_confirmationUnavailable) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(l10n.swapNotConfirmed, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          txBackToHomeButton(
-            context,
-            onPressed: () {
-              wallet.notifyTxCommitted();
-              final navigator = Navigator.of(context);
-              if (navigator.canPop()) {
-                navigator.popUntil((route) => route.isFirst);
-              } else {
-                setState(() {
-                  _confirmationUnavailable = false;
-                  _amountController.clear();
-                });
-              }
-            },
-          ),
-        ],
-      );
-    }
-
     return GestureDetector(
       // Tap anywhere outside the amount field to dismiss the iOS
       // numeric keyboard (which has no Done key by default).
@@ -1538,7 +1436,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _loadHoldings,
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 // Scrolling the list also dismisses the keyboard.
@@ -1555,7 +1453,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                               Icon(
                                 Icons.account_balance_wallet_outlined,
                                 size: 48,
-                                color: TibaneColors.textDim,
+                                color: context.tibaneColors.textDim,
                               ),
                               const SizedBox(height: 16),
                               Text(
@@ -1578,17 +1476,22 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                     // Flip button
                     Center(
                       child: IconButton(
-                        onPressed: _flipTokens,
+                        onPressed:
+                            _selectedInput == null || _selectedOutput == null
+                            ? null
+                            : _flipTokens,
                         icon: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: TibaneColors.surface,
+                            color: context.tibaneColors.surface,
                             shape: BoxShape.circle,
-                            border: Border.all(color: TibaneColors.border),
+                            border: Border.all(
+                              color: context.tibaneColors.border,
+                            ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.swap_vert,
-                            color: TibaneColors.orange,
+                            color: context.tibaneColors.orange,
                             size: 24,
                           ),
                         ),
@@ -1602,7 +1505,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
 
                     // Quote details
                     if (_loadingQuote)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Center(
                           child: SizedBox(
@@ -1610,7 +1513,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                             ),
                           ),
                         ),
@@ -1623,9 +1526,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.warning_amber,
-                                color: TibaneColors.warning,
+                                color: context.tibaneColors.warning,
                                 size: 18,
                               ),
                               const SizedBox(width: 8),
@@ -1633,7 +1536,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                                 child: Text(
                                   _quoteError!,
                                   style: TextStyle(
-                                    color: TibaneColors.warning,
+                                    color: context.tibaneColors.warning,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -1653,9 +1556,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.error_outline,
-                                color: TibaneColors.error,
+                                color: context.tibaneColors.error,
                                 size: 18,
                               ),
                               const SizedBox(width: 8),
@@ -1663,7 +1566,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                                 child: Text(
                                   _error!,
                                   style: TextStyle(
-                                    color: TibaneColors.error,
+                                    color: context.tibaneColors.error,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -1716,19 +1619,20 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             children: [
               Text(
                 l10n.labelFrom,
-                style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textDim,
+                ),
               ),
               if (_selectedInput != null) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    l10n.commonBalanceLabel(
-                      _formatBalance(_selectedInput!.uiBalance),
-                    ),
+                    l10n.commonBalanceLabel(_formatBalance(_selectedInput)),
                     textAlign: TextAlign.end,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: _balanceFontSize,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
@@ -1750,14 +1654,15 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: TibaneColors.darker,
+                      color: context.tibaneColors.inset,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: TibaneColors.border),
+                      border: Border.all(color: context.tibaneColors.border),
                     ),
                     child: Row(
                       children: [
                         if (_selectedInput != null) ...[
                           TokenIcon(
+                            key: const Key('swap-input-token'),
                             imageUrl: _selectedInput!.imageUrl,
                             mint: _selectedInput!.mint,
                             symbol: _selectedInput!.symbol,
@@ -1772,18 +1677,18 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                           ),
                         ] else ...[
                           if (_loadingHoldings)
-                            const SizedBox(
+                            SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: TibaneColors.orange,
+                                color: context.tibaneColors.orange,
                               ),
                             )
                           else
-                            const Icon(
+                            Icon(
                               Icons.token,
-                              color: TibaneColors.textDim,
+                              color: context.tibaneColors.textDim,
                               size: 20,
                             ),
                           const SizedBox(width: 8),
@@ -1791,14 +1696,16 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                             _loadingHoldings
                                 ? l10n.swapLoadingTokens
                                 : l10n.swapSelectToken,
-                            style: TextStyle(color: TibaneColors.textMuted),
+                            style: TextStyle(
+                              color: context.tibaneColors.textMuted,
+                            ),
                           ),
                         ],
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.keyboard_arrow_down,
                           size: 18,
-                          color: TibaneColors.textDim,
+                          color: context.tibaneColors.textDim,
                         ),
                       ],
                     ),
@@ -1817,7 +1724,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => context.unfocus(),
-            style: monoStyle(fontSize: _amountFontSize),
+            style: context.tibaneMono(fontSize: _amountFontSize),
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
@@ -1825,17 +1732,17 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                 vertical: _amountVerticalPadding,
               ),
               hintText: '0.00',
-              hintStyle: monoStyle(
+              hintStyle: context.tibaneMono(
                 fontSize: _amountFontSize,
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
               ),
               suffixText:
                   _selectedInput != null && _selectedInput!.priceUsd != null
                   ? '\$${(_formatUsd(parseAmount(_amountController.text) ?? 0, _selectedInput!.priceUsd!))}'
                   : null,
-              suffixStyle: monoStyle(
+              suffixStyle: context.tibaneMono(
                 fontSize: _amountUsdFontSize,
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
               ),
             ),
           ),
@@ -1876,19 +1783,20 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             children: [
               Text(
                 l10n.labelTo,
-                style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textDim,
+                ),
               ),
               if (_selectedOutput != null) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    l10n.commonBalanceLabel(
-                      _formatBalance(_outputHolding?.uiBalance ?? 0),
-                    ),
+                    l10n.commonBalanceLabel(_formatBalance(_outputHolding)),
                     textAlign: TextAlign.end,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: _balanceFontSize,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
@@ -1903,14 +1811,15 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: TibaneColors.darker,
+                color: context.tibaneColors.inset,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: TibaneColors.border),
+                border: Border.all(color: context.tibaneColors.border),
               ),
               child: Row(
                 children: [
                   if (_selectedOutput != null) ...[
                     TokenIcon(
+                      key: const Key('swap-output-token'),
                       imageUrl: _outputImageUrl ?? _selectedOutput!.imageUrl,
                       mint: _selectedOutput!.mint,
                       symbol: _selectedOutput!.symbol,
@@ -1924,22 +1833,22 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                       ),
                     ),
                   ] else ...[
-                    const Icon(
+                    Icon(
                       Icons.token,
-                      color: TibaneColors.textDim,
+                      color: context.tibaneColors.textDim,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
                     Text(
                       l10n.swapSelectToken,
-                      style: TextStyle(color: TibaneColors.textMuted),
+                      style: TextStyle(color: context.tibaneColors.textMuted),
                     ),
                   ],
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down,
                     size: 18,
-                    color: TibaneColors.textDim,
+                    color: context.tibaneColors.textDim,
                   ),
                 ],
               ),
@@ -1955,7 +1864,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                 vertical: _amountVerticalPadding,
               ),
               decoration: BoxDecoration(
-                color: TibaneColors.darker,
+                color: context.tibaneColors.inset,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -1963,9 +1872,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                   Expanded(
                     child: Text(
                       _formatOutputAmount(_quoteOutUi!),
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: _amountFontSize,
-                        color: TibaneColors.cyan,
+                        color: context.tibaneColors.cyan,
                       ),
                     ),
                   ),
@@ -1973,9 +1882,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                     const SizedBox(width: 8),
                     Text(
                       '\$${_outputUsdValue()!.toStringAsFixed(2)}',
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: _amountUsdFontSize,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                   ],
@@ -2045,7 +1954,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
               Text(
                 l10n.swapMaxSlippage,
                 style: TextStyle(
-                  color: TibaneColors.textMuted,
+                  color: context.tibaneColors.textMuted,
                   fontSize: labelFontSize,
                 ),
               ),
@@ -2084,17 +1993,21 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         ),
         decoration: BoxDecoration(
           color: selected
-              ? TibaneColors.orange.withValues(alpha: 0.15)
-              : TibaneColors.darker,
+              ? context.tibaneColors.orange.withValues(alpha: 0.15)
+              : context.tibaneColors.inset,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? TibaneColors.orange : TibaneColors.border,
+            color: selected
+                ? context.tibaneColors.orange
+                : context.tibaneColors.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? TibaneColors.orange : TibaneColors.textMuted,
+            color: selected
+                ? context.tibaneColors.orange
+                : context.tibaneColors.textMuted,
             fontSize: fontSize,
             fontWeight: FontWeight.w600,
           ),
@@ -2116,7 +2029,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     final bps = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.swapCustomSlippageTitle),
         content: TextField(
           controller: ctrl,
@@ -2167,8 +2080,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
           _quoteRow(
             l10n.swapGas,
             l10n.swapGasless,
-            valueColor: TibaneColors.cyan,
+            valueColor: context.tibaneColors.cyan,
           ),
+        _quoteRow(l10n.swapNetworkFee, _networkFeeText(l10n, null)),
         _quoteRow(l10n.swapFee, '0.5%'),
       ],
     );
@@ -2193,16 +2107,33 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             l10n.swapPriceImpact,
             '${(q.priceImpact * 100).toStringAsFixed(2)}%',
           ),
-        if (q.networkFee != null)
-          _quoteRow(
-            l10n.swapNetworkFee,
-            '${q.networkFee!.toDouble().toStringAsFixed(6)} ${_wallet?.libwallet.currentNetwork?.currencySymbol ?? (_isSolana ? 'SOL' : 'ETH')}',
-          ),
+        _quoteRow(
+          l10n.swapNetworkFee,
+          _networkFeeText(l10n, _wallet?.libwallet.currentNetwork),
+        ),
         _quoteRow(l10n.swapFee, '${(q.feeBps / 100).toStringAsFixed(1)}%'),
         if (q.route.isNotEmpty)
           _quoteRow(l10n.swapRoute, q.route.map((h) => h.venue).join(' → ')),
       ],
     );
+  }
+
+  String _networkFeeText(AppLocalizations l10n, lw.Network? network) {
+    final quote = _lwQuote;
+    if (quote != null) {
+      final fee = quote.networkFee;
+      if (fee == null || fee.isMax || fee.value <= BigInt.zero) {
+        return l10n.sendFeeUnavailable;
+      }
+      final symbol = network?.currencySymbol ?? (_isSolana ? 'SOL' : 'ETH');
+      return '${formatExactTokenAmount(fee.value, fee.exp)} $symbol';
+    }
+    final order = _jupiterQuote;
+    final fee = order?.networkFeeLamports;
+    if (fee != null) {
+      return '${formatExactTokenAmount(BigInt.from(fee), 9)} SOL';
+    }
+    return order?.gasless == true ? l10n.swapGasless : l10n.sendFeeUnavailable;
   }
 
   /// Details are opt-in; only the arrow expands the compact Fees header.
@@ -2224,9 +2155,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     title,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11 * 1.15,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
@@ -2249,7 +2180,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                 icon: Icon(
                   _quoteDetailsExpanded ? Icons.expand_less : Icons.expand_more,
                 ),
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
                 iconSize: 18,
               ),
             ],
@@ -2273,7 +2204,10 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
           Expanded(
             child: Text(
               label,
-              style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 11,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -2281,9 +2215,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: monoStyle(
+              style: context.tibaneMono(
                 fontSize: 11,
-                color: valueColor ?? TibaneColors.text,
+                color: valueColor ?? context.tibaneColors.text,
               ),
             ),
           ),
@@ -2292,7 +2226,16 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     );
   }
 
-  String _formatBalance(double balance) {
+  String _formatBalance(TokenHolding? holding) {
+    if (holding != null) {
+      final special = formatSpecialAssetAmount(
+        holding.balance,
+        holding.decimals,
+        holding.mint,
+      );
+      if (special != null) return special;
+    }
+    final balance = holding?.uiBalance ?? 0;
     if (balance >= 1e9) return '${(balance / 1e9).toStringAsFixed(2)}B';
     if (balance >= 1e6) return '${(balance / 1e6).toStringAsFixed(2)}M';
     if (balance >= 1e3) return '${(balance / 1e3).toStringAsFixed(2)}K';
@@ -2362,7 +2305,7 @@ class _PercentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final orange = TibaneColors.orange.withValues(alpha: 0.9);
+    final orange = context.tibaneColors.orange.withValues(alpha: 0.9);
     final button = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -2371,11 +2314,13 @@ class _PercentButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         decoration: BoxDecoration(
           color: selected
-              ? TibaneColors.orange.withValues(alpha: 0.15)
-              : TibaneColors.surface,
+              ? context.tibaneColors.orange.withValues(alpha: 0.15)
+              : context.tibaneColors.surface,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: selected ? TibaneColors.orange : TibaneColors.border,
+            color: selected
+                ? context.tibaneColors.orange
+                : context.tibaneColors.border,
           ),
         ),
         child: Center(
@@ -2389,10 +2334,12 @@ class _PercentButton extends StatelessWidget {
                   child: Text(
                     label,
                     maxLines: 1,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 15.84,
                       fontWeight: FontWeight.w500,
-                      color: onTap != null ? orange : TibaneColors.textDim,
+                      color: onTap != null
+                          ? orange
+                          : context.tibaneColors.textDim,
                     ),
                   ),
                 ),
@@ -2471,15 +2418,20 @@ class _InputTokenPicker extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        _formatHoldingBalance(h.uiBalance),
-                        style: monoStyle(fontSize: 14.4),
+                        formatSpecialAssetAmount(
+                              h.balance,
+                              h.decimals,
+                              h.mint,
+                            ) ??
+                            _formatHoldingBalance(h.uiBalance),
+                        style: context.tibaneMono(fontSize: 14.4),
                       ),
                       if (h.valueUsd != null)
                         Text(
                           '\$${h.valueUsd!.toStringAsFixed(2)}',
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 12,
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                           ),
                         ),
                     ],
@@ -2643,9 +2595,9 @@ class _OutputTokenPickerState extends State<_OutputTokenPicker> {
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                           child: Text(
                             l10n.swapPopular,
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 10,
-                              color: TibaneColors.textDim,
+                              color: context.tibaneColors.textDim,
                             ),
                           ),
                         ),
@@ -2692,7 +2644,10 @@ class _OutputTokenPickerState extends State<_OutputTokenPicker> {
             tokens.isEmpty
                 ? l10n.swapPasteTokenAddressAbove
                 : l10n.swapYourTokens,
-            style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 10,
+              color: context.tibaneColors.textDim,
+            ),
           ),
         ),
         for (final h in tokens)
@@ -2718,7 +2673,8 @@ class _OutputTokenPickerState extends State<_OutputTokenPicker> {
 /// The two-token "in → out" hero shared by the swap review sheet and the
 /// swap success screen: each token's logo above its amount, an arrow between.
 /// [approxOutput] prefixes the output amount with `~` (an estimate) in review.
-Widget _swapPairRow({
+Widget _swapPairRow(
+  BuildContext context, {
   required String inputSymbol,
   required double inputAmount,
   required String inputMint,
@@ -2733,6 +2689,7 @@ Widget _swapPairRow({
     children: [
       Expanded(
         child: _swapTokenColumn(
+          context,
           imageUrl: inputImageUrl,
           mint: inputMint,
           symbol: inputSymbol,
@@ -2740,12 +2697,17 @@ Widget _swapPairRow({
           approx: false,
         ),
       ),
-      const Padding(
+      Padding(
         padding: EdgeInsets.symmetric(horizontal: 8),
-        child: Icon(Icons.arrow_forward, color: TibaneColors.textDim, size: 20),
+        child: Icon(
+          Icons.arrow_forward,
+          color: context.tibaneColors.textDim,
+          size: 20,
+        ),
       ),
       Expanded(
         child: _swapTokenColumn(
+          context,
           imageUrl: outputImageUrl,
           mint: outputMint,
           symbol: outputSymbol,
@@ -2757,7 +2719,8 @@ Widget _swapPairRow({
   );
 }
 
-Widget _swapTokenColumn({
+Widget _swapTokenColumn(
+  BuildContext context, {
   required String? imageUrl,
   required String mint,
   required String symbol,
@@ -2773,8 +2736,8 @@ Widget _swapTokenColumn({
         textAlign: TextAlign.center,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: TibaneColors.text,
+        style: TextStyle(
+          color: context.tibaneColors.text,
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),
@@ -2787,6 +2750,7 @@ Widget _swapTokenColumn({
 /// and Cancel / Confirm. A mix of the send review sheet's chrome with the swap
 /// two-token summary.
 class _SwapReviewSheet extends StatelessWidget {
+  final String feeText;
   final bool closeTokenAccount;
   final String inputSymbol;
   final String outputSymbol;
@@ -2799,6 +2763,7 @@ class _SwapReviewSheet extends StatelessWidget {
   final lw.Network? net;
 
   const _SwapReviewSheet({
+    required this.feeText,
     required this.closeTokenAccount,
     required this.inputSymbol,
     required this.outputSymbol,
@@ -2830,7 +2795,7 @@ class _SwapReviewSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: TibaneColors.borderHover,
+                color: context.tibaneColors.borderHover,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -2840,13 +2805,14 @@ class _SwapReviewSheet extends StatelessWidget {
             Text(
               l10n.swapReviewSubtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 13,
               ),
             ),
             const SizedBox(height: 28),
             _swapPairRow(
+              context,
               inputSymbol: inputSymbol,
               inputAmount: inputAmount,
               inputMint: inputMint,
@@ -2858,7 +2824,34 @@ class _SwapReviewSheet extends StatelessWidget {
               approxOutput: true,
             ),
             const SizedBox(height: 24),
-            if (net != null) _networkCard(net!, l10n),
+            if (net != null) _networkCard(context, net!, l10n),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.sendEstimatedNetworkFee,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      feeText,
+                      key: const Key('swap-review-network-fee'),
+                      textAlign: TextAlign.right,
+                      style: context.tibaneMono(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             if (closeTokenAccount) ...[
               const SizedBox(height: 12),
               Text(l10n.swapMaxCloseNotice),
@@ -2870,8 +2863,8 @@ class _SwapReviewSheet extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context, false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TibaneColors.textMuted,
-                      side: const BorderSide(color: TibaneColors.borderHover),
+                      foregroundColor: context.tibaneColors.textMuted,
+                      side: BorderSide(color: context.tibaneColors.borderHover),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -2885,7 +2878,7 @@ class _SwapReviewSheet extends StatelessWidget {
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context, true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: TibaneColors.orange,
+                      backgroundColor: context.tibaneColors.orange,
                       foregroundColor: TibaneColors.black,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -2906,14 +2899,18 @@ class _SwapReviewSheet extends StatelessWidget {
     );
   }
 
-  Widget _networkCard(lw.Network net, AppLocalizations l10n) {
+  Widget _networkCard(
+    BuildContext context,
+    lw.Network net,
+    AppLocalizations l10n,
+  ) {
     final logoAsset = networkLogoAsset(net);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: TibaneColors.darker,
+        color: context.tibaneColors.inset,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TibaneColors.border),
+        border: Border.all(color: context.tibaneColors.border),
       ),
       child: Row(
         children: [
@@ -2923,14 +2920,14 @@ class _SwapReviewSheet extends StatelessWidget {
               width: 32,
               height: 32,
               fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Icon(
+              errorBuilder: (_, _, _) => Icon(
                 Icons.public,
                 size: 28,
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
               ),
             )
           else
-            const Icon(Icons.public, size: 28, color: TibaneColors.textMuted),
+            Icon(Icons.public, size: 28, color: context.tibaneColors.textMuted),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -2938,13 +2935,16 @@ class _SwapReviewSheet extends StatelessWidget {
               children: [
                 Text(
                   l10n.labelNetwork,
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   net.name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
                   ),
@@ -2958,11 +2958,11 @@ class _SwapReviewSheet extends StatelessWidget {
   }
 }
 
-/// Full-screen confirmation shown after a swap lands: a success mark, the
-/// two-token in → out summary, the transaction id, an explorer link, and a
-/// back-to-home button.
-class _SwapSuccessScreen extends StatelessWidget {
-  final String signature;
+/// The same full-screen receipt for submitted and settled swaps on any chain.
+class SwapReceiptScreen extends StatelessWidget {
+  final SwapReceipt receipt;
+  final String? scope;
+  final VoidCallback? onConfirmed;
   final String inputSymbol;
   final String outputSymbol;
   final double inputAmount;
@@ -2973,8 +2973,11 @@ class _SwapSuccessScreen extends StatelessWidget {
   final String? outputImageUrl;
   final lw.Network? net;
 
-  const _SwapSuccessScreen({
-    required this.signature,
+  const SwapReceiptScreen({
+    super.key,
+    required this.receipt,
+    required this.scope,
+    this.onConfirmed,
     required this.inputSymbol,
     required this.outputSymbol,
     required this.inputAmount,
@@ -2987,14 +2990,49 @@ class _SwapSuccessScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SwapReceiptTracker(
+    scope: scope,
+    network: net,
+    receipt: receipt,
+    onConfirmed: onConfirmed,
+    builder: _buildReceipt,
+  );
+
+  Widget _buildReceipt(
+    BuildContext context,
+    SwapReceipt receipt,
+    VoidCallback? checkStatus,
+  ) {
     final l10n = context.l10n;
-    final url = explorerTxUrl(net, signature);
-    final exName = net == null
+    final signature = receipt.hash;
+    final url = signature.isEmpty
         ? null
+        : net == null && receipt.isSolana
+        ? solscanTxUrl(signature)
+        : explorerTxUrl(net, signature);
+    final exName = net == null
+        ? (receipt.isSolana ? 'Solscan' : null)
         : explorerNameFor(net!.type, net!.chainId);
+    final (mark, title, subtitle) = switch (receipt.status) {
+      SolanaSignatureStatus.pending => (
+        Icon(Icons.schedule, size: 96, color: context.tibaneColors.orange),
+        l10n.swapReceiptPending,
+        l10n.transactionSubmittedBody,
+      ),
+      SolanaSignatureStatus.confirmed => (
+        txSuccessMark(context),
+        l10n.swapSuccessTitle,
+        l10n.swapSuccessSubtitle,
+      ),
+      SolanaSignatureStatus.failed => (
+        Icon(Icons.error_outline, size: 96, color: context.tibaneColors.error),
+        l10n.swapReceiptFailedTitle,
+        l10n.swapReceiptFailed,
+      ),
+    };
+    final pending = receipt.status == SolanaSignatureStatus.pending;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.swapButton)),
       body: SafeArea(
         child: Column(
@@ -3005,28 +3043,30 @@ class _SwapSuccessScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     const SizedBox(height: 36),
-                    txSuccessMark(),
+                    mark,
                     const SizedBox(height: 28),
                     Text(
-                      l10n.swapSuccessTitle,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      title,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.5,
+                        letterSpacing: 0,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      l10n.swapSuccessSubtitle,
+                      subtitle,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: TibaneColors.textMuted,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
                         fontSize: 14,
                       ),
                     ),
                     const SizedBox(height: 32),
                     _swapPairRow(
+                      context,
                       inputSymbol: inputSymbol,
                       inputAmount: inputAmount,
                       inputMint: inputMint,
@@ -3035,29 +3075,58 @@ class _SwapSuccessScreen extends StatelessWidget {
                       outputAmount: outputAmount,
                       outputMint: outputMint,
                       outputImageUrl: outputImageUrl,
+                      approxOutput:
+                          receipt.status != SolanaSignatureStatus.confirmed,
                     ),
                     const SizedBox(height: 32),
-                    txReceiptCard(
-                      icon: Icons.receipt_long_outlined,
-                      label: l10n.labelTransaction,
-                      value: shortenTxHash(signature) ?? l10n.sendTxUnavailable,
-                      onTap: signature.isEmpty
-                          ? null
-                          : () => copyWithToast(
-                              context,
-                              signature,
-                              l10n.labelTransactionId,
-                            ),
-                    ),
+                    if (signature.isNotEmpty || receipt.orderId.isEmpty)
+                      txReceiptCard(
+                        context,
+                        icon: Icons.receipt_long_outlined,
+                        label: l10n.labelTransaction,
+                        value:
+                            shortenTxHash(signature) ?? l10n.sendTxUnavailable,
+                        onTap: signature.isEmpty
+                            ? null
+                            : () => copyWithToast(
+                                context,
+                                signature,
+                                l10n.labelTransactionId,
+                              ),
+                      ),
+                    if (receipt.orderId.isNotEmpty &&
+                        (pending || signature.isEmpty)) ...[
+                      if (signature.isNotEmpty) const SizedBox(height: 12),
+                      txReceiptCard(
+                        context,
+                        icon: Icons.receipt_long_outlined,
+                        label: l10n.swapReceiptOrderId,
+                        value:
+                            shortenTxHash(receipt.orderId) ?? receipt.orderId,
+                        onTap: () => copyWithToast(
+                          context,
+                          receipt.orderId,
+                          l10n.swapReceiptOrderId,
+                        ),
+                      ),
+                    ],
                     if (url != null) ...[
                       const SizedBox(height: 16),
                       txExplorerLink(
+                        context,
                         onTap: () => openExplorerUrl(context, url),
                         label: exName != null
                             ? l10n.viewOnExplorerNamed(exName)
                             : l10n.viewOnExplorer,
                       ),
                     ],
+                    if (pending &&
+                        (signature.isNotEmpty || receipt.orderId.isNotEmpty))
+                      TextButton.icon(
+                        onPressed: checkStatus,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: Text(l10n.transactionCheckStatus),
+                      ),
                   ],
                 ),
               ),
@@ -3088,7 +3157,11 @@ class _SwapUnavailableInRegion extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.public_off, color: TibaneColors.textDim, size: 48),
+            Icon(
+              Icons.public_off,
+              color: context.tibaneColors.textDim,
+              size: 48,
+            ),
             const SizedBox(height: 16),
             Text(
               context.l10n.swapUkUnavailableTitle,
@@ -3098,8 +3171,8 @@ class _SwapUnavailableInRegion extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               context.l10n.swapUkUnavailableBody,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.5,
               ),
               textAlign: TextAlign.center,

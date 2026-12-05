@@ -190,7 +190,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text(
                 l10n.backupRestoreSetupLater,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ),
             FilledButton(
@@ -281,7 +281,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(
           _mode == _Mode.ready
@@ -291,8 +291,10 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
       ),
       body: SafeArea(
         child: switch (_mode) {
-          _Mode.probing => const Center(
-            child: CircularProgressIndicator(color: TibaneColors.orange),
+          _Mode.probing => Center(
+            child: CircularProgressIndicator(
+              color: context.tibaneColors.orange,
+            ),
           ),
           _Mode.recovery =>
             _choosing
@@ -308,8 +310,8 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
               children: [
                 Text(
                   l10n.inappUnlockPasswordOnlyReady,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.4,
                   ),
                 ),
@@ -344,8 +346,8 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
       children: [
         Text(
           l10n.inappUnlockChooserHeading,
-          style: const TextStyle(
-            color: TibaneColors.text,
+          style: TextStyle(
+            color: context.tibaneColors.text,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -353,11 +355,11 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
         const SizedBox(height: 8),
         Text(
           l10n.inappUnlockChooserBody,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         if (_notice != null) ...[
           const SizedBox(height: 12),
-          Text(_notice!, style: const TextStyle(color: TibaneColors.cyan)),
+          Text(_notice!, style: TextStyle(color: context.tibaneColors.cyan)),
         ],
         const SizedBox(height: 20),
         _OptionCard(
@@ -374,19 +376,22 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
           childrenPadding: const EdgeInsets.only(bottom: 12),
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: const Icon(
+          leading: Icon(
             Icons.help_outline,
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
           ),
           title: Text(
             l10n.inappUnlockTroubleshootingTitle,
-            style: const TextStyle(fontSize: 14, color: TibaneColors.textMuted),
+            style: TextStyle(
+              fontSize: 14,
+              color: context.tibaneColors.textMuted,
+            ),
           ),
           children: [
             Text(
               l10n.inappUnlockRepairBody,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.4,
               ),
             ),
@@ -442,7 +447,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                       icon: const Icon(Icons.arrow_back, size: 16),
                       label: Text(l10n.actionBack),
                       style: TextButton.styleFrom(
-                        foregroundColor: TibaneColors.textMuted,
+                        foregroundColor: context.tibaneColors.textMuted,
                       ),
                     ),
                   ),
@@ -450,8 +455,8 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                   repair
                       ? l10n.inappUnlockFlowRepairHeader
                       : l10n.inappUnlockSetupTitle,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -465,8 +470,8 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                       : (codeSent
                             ? l10n.inappUnlockFlowSetupDescCode
                             : l10n.inappUnlockFlowSetupDescSend),
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.4,
                   ),
                 ),
@@ -502,7 +507,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                   const SizedBox(height: 12),
                   Text(
                     _notice!,
-                    style: const TextStyle(color: TibaneColors.cyan),
+                    style: TextStyle(color: context.tibaneColors.cyan),
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -539,7 +544,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                   const SizedBox(height: 12),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.error),
+                    style: TextStyle(color: context.tibaneColors.error),
                   ),
                   if (_errorDetail != null)
                     Align(
@@ -573,7 +578,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                         }),
                   child: Text(
                     l10n.inappUnlockResendCode,
-                    style: const TextStyle(color: TibaneColors.orange),
+                    style: TextStyle(color: context.tibaneColors.orange),
                   ),
                 ),
               FilledButton(
@@ -584,7 +589,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                           ? (repair ? _verifyAndRepair : _verifyAndRecover)
                           : _sendRecoveryCode),
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -634,7 +639,7 @@ class _OptionCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: TibaneColors.orange, size: 24),
+          Icon(icon, color: context.tibaneColors.orange, size: 24),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -643,8 +648,8 @@ class _OptionCard extends StatelessWidget {
                 if (recommended) ...[
                   Text(
                     context.l10n.inappUnlockRecommended,
-                    style: const TextStyle(
-                      color: TibaneColors.orange,
+                    style: TextStyle(
+                      color: context.tibaneColors.orange,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -653,8 +658,8 @@ class _OptionCard extends StatelessWidget {
                 ],
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
@@ -662,8 +667,8 @@ class _OptionCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   body,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     fontSize: 13,
                     height: 1.35,
                   ),
@@ -671,11 +676,11 @@ class _OptionCard extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 8, top: 2),
             child: Icon(
               Icons.chevron_right,
-              color: TibaneColors.textDim,
+              color: context.tibaneColors.textDim,
               size: 20,
             ),
           ),

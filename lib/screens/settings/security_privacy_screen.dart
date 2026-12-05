@@ -12,10 +12,14 @@ import '../../services/wallet/normal_wallet_biometrics.dart';
 import 'normal_wallet_biometrics_tile.dart';
 import '../../theme/tibane_theme.dart';
 import '../../widgets/tibane_card.dart';
+import '../../widgets/gradient_button.dart';
 import '../settings_screen.dart' show SettingsTile;
 import '../wallet/cloud_backup_screen.dart';
 import '../wallet/inapp_unlock_screen.dart';
+import '../wallet/inapp_export_screen.dart';
 import '../wallet/mpc_key_operation_intro_screen.dart';
+import '../wallet/new_recovery_contact_screen.dart';
+import '../wallet/post_create_backup_screen.dart';
 import '../wallet/widgets/authorize_and_sign.dart' show collectManagementKeys;
 import '../../utils/log.dart';
 import '../../widgets/wallet_error_display.dart';
@@ -60,7 +64,7 @@ class SecurityPrivacyScreen extends StatelessWidget {
     final canOpenMpc = mpcAvailable || !wallet.libwallet.hasWallet;
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.settingsSecurityPrivacyTitle)),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -116,7 +120,7 @@ class SecurityPrivacyScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   child: Text(
                     l10n.securityExternalWalletNotice,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                 ),
               ],
@@ -164,7 +168,7 @@ class MpcWalletSettingsScreen extends StatelessWidget {
     );
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.securityMpcWalletTitle)),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -194,6 +198,14 @@ class MpcWalletSettingsScreen extends StatelessWidget {
                 subtitle: l10n.securityReset2faSubtitle,
                 enabled: isMpc && hasStore && hasRemote,
                 onTap: () => _rotateRemoteKey(context, wallet),
+              ),
+              option(
+                key: const Key('mpc-change-contact'),
+                icon: Icons.contact_mail_outlined,
+                title: l10n.securityChangeContactTitle,
+                subtitle: l10n.securityChangeContactSubtitle,
+                enabled: isMpc && hasStore && hasRemote && hasPassword,
+                onTap: () => _changeContact(context, wallet),
               ),
               option(
                 key: const Key('mpc-set-up-signing'),
@@ -233,25 +245,25 @@ class MpcWalletSettingsScreen extends StatelessWidget {
       showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => PopScope(
+        builder: (BuildContext context) => PopScope(
           canPop: false,
           child: AlertDialog(
-            backgroundColor: TibaneColors.card,
+            backgroundColor: context.tibaneColors.card,
             content: Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TibaneColors.orange,
+                    color: context.tibaneColors.orange,
                   ),
                 ),
                 const SizedBox(width: 18),
                 Expanded(
                   child: Text(
                     message,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                 ),
               ],
@@ -335,6 +347,135 @@ class MpcWalletSettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _changeContact(
+    BuildContext context,
+    WalletService wallet,
+  ) async {
+    final backend = wallet.libwallet;
+    final walletId = backend.walletId;
+    if (walletId == null) return;
+    final l10n = context.l10n;
+    final confirmed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => MpcActivationWarningScreen(
+          body: l10n.securityChangeContactBackupWarning,
+        ),
+      ),
+    );
+    if (confirmed != true || !context.mounted || backend.walletId != walletId) {
+      return;
+    }
+    final contact = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const NewRecoveryContactScreen()),
+    );
+    if (contact == null || !context.mounted || backend.walletId != walletId) {
+      return;
+    }
+    final creds = await collectManagementKeys(
+      context,
+      title: l10n.securityChangeContactTitle,
+      purpose: l10n.securityChangeContactPurpose,
+    );
+    if (creds == null || !context.mounted) return;
+    final device = creds.storeKeyPriv;
+    if (device == null) {
+      showWalletError(context, l10n.authSignNotSetUpManage);
+      return;
+    }
+    final progress = _ProgressDialog(context, l10n.securitySendingCode);
+    ({Set<String> changed, Set<String> backupIds, bool backupReady}) result;
+    try {
+      result = await backend.changeRecoveryContact(
+        identifier: contact,
+        password: creds.password,
+        devicePrivate: device,
+        expectedWalletId: walletId,
+        confirmActiveOnly: () async {
+          progress.hide();
+          if (!context.mounted) return false;
+          final confirmed =
+              await showDialog<bool>(
+                context: context,
+                builder: (dialog) => AlertDialog(
+                  title: Text(l10n.securityChangeContactActiveOnlyTitle),
+                  content: Text(l10n.securityChangeContactActiveOnlyBody),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: Text(l10n.actionCancel),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: Text(l10n.actionConfirm),
+                    ),
+                  ],
+                ),
+              ) ==
+              true;
+          if (confirmed && context.mounted) {
+            progress.show(l10n.securitySendingCode);
+            return true;
+          }
+          return false;
+        },
+        requestCode: (session, step, steps) async {
+          progress.hide();
+          if (!context.mounted) return null;
+          final code = await showDialog<String>(
+            context: context,
+            builder: (_) => _CodeEntryDialog(
+              length: session.length,
+              step: steps > 1 ? step : null,
+              steps: steps,
+            ),
+          );
+          if (code != null && context.mounted) {
+            progress.show(l10n.securityChangeContactProgress);
+          }
+          return code;
+        },
+      );
+    } finally {
+      progress.hide();
+    }
+    if (!context.mounted) return;
+    if (result.changed.isEmpty) {
+      if (backend.error != null) showWalletError(context, backend.error!);
+      return;
+    }
+    if (!result.backupReady) {
+      showWalletError(context, l10n.securityChangeContactBackupUnverified);
+      return;
+    }
+    final backup = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(
+          backend.error == null
+              ? l10n.securityChangeContactSuccess
+              : l10n.securityChangeContactPartial,
+        ),
+        content: Text(l10n.securityChangeContactSaveBackup),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(l10n.actionCancel),
+          ),
+          GradientButton(
+            label: l10n.postCreateBackupButton,
+            onPressed: () => Navigator.pop(dialog, true),
+          ),
+        ],
+      ),
+    );
+    if (backup != true || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => InAppExportScreen(walletIds: result.backupIds),
+      ),
+    );
+  }
+
   Future<void> _rotateRemoteKey(
     BuildContext context,
     WalletService wallet,
@@ -343,11 +484,11 @@ class MpcWalletSettingsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.securityRotate2faDialogTitle),
         content: Text(
           l10n.securityRotate2faDialogBody,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -358,7 +499,7 @@ class MpcWalletSettingsScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.securityRotate2faStart,
-              style: const TextStyle(color: TibaneColors.orange),
+              style: TextStyle(color: context.tibaneColors.orange),
             ),
           ),
         ],
@@ -547,7 +688,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text(l10n.securityChangePasswordTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -555,7 +696,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           if (widget.incomplete)
             Text(
               l10n.walletPasswordUpdateIncomplete,
-              style: const TextStyle(color: TibaneColors.orange),
+              style: TextStyle(color: context.tibaneColors.orange),
             ),
           TextField(
             controller: _oldCtrl,
@@ -576,7 +717,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 10),
-            Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+            Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
           ],
         ],
       ),
@@ -589,7 +730,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           onPressed: _submit,
           child: Text(
             l10n.securityPwChangeAction,
-            style: const TextStyle(color: TibaneColors.orange),
+            style: TextStyle(color: context.tibaneColors.orange),
           ),
         ),
       ],
@@ -624,7 +765,7 @@ class _CodeEntryDialogState extends State<_CodeEntryDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text(l10n.securityCodeEntryTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -632,13 +773,13 @@ class _CodeEntryDialogState extends State<_CodeEntryDialog> {
         children: [
           Text(
             l10n.securityCodeEntryBody(widget.length),
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
           if (widget.step != null) ...[
             const SizedBox(height: 8),
             Text(
               l10n.securityCodeEntryStep(widget.step!, widget.steps),
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
           ],
           const SizedBox(height: 12),
@@ -651,7 +792,7 @@ class _CodeEntryDialogState extends State<_CodeEntryDialog> {
             ],
             autofocus: true,
             decoration: InputDecoration(labelText: l10n.securityCodeLabel),
-            style: monoStyle(fontSize: 18),
+            style: context.tibaneMono(fontSize: 18),
           ),
         ],
       ),
@@ -664,7 +805,7 @@ class _CodeEntryDialogState extends State<_CodeEntryDialog> {
           onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
           child: Text(
             l10n.securityCodeVerify,
-            style: const TextStyle(color: TibaneColors.orange),
+            style: TextStyle(color: context.tibaneColors.orange),
           ),
         ),
       ],
@@ -689,25 +830,25 @@ class _ProgressDialog {
       showDialog<void>(
         context: _context,
         barrierDismissible: false,
-        builder: (_) => PopScope(
+        builder: (context) => PopScope(
           canPop: false,
           child: AlertDialog(
-            backgroundColor: TibaneColors.card,
+            backgroundColor: context.tibaneColors.card,
             content: Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TibaneColors.orange,
+                    color: context.tibaneColors.orange,
                   ),
                 ),
                 const SizedBox(width: 18),
                 Expanded(
                   child: Text(
                     message,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                 ),
               ],

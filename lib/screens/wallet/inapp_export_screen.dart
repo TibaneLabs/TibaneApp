@@ -387,7 +387,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(title),
         content: Text(body),
         actions: [
@@ -411,7 +411,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.exportWallet),
         actions: [
@@ -422,8 +422,8 @@ class _InAppExportScreenState extends State<InAppExportScreen>
                   : () => Navigator.of(context).pop(true),
               child: Text(
                 l10n.actionNext,
-                style: const TextStyle(
-                  color: TibaneColors.orange,
+                style: TextStyle(
+                  color: context.tibaneColors.orange,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -441,7 +441,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
                   children: [
                     Text(
                       _error ?? l10n.exportPrivateKeyAccount,
-                      style: const TextStyle(color: TibaneColors.textMuted),
+                      style: TextStyle(color: context.tibaneColors.textMuted),
                     ),
                     if (_error != null)
                       TextButton(
@@ -489,13 +489,13 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         const SizedBox(height: 16),
         Text(
           _exportsSeed ? l10n.exportSeedPasswordHint : l10n.exportPasswordHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         if (_exportsSeed) ...[
           const SizedBox(height: 16),
           Text(
             l10n.exportSeedWarning,
-            style: const TextStyle(color: TibaneColors.orange, height: 1.4),
+            style: TextStyle(color: context.tibaneColors.orange, height: 1.4),
           ),
           CheckboxListTile(
             key: const Key('seed-export-agree'),
@@ -511,7 +511,10 @@ class _InAppExportScreenState extends State<InAppExportScreen>
           const SizedBox(height: 12),
           Text(
             l10n.exportBackupScopeNotice,
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.4,
+            ),
           ),
         ],
         const SizedBox(height: 24),
@@ -524,13 +527,13 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         FilledButton(
           onPressed: _busy || (_exportsSeed && !_agreed) ? null : _export,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -559,12 +562,12 @@ class _InAppExportScreenState extends State<InAppExportScreen>
       const SizedBox(height: 16),
       Text(
         l10n.exportSeedHint,
-        style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+        style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
       ),
       const SizedBox(height: 12),
       Text(
         l10n.exportSeedWarning,
-        style: const TextStyle(color: TibaneColors.orange, height: 1.4),
+        style: TextStyle(color: context.tibaneColors.orange, height: 1.4),
       ),
       const SizedBox(height: 20),
       GridView.builder(
@@ -579,9 +582,9 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         ),
         itemBuilder: (_, index) => DecoratedBox(
           decoration: BoxDecoration(
-            color: TibaneColors.darker,
+            color: context.tibaneColors.inset,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: TibaneColors.border),
+            border: Border.all(color: context.tibaneColors.border),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -589,10 +592,12 @@ class _InAppExportScreenState extends State<InAppExportScreen>
               children: [
                 Text(
                   '${index + 1}.',
-                  style: monoStyle(
-                    fontSize: 12,
-                    color: TibaneColors.textMuted,
-                  ).copyWith(letterSpacing: 0),
+                  style: context
+                      .tibaneMono(
+                        fontSize: 12,
+                        color: context.tibaneColors.textMuted,
+                      )
+                      .copyWith(letterSpacing: 0),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -602,7 +607,9 @@ class _InAppExportScreenState extends State<InAppExportScreen>
                     child: Text(
                       words[index],
                       key: Key('exported-recovery-word-$index'),
-                      style: monoStyle(fontSize: 15).copyWith(letterSpacing: 0),
+                      style: context
+                          .tibaneMono(fontSize: 15)
+                          .copyWith(letterSpacing: 0),
                     ),
                   ),
                 ),
@@ -629,13 +636,13 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         const SizedBox(height: 8),
         Text(
           l10n.exportSeedPassphraseHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 12),
         Text(
           passphrase,
           key: const Key('exported-recovery-passphrase'),
-          style: monoStyle(fontSize: 15).copyWith(letterSpacing: 0),
+          style: context.tibaneMono(fontSize: 15).copyWith(letterSpacing: 0),
         ),
         Align(
           alignment: Alignment.centerRight,
@@ -656,7 +663,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
-        Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+        Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
       ],
     ];
   }
@@ -668,21 +675,24 @@ class _InAppExportScreenState extends State<InAppExportScreen>
       children: [
         Text(
           l10n.exportJsonHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 16),
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TibaneColors.darker,
+              color: context.tibaneColors.inset,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: TibaneColors.border),
+              border: Border.all(color: context.tibaneColors.border),
             ),
             child: SingleChildScrollView(
               child: SelectableText(
                 _json!,
-                style: monoStyle(fontSize: 11, color: TibaneColors.text),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.text,
+                ),
               ),
             ),
           ),
@@ -694,7 +704,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
           icon: const Icon(Icons.ios_share, size: 18),
           label: Text(_sharing ? l10n.exportPreparing : l10n.exportShareButton),
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -705,15 +715,15 @@ class _InAppExportScreenState extends State<InAppExportScreen>
           icon: const Icon(Icons.copy, size: 18),
           label: Text(l10n.exportCopyButton),
           style: OutlinedButton.styleFrom(
-            foregroundColor: TibaneColors.text,
-            side: const BorderSide(color: TibaneColors.borderHover),
+            foregroundColor: context.tibaneColors.text,
+            side: BorderSide(color: context.tibaneColors.borderHover),
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
         const SizedBox(height: 6),
         Text(
           l10n.exportCopyWarning,
-          style: const TextStyle(color: TibaneColors.orange, fontSize: 11),
+          style: TextStyle(color: context.tibaneColors.orange, fontSize: 11),
           textAlign: TextAlign.center,
         ),
       ],

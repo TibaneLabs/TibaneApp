@@ -29,10 +29,10 @@ class WalletSetupMethodCard extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: TibaneColors.orange.withValues(alpha: 0.12),
+        color: context.tibaneColors.orange.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Icon(icon, color: TibaneColors.orange, size: 24),
+      child: Icon(icon, color: context.tibaneColors.orange, size: 24),
     );
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -45,7 +45,7 @@ class WalletSetupMethodCard extends StatelessWidget {
           title,
           textAlign: centered ? TextAlign.center : TextAlign.start,
           style: TextStyle(
-            color: TibaneColors.text,
+            color: context.tibaneColors.text,
             fontSize: centered ? 20 : 18,
             fontWeight: FontWeight.w700,
             letterSpacing: 0,
@@ -57,7 +57,7 @@ class WalletSetupMethodCard extends StatelessWidget {
           subtitle,
           textAlign: centered ? TextAlign.center : TextAlign.start,
           style: TextStyle(
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
             fontSize: centered ? 15 : 14,
             height: 1.4,
             letterSpacing: 0,
@@ -68,8 +68,8 @@ class WalletSetupMethodCard extends StatelessWidget {
           Text(
             note!,
             textAlign: centered ? TextAlign.center : TextAlign.start,
-            style: const TextStyle(
-              color: TibaneColors.orange,
+            style: TextStyle(
+              color: context.tibaneColors.orange,
               fontSize: 13,
               fontWeight: FontWeight.w600,
               height: 1.3,
@@ -81,8 +81,8 @@ class WalletSetupMethodCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             unavailableLabel!,
-            style: const TextStyle(
-              color: TibaneColors.orange,
+            style: TextStyle(
+              color: context.tibaneColors.orange,
               fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 0,
@@ -106,9 +106,9 @@ class WalletSetupMethodCard extends StatelessWidget {
                     child: SizedBox(width: double.infinity, child: content),
                   ),
                   if (onTap != null)
-                    const Icon(
+                    Icon(
                       Icons.chevron_right,
-                      color: TibaneColors.textDim,
+                      color: context.tibaneColors.textDim,
                       size: 20,
                     ),
                 ],
@@ -119,9 +119,9 @@ class WalletSetupMethodCard extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(child: content),
                   const SizedBox(width: 8),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right,
-                    color: TibaneColors.textDim,
+                    color: context.tibaneColors.textDim,
                     size: 20,
                   ),
                 ],

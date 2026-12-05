@@ -2,19 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:libwallet/libwallet.dart' show Wallet, WalletKey;
+import 'package:libwallet/libwallet.dart'
+    show Network, NetworkType, Wallet, WalletKey;
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tibaneapp/l10n/gen/app_localizations.dart';
 import 'package:tibaneapp/screens/wallet/accounts_management_screen.dart';
+import 'package:tibaneapp/screens/wallet/add_hardware_wallet_screen.dart';
+import 'package:tibaneapp/screens/wallet/create_account_screen.dart';
 import 'package:tibaneapp/screens/wallet/inapp_import_private_key_screen.dart';
+import 'package:tibaneapp/screens/wallet/inapp_import_screen.dart';
+import 'package:tibaneapp/screens/wallet/receive_screen.dart';
 import 'package:tibaneapp/screens/wallet/wallet_create_options_screen.dart';
 import 'package:tibaneapp/screens/wallet/widgets/account_switcher_sheet.dart';
-import 'package:libwallet/libwallet.dart' show CatCardPairing;
-import 'package:tibaneapp/screens/wallet/add_hardware_wallet_screen.dart';
-import 'package:tibaneapp/screens/wallet/widgets/hardware_status.dart';
+import 'package:tibaneapp/screens/wallet/widgets/orange_network_mark.dart';
 import 'package:tibaneapp/services/wallet/unified_account.dart';
 import 'package:tibaneapp/services/wallet/accounts_service.dart';
+import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
 
@@ -69,13 +74,43 @@ class _FixtureAccounts extends AccountsService {
   final Map<String, String> walletGroups;
 }
 
+class _Backend extends LibwalletBackend {
+  final networks = [
+    for (final (type, chainId, name, symbol, decimals) in [
+      (NetworkType.solana, 'mainnet', 'Solana', 'SOL', 9),
+      (NetworkType.evm, '1', 'Ethereum', 'ETH', 18),
+    ])
+      Network(
+        id: '${type.name}.$chainId',
+        type: type,
+        chainId: chainId,
+        name: name,
+        rpc: '',
+        currencySymbol: symbol,
+        currencyDecimals: decimals,
+        blockExplorer: '',
+        testNet: false,
+        priority: 0,
+        created: DateTime.utc(2026),
+        updated: DateTime.utc(2026),
+      ),
+  ];
+
+  @override
+  Network? currentNetwork;
+
+  @override
+  Future<List<Network>> listNetworks() async => networks;
+}
+
 class _Service extends WalletService {
   _Service({
     List<UnifiedAccount>? accounts,
     this.fixtureWallets,
     this.attachedWalletParents = const {},
     this.walletGroups = const {},
-  }) : visibleAccounts = accounts ?? _accounts;
+  }) : visibleAccounts = accounts ?? _accounts,
+       super(libwalletBackend: _Backend());
 
   final List<UnifiedAccount> visibleAccounts;
   final Map<String, Wallet>? fixtureWallets;
@@ -89,13 +124,20 @@ class _Service extends WalletService {
     walletGroups,
   );
   final selections = <UnifiedAccount>[];
+  UnifiedAccount? _selected;
 
   @override
   List<UnifiedAccount> get accounts => visibleAccounts;
 
   @override
   UnifiedAccount get currentAccount =>
-      fixtureWallets == null ? _accounts[2] : visibleAccounts.first;
+      _selected ??
+      (fixtureWallets == null && visibleAccounts.contains(_accounts[2])
+          ? _accounts[2]
+          : visibleAccounts.first);
+
+  @override
+  WalletKind get kind => WalletKind.inapp;
 
   @override
   AccountsService get accountsService =>
@@ -110,15 +152,28 @@ class _Service extends WalletService {
     String? networkId,
   }) async {
     selections.add(acct);
+    _selected = acct;
+    final backend = libwallet as _Backend;
+    backend.currentNetwork = backend.networks
+        .where((n) => n.id == networkId)
+        .firstOrNull;
+    notifyListeners();
     return true;
   }
 }
 
-Finder _row(UnifiedAccount account) =>
-    find.byKey(ValueKey('account-switcher-row-${account.id}'));
+Finder _receiveRow(UnifiedAccount account) =>
+    find.byKey(ValueKey('receive-account-${account.id}'));
 
-Finder _textIn(UnifiedAccount account, String text) =>
-    find.descendant(of: _row(account), matching: find.text(text));
+Future<void> _openReceive(WidgetTester tester) async {
+  final close = AppLocalizations.of(
+    tester.element(find.byType(AccountSwitcherSheet)),
+  ).actionClose;
+  await tester.tap(find.byTooltip(close));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Open receive'));
+  await tester.pumpAndSettle();
+}
 
 Future<_Service> _open(
   WidgetTester tester, {
@@ -129,6 +184,7 @@ Future<_Service> _open(
   Map<String, String> attachedWalletParents = const {},
   Map<String, String> walletGroups = const {},
   GlobalKey<NavigatorState>? navigatorKey,
+  VoidCallback? onOpenWallet,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -140,7 +196,6 @@ Future<_Service> _open(
     attachedWalletParents: attachedWalletParents,
     walletGroups: walletGroups,
   );
-  if (navigatorKey != null) installHardwareWalletUi(service, navigatorKey);
   addTearDown(service.dispose);
   await tester.pumpWidget(
     ChangeNotifierProvider<WalletService>.value(
@@ -156,8 +211,17 @@ Future<_Service> _open(
             builder: (context) => Column(
               children: [
                 TextButton(
-                  onPressed: () => showAccountSwitcher(context),
+                  onPressed: () =>
+                      showAccountSwitcher(context, onOpenWallet: onOpenWallet),
                   child: const Text('Open accounts'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const ReceiveAccountsScreen(),
+                    ),
+                  ),
+                  child: const Text('Open receive'),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).push<void>(
@@ -236,7 +300,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await openMenu();
-      await tester.tap(find.text('Import'));
+      await tester.tap(find.text('Import wallet'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('wallet-import-seed-option')),
@@ -246,9 +310,15 @@ void main() {
         find.byKey(const Key('wallet-import-backup-option')),
         findsOneWidget,
       );
-      await tester.tap(
+      expect(
         find.byKey(const Key('wallet-import-private-key-option')),
+        findsNothing,
       );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await openMenu();
+      await tester.tap(find.text('Import account'));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.check), findsNothing);
       final screen = tester.widget<InAppImportPrivateKeyScreen>(
@@ -296,7 +366,8 @@ void main() {
       await tester.tap(add);
       await tester.pumpAndSettle();
       expect(find.text('Create New Account'), findsNothing);
-      expect(find.text('Import'), findsOneWidget);
+      expect(find.text('Import account'), findsOneWidget);
+      expect(find.text('Import wallet'), findsOneWidget);
 
       await tester.tap(find.text('Create wallet'));
       await tester.pumpAndSettle();
@@ -304,7 +375,62 @@ void main() {
     },
   );
 
-  testWidgets('manage accounts groups chains and hides only the sidebar row', (
+  testWidgets('Add New orders account actions first and opens each flow', (
+    tester,
+  ) async {
+    final wallet = Wallet(
+      id: 'wallet',
+      name: 'Wallet',
+      curve: 'ed25519',
+      threshold: 1,
+      gen: 0,
+      pubkey: '',
+      chaincode: '',
+      keys: const [],
+      created: DateTime.utc(2026),
+      modified: DateTime.utc(2026),
+    );
+    await _open(tester, accounts: _accounts, wallets: {'wallet': wallet});
+    Future<void> showMenu() async {
+      final add = find.text('Add New');
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+    }
+
+    const actions = [
+      ('Create New Account', CreateAccountScreen),
+      ('Import account', InAppImportPrivateKeyScreen),
+      ('Create wallet', WalletCreateOptionsScreen),
+      ('Import wallet', InAppImportScreen),
+    ];
+    await showMenu();
+    var top = 0.0;
+    for (final (title, _) in actions) {
+      final next = tester.getTopLeft(find.text(title)).dy;
+      expect(next, greaterThan(top));
+      top = next;
+    }
+    for (final (title, type) in actions) {
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.byType(type), findsOneWidget);
+      if (type == InAppImportPrivateKeyScreen) {
+        final form = tester.widget<InAppImportPrivateKeyScreen>(
+          find.byType(type),
+        );
+        expect(form.target?.walletId, wallet.id);
+        expect(form.groups.single.containsWallet(wallet.id), isTrue);
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      if (title != actions.last.$1) await showMenu();
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('manage accounts keeps native rows out of the sidebar', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -362,7 +488,7 @@ void main() {
     }
 
     await open('Manage test accounts');
-    expect(find.text('Combined wallet'), findsOneWidget);
+    expect(find.text('Combined wallet (MPC)'), findsOneWidget);
     expect(find.textContaining('Combined wallet -'), findsNothing);
     expect(find.text('Added accounts'), findsNothing);
     expect(find.textContaining('From wallet:'), findsNothing);
@@ -384,287 +510,300 @@ void main() {
       matching: find.text(abbreviateAccountAddress(sol.address)),
     );
     expect(tester.widget<Text>(address).style!.fontSize, 13.2);
-    final hide = find.descendant(
-      of: rows[1],
-      matching: find.byTooltip(l10n.accountsHideInSidebar),
-    );
-    await tester.tap(hide);
-    await tester.pumpAndSettle();
-    final show = find.descendant(
-      of: rows[1],
-      matching: find.byTooltip(l10n.accountsShowInSidebar),
-    );
-    expect(show, findsOneWidget);
+    final hide = find.byTooltip(l10n.accountsHideInSidebar);
+    expect(hide, findsOneWidget);
+    expect(find.descendant(of: rows[2], matching: hide), findsOneWidget);
+    expect(find.byTooltip(l10n.accountsShowInSidebar), findsNothing);
     expect(service.currentAccount, same(sol));
-    expect(service.accounts, contains(sol));
     await tester.pageBack();
     await tester.pumpAndSettle();
     await open('Open accounts');
-    expect(_row(sol), findsNothing);
-    expect(_row(eth), findsOneWidget);
-    await tester.tap(find.byTooltip(l10n.actionClose));
-    await tester.pumpAndSettle();
-    await open('Manage test accounts');
-    await tester.tap(show);
-    await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await open('Open accounts');
-    expect(_row(sol), findsOneWidget);
+    expect(find.text('Combined wallet'), findsOneWidget);
+    expect(find.text('Added account'), findsOneWidget);
+    expect(find.text('Solana account'), findsNothing);
+    expect(find.text('Ethereum account'), findsNothing);
     expect(service.selections, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  for (final language in ['en', 'pt', 'fr', 'ja']) {
-    testWidgets('Add hardware wallet opens the device chooser: $language', (
-      tester,
-    ) async {
-      await _open(tester, language: language, size: const Size(320, 568));
-      final l10n = AppLocalizations.of(
-        tester.element(find.byType(AccountSwitcherSheet)),
-      );
-      final add = find.text(l10n.hwAddTitle);
-      await tester.ensureVisible(add);
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-      expect(find.byType(AccountSwitcherSheet), findsNothing);
-      expect(find.byType(AddHardwareWalletScreen), findsOneWidget);
-      expect(find.text('CatCard'), findsOneWidget);
-      expect(find.text('Ledger'), findsOneWidget);
-      expect(find.text(l10n.hwAirgapTitle), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('CatCard pairing asks the person to compare the code', (
+  testWidgets('CatCard shortcut opens the supported hardware setup', (
     tester,
   ) async {
-    final navigatorKey = GlobalKey<NavigatorState>();
-    final service = await _open(tester, navigatorKey: navigatorKey);
+    await _open(tester);
     final l10n = AppLocalizations.of(
       tester.element(find.byType(AccountSwitcherSheet)),
     );
-    final answer = service.hardware.confirmCatCardPairing!(
-      CatCardPairing.fromJson(const {'id': 'p1', 'code': '123 456'}),
+    final connect = find.widgetWithText(
+      OutlinedButton,
+      l10n.accountSwitcherConnectCatCard,
     );
+    await tester.ensureVisible(connect);
+    await tester.tap(connect);
     await tester.pumpAndSettle();
-    expect(find.text(l10n.catCardPairTitle), findsOneWidget);
-    expect(find.text('123 456'), findsOneWidget);
-
-    await tester.tap(find.text(l10n.catCardPairSame));
-    await tester.pumpAndSettle();
-    expect(await answer, isTrue);
-    expect(find.text('123 456'), findsNothing);
-    expect(tester.takeException(), isNull);
+    expect(find.byType(AccountSwitcherSheet), findsNothing);
+    expect(find.byType(AddHardwareWalletScreen), findsOneWidget);
+    expect(find.text('CatCard'), findsOneWidget);
+    expect(find.text(l10n.hwCatCardStart), findsOneWidget);
   });
 
-  for (final language in ['en', 'pt', 'fr', 'ja']) {
-    for (final size in [const Size(320, 568), const Size(393, 852)]) {
-      testWidgets('native labels match added accounts: $language $size', (
+  testWidgets(
+    'sidebar shows extras under the owning wallet and selects a wallet',
+    (tester) async {
+      final other = UnifiedAccount(
+        backend: AccountBackend.inapp,
+        chain: 'ethereum',
+        address: 'sample-other-wallet',
+        label: 'Other account',
+        accountName: 'Other account',
+        accountId: 'other-account',
+        walletId: 'other',
+        isMainWalletContext: true,
+      );
+      Wallet wallet(String id, String name) => Wallet(
+        id: id,
+        name: name,
+        curve: 'ed25519',
+        threshold: 1,
+        gen: 0,
+        pubkey: '',
+        chaincode: '',
+        created: DateTime.utc(2026),
+        modified: DateTime.utc(2026),
+        keys: const [],
+      );
+      final service = await _open(
         tester,
-      ) async {
-        await _open(tester, language: language, size: size);
-        final l10n = AppLocalizations.of(
-          tester.element(find.byType(AccountSwitcherSheet)),
-        );
-        expect(find.text(l10n.accountSwitcherAdditionalHeader), findsNothing);
-        final added = _accounts.last;
-        final addedTitle = _textIn(added, 'Account 2');
-        final addedAddress = _textIn(
-          added,
-          abbreviateAccountAddress(added.address),
-        );
-        final titleStyle = tester.widget<Text>(addedTitle).style!;
-        final addressStyle = tester.widget<Text>(addedAddress).style!;
-        expect(titleStyle.fontSize, 17.25);
-        expect(titleStyle.fontWeight, FontWeight.w600);
-        expect(addressStyle.fontSize, 12.65);
-        expect(addressStyle.fontFamily, GoogleFonts.dmSans().fontFamily);
+        accounts: [..._accounts, other],
+        size: const Size(320, 568),
+        wallets: {
+          'wallet': wallet('wallet', 'Main wallet'),
+          'other': wallet('other', 'Other wallet'),
+        },
+      );
+      expect(find.text('Main wallet'), findsOneWidget);
+      expect(find.text('Other wallet'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.copy), findsNothing);
+      Finder marks(String walletName) => find.descendant(
+        of: find.widgetWithText(ListTile, walletName),
+        matching: find.byType(OrangeNetworkMark),
+      );
+      final mainMarks = marks('Main wallet');
+      expect(
+        tester
+            .widgetList<OrangeNetworkMark>(mainMarks)
+            .map((mark) => mark.chain),
+        _accounts.take(6).map((account) => account.chain),
+      );
+      expect(
+        tester.widget<OrangeNetworkMark>(marks('Other wallet')).chain,
+        'ethereum',
+      );
+      final firstMark = tester.getRect(mainMarks.first);
+      final lastMark = tester.getRect(mainMarks.last);
+      expect(firstMark.size, const Size(17, 17));
+      expect(firstMark.center.dy, lastMark.center.dy);
+      expect(firstMark.left, lessThan(lastMark.left));
+      expect(
+        firstMark.top,
+        greaterThanOrEqualTo(tester.getRect(find.text('Main wallet')).bottom),
+      );
+      final derived = find.byKey(
+        ValueKey('account-switcher-account-${_accounts.last.id}'),
+      );
+      expect(derived, findsOneWidget);
+      final derivedMark = find.descendant(
+        of: derived,
+        matching: find.byType(OrangeNetworkMark),
+      );
+      expect(tester.getSize(derivedMark).width, OrangeNetworkMark.regularSize);
+      expect(
+        tester.getTopLeft(derived).dy,
+        greaterThan(tester.getTopLeft(find.text('Main wallet')).dy),
+      );
+      expect(
+        tester.getTopLeft(derived).dy,
+        lessThan(tester.getTopLeft(find.text('Other wallet')).dy),
+      );
+      await tester.tap(find.text('Other wallet'));
+      await tester.pumpAndSettle();
+      expect(service.selections, [other]);
+      expect(find.byType(AccountSwitcherSheet), findsNothing);
+    },
+  );
 
-        for (final account in _accounts.take(6)) {
-          final title = _textIn(account, chainLabel(account.chain));
-          final address = _textIn(
-            account,
-            abbreviateAccountAddress(account.address),
-          );
-          expect(title, findsOneWidget);
-          expect(address, findsOneWidget);
-          expect(tester.widget<Text>(title).style, titleStyle);
-          expect(tester.widget<Text>(address).style, addressStyle);
-          expect(
-            tester.getTopLeft(title).dx,
-            closeTo(tester.getTopLeft(addedTitle).dx, 0.01),
-          );
-          expect(
-            tester.getTopLeft(address).dx,
-            closeTo(tester.getTopLeft(addedAddress).dx, 0.01),
-          );
-          expect(
-            tester.getTopLeft(address).dy,
-            greaterThanOrEqualTo(tester.getBottomLeft(title).dy),
-          );
-        }
-        expect(find.text('Account 1'), findsNothing);
+  testWidgets(
+    'sidebar keeps derived and attached accounts visible without an expander',
+    (tester) async {
+      Wallet fixture(String id, String name) => Wallet(
+        id: id,
+        name: name,
+        curve: 'ed25519',
+        threshold: 1,
+        gen: 0,
+        pubkey: '',
+        chaincode: '',
+        created: DateTime.utc(2026),
+        modified: DateTime.utc(2026),
+        keys: const [],
+      );
+      const imported = UnifiedAccount(
+        backend: AccountBackend.inapp,
+        chain: 'ethereum',
+        address: '0xabcdef1234567890',
+        label: 'Imported ETH',
+        accountName: 'Imported ETH',
+        walletId: 'attached',
+        accountId: 'imported-eth',
+        isMainWalletContext: true,
+      );
+      var opened = 0;
+      final service = await _open(
+        tester,
+        accounts: [..._accounts, imported],
+        wallets: {
+          'wallet': fixture('wallet', 'Main wallet'),
+          'attached': fixture('attached', 'Imported ETH'),
+        },
+        attachedWalletParents: {'attached': 'wallet'},
+        onOpenWallet: () => opened++,
+      );
+      expect(find.byIcon(Icons.expand_more), findsNothing);
+      expect(find.byIcon(Icons.expand_less), findsNothing);
+      expect(find.text('Account 2'), findsOneWidget);
+      expect(find.text('Imported ETH'), findsOneWidget);
+      for (final account in [_accounts.last, imported]) {
+        final row = find.byKey(
+          ValueKey('account-switcher-account-${account.id}'),
+        );
         expect(
           find.descendant(
-            of: _row(_accounts[2]),
-            matching: find.byIcon(Icons.check_circle),
+            of: row,
+            matching: find.text(abbreviateAccountAddress(account.address)),
           ),
           findsOneWidget,
         );
-        expect(tester.takeException(), isNull);
-      });
-    }
-  }
+        expect(
+          tester
+              .widget<OrangeNetworkMark>(
+                find.descendant(
+                  of: row,
+                  matching: find.byType(OrangeNetworkMark),
+                ),
+              )
+              .chain,
+          account.chain,
+        );
+      }
+      await tester.tap(find.text('Imported ETH'));
+      await tester.pumpAndSettle();
+      expect(service.focusedWalletAccountId, imported.id);
+      expect(service.libwallet.currentNetwork?.chainId, '1');
+      expect(opened, 1);
+      expect(find.byType(AccountSwitcherSheet), findsNothing);
 
-  testWidgets('native and added rows share one wallet background', (
+      await tester.tap(find.text('Open accounts'));
+      await tester.pumpAndSettle();
+      expect(find.text('Imported ETH'), findsOneWidget);
+      await tester.tap(find.text('Main wallet'));
+      await tester.pumpAndSettle();
+      expect(service.focusedWalletAccountId, isNull);
+    },
+  );
+
+  testWidgets('Receive opens the individual view for a derived account', (
     tester,
   ) async {
-    const external = UnifiedAccount(
-      backend: AccountBackend.mwa,
-      chain: 'solana',
-      address: 'public-external-account-address',
-      label: 'External account',
-      accountName: 'External account',
+    final service = await _open(tester);
+    await _openReceive(tester);
+    final added = _accounts.last;
+    final name = find.descendant(
+      of: _receiveRow(added),
+      matching: find.text('Account 2'),
     );
-    await _open(tester, accounts: [..._accounts, external]);
-    final group = find.byKey(
-      const ValueKey('account-switcher-group-unmatched-in-app-accounts'),
-    );
-    expect(group, findsOneWidget);
-    expect(tester.widget<Material>(group).color, isNot(Colors.transparent));
-    for (final account in _accounts) {
-      expect(
-        find.descendant(of: group, matching: _row(account)),
-        findsOneWidget,
-      );
-      final row = tester.widget<Material>(_row(account));
-      expect(
-        row.color,
-        account == _accounts[2]
-            ? isNot(Colors.transparent)
-            : Colors.transparent,
-      );
-    }
-    expect(find.descendant(of: group, matching: _row(external)), findsNothing);
-    expect(
-      tester.widget<Material>(_row(external)).color,
-      isNot(Colors.transparent),
-    );
-    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(name);
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    expect(service.focusedWalletAccountId, added.id);
+    expect(service.libwallet.currentNetwork?.chainId, 'mainnet');
+    expect(find.byType(ReceiveAccountsScreen), findsNothing);
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.text('Open receive'), findsOneWidget);
   });
 
-  testWidgets('wallet with only added accounts also has a shared background', (
+  testWidgets('Receive lists the six networks before named accounts', (
     tester,
   ) async {
-    await _open(tester, accounts: [_accounts.last]);
-    final group = find.byKey(
-      const ValueKey('account-switcher-group-unmatched-in-app-accounts'),
-    );
+    final service = await _open(tester);
+    await _openReceive(tester);
+    expect(find.byType(QrImageView), findsNothing);
+    for (final account in _accounts.take(6)) {
+      final row = _receiveRow(account);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(chainLabel(account.chain)),
+        ),
+        findsOneWidget,
+      );
+      final mark = tester.widget<OrangeNetworkMark>(
+        find.descendant(of: row, matching: find.byType(OrangeNetworkMark)),
+      );
+      expect(mark.chain, account.chain);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(abbreviateAccountAddress(account.address)),
+        ),
+        findsOneWidget,
+      );
+    }
+    final added = _accounts.last;
     expect(
-      find.descendant(of: group, matching: _row(_accounts.last)),
+      find.descendant(of: _receiveRow(added), matching: find.text('Account 2')),
       findsOneWidget,
     );
     expect(
-      tester.widget<Material>(_row(_accounts.last)).color,
-      Colors.transparent,
+      tester.getTopLeft(_receiveRow(added)).dy,
+      greaterThan(tester.getTopLeft(_receiveRow(_accounts[5])).dy),
     );
-    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Ethereum'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text(_accounts[1].address), findsOneWidget);
+    expect(
+      tester.widget<ReceiveScreen>(find.byType(ReceiveScreen)).account,
+      same(_accounts[1]),
+    );
+    expect(service.selections, isEmpty);
   });
 
-  testWidgets('added rows follow all native rows in creation order', (
-    tester,
-  ) async {
-    final earlier = UnifiedAccount(
-      backend: AccountBackend.inapp,
-      chain: 'ethereum',
-      address: 'public-earlier-ethereum-account-address',
-      label: 'Earlier Ethereum',
-      accountName: 'Earlier Ethereum',
-      accountId: 'earlier-ethereum',
-      walletId: 'wallet',
-      accountIndex: 1,
-      createdAt: DateTime.utc(2026, 11, 1),
-    );
-    final later = UnifiedAccount(
-      backend: AccountBackend.inapp,
-      chain: 'solana',
-      address: 'public-later-solana-account-address',
-      label: 'Later Solana',
-      accountName: 'Later Solana',
-      accountId: 'later-solana',
-      walletId: 'wallet',
-      accountIndex: 1,
-      createdAt: DateTime.utc(2026, 11, 2),
-    );
-    await _open(tester, accounts: [later, ..._accounts.take(6), earlier]);
-    expect(
-      tester.getTopLeft(_row(earlier)).dy,
-      greaterThan(tester.getBottomLeft(_row(_accounts[5])).dy),
-    );
-    expect(
-      tester.getTopLeft(_row(later)).dy,
-      greaterThan(tester.getBottomLeft(_row(earlier)).dy),
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('copy uses full native and added addresses without selecting', (
-    tester,
-  ) async {
-    final copied = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
+  testWidgets(
+    'copy uses full addresses without opening QR or switching accounts',
+    (tester) async {
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
           copied.add((call.arguments as Map)['text'] as String);
         }
         return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    final service = await _open(tester);
-    for (final account in [_accounts.first, _accounts.last]) {
-      final copy = find.descendant(
-        of: _row(account),
-        matching: find.byIcon(Icons.copy),
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-      await tester.ensureVisible(copy);
-      await tester.tap(copy);
-      await tester.pumpAndSettle();
-    }
-    expect(copied, [_accounts.first.address, _accounts.last.address]);
-    expect(service.selections, isEmpty);
-    expect(find.byType(AccountSwitcherSheet), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('network title selects the corresponding native account', (
-    tester,
-  ) async {
-    final service = await _open(tester);
-    await tester.tap(_textIn(_accounts[1], 'Ethereum'));
-    await tester.pumpAndSettle();
-    expect(service.selections, [_accounts[1]]);
-    expect(find.byType(AccountSwitcherSheet), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('added account remains selectable in the shared background', (
-    tester,
-  ) async {
-    final service = await _open(tester);
-    final title = _textIn(_accounts.last, 'Account 2');
-    await tester.ensureVisible(title);
-    await tester.tap(title);
-    await tester.pumpAndSettle();
-    expect(service.selections, [_accounts.last]);
-    expect(find.byType(AccountSwitcherSheet), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      final service = await _open(tester);
+      await _openReceive(tester);
+      for (final account in [_accounts.first, _accounts.last]) {
+        final copy = find.byKey(ValueKey('receive-copy-${account.id}'));
+        await tester.ensureVisible(copy);
+        await tester.tap(copy);
+        await tester.pumpAndSettle();
+      }
+      expect(copied, [_accounts.first.address, _accounts.last.address]);
+      expect(find.byType(ReceiveAccountsScreen), findsOneWidget);
+      expect(find.byType(QrImageView), findsNothing);
+      expect(service.selections, isEmpty);
+    },
+  );
 }

@@ -30,12 +30,12 @@ class WalletActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     final foreground = enabled
-        ? TibaneColors.orange.withValues(alpha: 0.9)
-        : TibaneColors.textDim;
+        ? context.tibaneColors.orange.withValues(alpha: 0.9)
+        : context.tibaneColors.textDim;
 
     return Expanded(
       child: Material(
-        color: TibaneColors.card,
+        color: context.tibaneColors.card,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onTap,
@@ -44,7 +44,7 @@ class WalletActionButton extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8, bottom: 3),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: TibaneColors.border),
+              border: Border.all(color: context.tibaneColors.border),
             ),
             child: Column(
               children: [
@@ -71,11 +71,11 @@ class WalletActionButton extends StatelessWidget {
                   style: TextStyle(
                     color: enabled
                         ? Color.lerp(
-                            TibaneColors.textMuted,
-                            TibaneColors.text,
+                            context.tibaneColors.textMuted,
+                            context.tibaneColors.text,
                             0.19,
                           )
-                        : TibaneColors.textDim,
+                        : context.tibaneColors.textDim,
                     fontSize: 16.24,
                     fontWeight: FontWeight.w500,
                   ),

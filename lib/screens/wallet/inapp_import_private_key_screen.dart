@@ -171,16 +171,22 @@ class _InAppImportPrivateKeyScreenState
       if (!mounted) return;
       final wallet = context.read<WalletService>();
       final selectedGroup = _selectedGroup;
-      final parentWalletId = selectedGroup
-          ?.walletForChain(isSolana ? 'solana' : 'ethereum')
-          ?.id;
+      final attachedParents = wallet.accountsService.attachedWalletParents;
+      final parents = selectedGroup?.wallets.where(
+        (candidate) => !attachedParents.containsKey(candidate.id),
+      );
+      final curve = isSolana ? 'ed25519' : 'secp256k1';
+      final parent =
+          parents?.where((candidate) => candidate.curve == curve).firstOrNull ??
+          parents?.firstOrNull;
+      final parentWalletId = parent?.id;
       final accountName = _nameCtrl.text.trim();
       final walletName =
           selectedGroup?.displayName(context.l10n.walletsMgmtUnnamed) ??
           accountName;
       final imported = await wallet.libwallet.importPrivateKey(
         privateKey: privateKey,
-        curve: isSolana ? 'ed25519' : 'secp256k1',
+        curve: curve,
         accountType: isSolana ? 'solana' : 'ethereum',
         walletName: walletName,
         accountName: accountName,
@@ -204,7 +210,10 @@ class _InAppImportPrivateKeyScreenState
         }
       }
       if (importedAccount != null) {
-        await wallet.setCurrentAccount(importedAccount);
+        await wallet.selectWalletView(
+          importedAccount,
+          accountOnly: parentWalletId != null,
+        );
       }
       if (!mounted) return;
       setState(() {
@@ -241,7 +250,7 @@ class _InAppImportPrivateKeyScreenState
     final open = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.privateKeyAlreadyImportedTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -253,7 +262,10 @@ class _InAppImportPrivateKeyScreenState
             const SizedBox(height: 4),
             Text(
               abbreviateAccountAddress(account.address),
-              style: monoStyle(fontSize: 13, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 13,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
           ],
         ),
@@ -301,7 +313,7 @@ class _InAppImportPrivateKeyScreenState
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(
           l10n.privateKeyTitle,
@@ -354,7 +366,10 @@ class _InAppImportPrivateKeyScreenState
         ],
         Text(
           l10n.privateKeyNetworkLabel,
-          style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+          style: context.tibaneMono(
+            fontSize: 11,
+            color: context.tibaneColors.textMuted,
+          ),
         ),
         const SizedBox(height: 8),
         SegmentedButton<PrivateKeyImportChain>(
@@ -398,13 +413,13 @@ class _InAppImportPrivateKeyScreenState
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
             },
-            style: const TextStyle(color: TibaneColors.text, fontSize: 16),
+            style: TextStyle(color: context.tibaneColors.text, fontSize: 16),
             decoration: InputDecoration(
               hintText: isSolana
                   ? l10n.privateKeyFieldHintSolana
                   : l10n.privateKeyFieldHintEthereum,
-              hintStyle: const TextStyle(
-                color: TibaneColors.textMuted,
+              hintStyle: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 16,
               ),
               contentPadding: const EdgeInsets.fromLTRB(20, 20, 8, 20),
@@ -447,18 +462,18 @@ class _InAppImportPrivateKeyScreenState
           controller: _nameCtrl,
           textInputAction: TextInputAction.next,
           maxLines: 1,
-          style: const TextStyle(color: TibaneColors.text, fontSize: 16),
+          style: TextStyle(color: context.tibaneColors.text, fontSize: 16),
           decoration: InputDecoration(
             hintText: l10n.accountSwitcherAccountName,
-            hintStyle: const TextStyle(
-              color: TibaneColors.textMuted,
+            hintStyle: TextStyle(
+              color: context.tibaneColors.textMuted,
               fontSize: 16,
             ),
           ),
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         FilledButton(
@@ -478,7 +493,7 @@ class _InAppImportPrivateKeyScreenState
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(color: TibaneColors.orange),
+          CircularProgressIndicator(color: context.tibaneColors.orange),
           const SizedBox(height: 24),
           Text(message, textAlign: TextAlign.center),
         ],
@@ -500,7 +515,7 @@ class _InAppImportPrivateKeyScreenState
         const SizedBox(height: 12),
         SelectableText(
           _error ?? l10n.sendUnknownError,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const Spacer(),
         FilledButton(
@@ -516,7 +531,7 @@ class _InAppImportPrivateKeyScreenState
   }
 
   ButtonStyle get _primaryStyle => FilledButton.styleFrom(
-    backgroundColor: TibaneColors.orange,
+    backgroundColor: context.tibaneColors.orange,
     foregroundColor: TibaneColors.black,
     padding: const EdgeInsets.symmetric(vertical: 14),
   );
@@ -570,7 +585,7 @@ class PrivateKeyImportConfirmation extends StatelessWidget {
                 l10n.privateKeyDoneBody,
                 style: TextStyle(
                   fontSize: bodySize,
-                  color: TibaneColors.textMuted,
+                  color: context.tibaneColors.textMuted,
                   height: 1.45,
                 ),
                 textAlign: TextAlign.center,
@@ -579,9 +594,9 @@ class PrivateKeyImportConfirmation extends StatelessWidget {
                 const SizedBox(height: 16),
                 SelectableText(
                   address!,
-                  style: monoStyle(
+                  style: context.tibaneMono(
                     fontSize: 12 * 1.1 * 1.25,
-                    color: TibaneColors.text,
+                    color: context.tibaneColors.text,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -590,7 +605,7 @@ class PrivateKeyImportConfirmation extends StatelessWidget {
               FilledButton(
                 onPressed: onDone,
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),

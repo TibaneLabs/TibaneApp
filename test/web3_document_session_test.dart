@@ -5,6 +5,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tibaneapp/services/wallet/web3_document_session.dart';
 
 void main() {
+  test('account change events are scoped to the matching security origin', () {
+    final tab = Web3DocumentSession('https://example.test:8443/pool');
+    expect(
+      tab.accountsChangedAddresses({
+        'host': 'https://example.test:8443',
+        'accounts': ['public-address'],
+      }),
+      ['public-address'],
+    );
+    expect(
+      tab.accountsChangedAddresses({
+        'host': 'https://example.test',
+        'accounts': ['public-address'],
+      }),
+      isNull,
+    );
+    expect(
+      tab.accountsChangedAddresses({
+        'host': 'https://other.test:8443',
+        'accounts': ['public-address'],
+      }),
+      isNull,
+    );
+    expect(tab.accountsChangedAddresses(['public-address']), isNull);
+  });
+
   test('only the current document capability can submit bridge messages', () {
     final first = Web3DocumentSession('https://example.test/path');
     final next = Web3DocumentSession('https://example.test/other');

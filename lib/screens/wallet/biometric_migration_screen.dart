@@ -93,7 +93,7 @@ class _BiometricMigrationScreenState extends State<BiometricMigrationScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) => SingleChildScrollView(
@@ -113,10 +113,10 @@ class _BiometricMigrationScreenState extends State<BiometricMigrationScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.fingerprint,
                           size: 64,
-                          color: TibaneColors.gold,
+                          color: context.tibaneColors.warning,
                         ),
                         const SizedBox(height: 24),
                         Text(
@@ -132,7 +132,7 @@ class _BiometricMigrationScreenState extends State<BiometricMigrationScreen> {
                           l10n.bioMigBody,
                           textAlign: TextAlign.center,
                           style: body?.copyWith(
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                             fontSize: (body.fontSize ?? 14) * 1.15,
                             height: 1.4,
                             letterSpacing: 0,
@@ -143,8 +143,8 @@ class _BiometricMigrationScreenState extends State<BiometricMigrationScreen> {
                           Text(
                             _error!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: TibaneColors.error,
+                            style: TextStyle(
+                              color: context.tibaneColors.error,
                               fontSize: 13,
                             ),
                           ),
@@ -164,8 +164,8 @@ class _BiometricMigrationScreenState extends State<BiometricMigrationScreen> {
                         const SizedBox(height: 12),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: TibaneColors.surface,
-                            foregroundColor: TibaneColors.text,
+                            backgroundColor: context.tibaneColors.surface,
+                            foregroundColor: context.tibaneColors.text,
                             minimumSize: const Size(0, 48),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),

@@ -1,26 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
-import '../../services/wallet/logical_wallet.dart';
-import '../../services/wallet/unified_account.dart';
 import '../../theme/tibane_theme.dart';
 import 'inapp_backup_restore_screen.dart';
 import 'inapp_import_mnemonic_screen.dart';
 import 'inapp_import_private_key_screen.dart';
 import 'widgets/wallet_setup_method_card.dart';
 
-/// Entry point for importing an existing wallet. Presents the three import
-/// methods as navigation cards, each opening its own flow:
-///   - Private key   → [InAppImportPrivateKeyScreen]
-///   - Seed phrase   → [InAppImportMnemonicScreen]
-///   - Tibane backup → [InAppBackupRestoreScreen]
-/// Bubbles `true` up to the caller (the wallet list) when either flow reports
-/// success, so the list can refresh.
+/// Opens wallet recovery flows and, when it has no separate entry point,
+/// private-key import. Returns `true` when one of the flows succeeds.
 class InAppImportScreen extends StatelessWidget {
-  const InAppImportScreen({super.key, this.groups = const [], this.target});
+  const InAppImportScreen({super.key, this.allowPrivateKey = true});
 
-  final List<LogicalWallet> groups;
-  final UnifiedAccount? target;
+  final bool allowPrivateKey;
 
   Future<void> _open(BuildContext context, Widget screen) async {
     final done = await Navigator.of(
@@ -33,7 +25,7 @@ class InAppImportScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.inappImportTitle)),
       body: SafeArea(
         child: ListView(
@@ -41,25 +33,25 @@ class InAppImportScreen extends StatelessWidget {
           children: [
             Text(
               l10n.inappImportPrompt,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 16,
                 height: 1.4,
                 letterSpacing: 0,
               ),
             ),
             const SizedBox(height: 24),
-            WalletSetupMethodCard(
-              key: const Key('wallet-import-private-key-option'),
-              icon: Icons.key_outlined,
-              title: l10n.inappCreateImportPrivateKeyLink,
-              subtitle: l10n.walletSetupPrivateKeySubtitle,
-              onTap: () => _open(
-                context,
-                InAppImportPrivateKeyScreen(groups: groups, target: target),
+            if (allowPrivateKey) ...[
+              WalletSetupMethodCard(
+                key: const Key('wallet-import-private-key-option'),
+                icon: Icons.key_outlined,
+                title: l10n.inappCreateImportPrivateKeyLink,
+                subtitle: l10n.walletSetupPrivateKeySubtitle,
+                onTap: () =>
+                    _open(context, const InAppImportPrivateKeyScreen()),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ],
             WalletSetupMethodCard(
               key: const Key('wallet-import-backup-option'),
               icon: Icons.verified_user_outlined,

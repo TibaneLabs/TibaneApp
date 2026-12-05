@@ -88,94 +88,97 @@ class _BackupNoticeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _backupScreenBackground,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? _backupScreenBackground
+          : context.tibaneColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final compactHeight = constraints.maxHeight < 720;
             final horizontalPadding = constraints.maxWidth < 360 ? 24.0 : 32.0;
-            final padding = EdgeInsets.fromLTRB(
-              horizontalPadding,
-              compactHeight ? 14 : 24,
-              horizontalPadding,
-              compactHeight ? 18 : 28,
-            );
-            final contentWidth = math.max(
-              0.0,
-              constraints.maxWidth - padding.horizontal,
-            );
-            return SingleChildScrollView(
-              padding: padding,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - padding.vertical).clamp(
-                    0.0,
-                    double.infinity,
-                  ),
-                ),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(height: compactHeight ? 4 : 12),
-                      _BackupIllustrationSlot(
-                        maxWidth: contentWidth,
-                        compactHeight: compactHeight,
-                      ),
-                      SizedBox(height: compactHeight ? 22 : 30),
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: TibaneColors.text,
-                              fontSize: compactHeight ? 32 : 36,
-                              height: 1.08,
-                              letterSpacing: 0,
-                              fontWeight: FontWeight.w800,
+            final paragraphs = body.split('\n\n');
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                0,
+                horizontalPadding,
+                compactHeight ? 12 : 20,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.only(top: compactHeight ? 6 : 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _BackupIllustrationSlot(
+                            maxWidth: math.max(
+                              0,
+                              constraints.maxWidth - 2 * horizontalPadding,
                             ),
-                      ),
-                      SizedBox(height: compactHeight ? 20 : 28),
-                      Text(
-                        body,
-                        style: TextStyle(
-                          color: TibaneColors.textMuted,
-                          fontSize: compactHeight ? 17.5 : 19,
-                          height: compactHeight ? 1.55 : 1.68,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                      const Spacer(),
-                      SizedBox(height: compactHeight ? 24 : 36),
-                      GradientButton(
-                        label: primaryLabel,
-                        expanded: true,
-                        onPressed: onPrimary,
-                      ),
-                      SizedBox(height: compactHeight ? 12 : 20),
-                      TextButton(
-                        onPressed: onSecondary,
-                        style: filledSecondary
-                            ? TextButton.styleFrom(
-                                backgroundColor: TibaneColors.surface,
-                                minimumSize: const Size.fromHeight(48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              )
-                            : null,
-                        child: Text(
-                          secondaryLabel,
-                          style: const TextStyle(
-                            color: TibaneColors.textMuted,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0,
+                            availableHeight: constraints.maxHeight,
+                            compactHeight: compactHeight,
                           ),
-                        ),
+                          SizedBox(height: compactHeight ? 14 : 20),
+                          Text(
+                            title,
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(
+                                  color: context.tibaneColors.text,
+                                  fontSize: compactHeight ? 29 : 32,
+                                  height: 1.1,
+                                  letterSpacing: 0,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          SizedBox(height: compactHeight ? 12 : 16),
+                          for (var i = 0; i < paragraphs.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 10),
+                            Text(
+                              paragraphs[i],
+                              style: TextStyle(
+                                color: context.tibaneColors.textMuted,
+                                fontSize: compactHeight ? 15.75 : 17.1,
+                                height: 1.45,
+                                letterSpacing: 0,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  SizedBox(height: compactHeight ? 14 : 18),
+                  GradientButton(
+                    label: primaryLabel,
+                    expanded: true,
+                    onPressed: onPrimary,
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: onSecondary,
+                    style: filledSecondary
+                        ? TextButton.styleFrom(
+                            backgroundColor: context.tibaneColors.surface,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          )
+                        : null,
+                    child: Text(
+                      secondaryLabel,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           },
@@ -188,21 +191,20 @@ class _BackupNoticeScreen extends StatelessWidget {
 class _BackupIllustrationSlot extends StatelessWidget {
   const _BackupIllustrationSlot({
     required this.maxWidth,
+    required this.availableHeight,
     required this.compactHeight,
   });
 
   final double maxWidth;
+  final double availableHeight;
   final bool compactHeight;
 
   @override
   Widget build(BuildContext context) {
-    final viewportHeight = MediaQuery.sizeOf(context).height;
-    final maxImageWidth = compactHeight ? 310.0 : 380.0;
+    final maxImageWidth = compactHeight ? 270.0 : 310.0;
     final imageWidth = maxWidth.clamp(0.0, maxImageWidth).toDouble();
     final naturalHeight = imageWidth / _backupIllustrationAspectRatio;
-    final maxImageHeight = (viewportHeight * (compactHeight ? 0.29 : 0.31))
-        .clamp(190.0, compactHeight ? 220.0 : 280.0)
-        .toDouble();
+    final maxImageHeight = availableHeight * 0.25;
     final imageHeight = math.min(naturalHeight, maxImageHeight);
 
     return Center(

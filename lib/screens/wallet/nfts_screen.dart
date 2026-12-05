@@ -65,7 +65,7 @@ class _NftsScreenState extends State<NftsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.nftsTitle),
         actions: [
@@ -80,8 +80,10 @@ class _NftsScreenState extends State<NftsScreen> {
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
             if (_error != null) {
@@ -90,7 +92,7 @@ class _NftsScreenState extends State<NftsScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -104,15 +106,16 @@ class _NftsScreenState extends State<NftsScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.collections_outlined,
                         size: 48,
-                        color: TibaneColors.textDim,
+                        color: context.tibaneColors.textDim,
                       ),
                       const SizedBox(height: 16),
                       Text(
                         l10n.nftsEmpty(
-                          (_listing != null && _listing!.network.name.isNotEmpty)
+                          (_listing != null &&
+                                  _listing!.network.name.isNotEmpty)
                               ? _listing!.network.name
                               : l10n.commonThisNetwork,
                         ),
@@ -121,7 +124,7 @@ class _NftsScreenState extends State<NftsScreen> {
                       const SizedBox(height: 4),
                       Text(
                         l10n.nftsSwitchHint,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -130,7 +133,7 @@ class _NftsScreenState extends State<NftsScreen> {
               );
             }
             return RefreshIndicator(
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               onRefresh: _load,
               child: GridView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -168,14 +171,14 @@ class _NftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final imageUrl = nft.imageUrl;
     return Material(
-      color: TibaneColors.card,
+      color: context.tibaneColors.card,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           decoration: BoxDecoration(
-            border: Border.all(color: TibaneColors.border),
+            border: Border.all(color: context.tibaneColors.border),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -198,8 +201,8 @@ class _NftCard extends StatelessWidget {
                       nft.name.isEmpty ? '#${nft.tokenId}' : nft.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -209,9 +212,9 @@ class _NftCard extends StatelessWidget {
                         nft.contractName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 10,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
                   ],
@@ -235,10 +238,10 @@ class _NftImage extends StatelessWidget {
     final u = url;
     if (u == null || u.isEmpty) {
       return Container(
-        color: TibaneColors.darker,
-        child: const Icon(
+        color: context.tibaneColors.inset,
+        child: Icon(
           Icons.image_not_supported_outlined,
-          color: TibaneColors.textDim,
+          color: context.tibaneColors.textDim,
           size: 32,
         ),
       );
@@ -249,23 +252,23 @@ class _NftImage extends StatelessWidget {
       loadingBuilder: (_, child, p) => p == null
           ? child
           : Container(
-              color: TibaneColors.darker,
-              child: const Center(
+              color: context.tibaneColors.inset,
+              child: Center(
                 child: SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 1.5,
-                    color: TibaneColors.orange,
+                    color: context.tibaneColors.orange,
                   ),
                 ),
               ),
             ),
       errorBuilder: (_, _, _) => Container(
-        color: TibaneColors.darker,
-        child: const Icon(
+        color: context.tibaneColors.inset,
+        child: Icon(
           Icons.broken_image_outlined,
-          color: TibaneColors.textDim,
+          color: context.tibaneColors.textDim,
           size: 32,
         ),
       ),
@@ -282,7 +285,7 @@ class NftDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(nft.name.isEmpty ? '#${nft.tokenId}' : nft.name),
       ),
@@ -301,13 +304,16 @@ class NftDetailScreen extends StatelessWidget {
             if (nft.contractName.isNotEmpty)
               Text(
                 nft.contractName.toUpperCase(),
-                style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textDim,
+                ),
               ),
             const SizedBox(height: 4),
             Text(
               nft.name.isEmpty ? '#${nft.tokenId}' : nft.name,
-              style: const TextStyle(
-                color: TibaneColors.text,
+              style: TextStyle(
+                color: context.tibaneColors.text,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
               ),
@@ -316,17 +322,19 @@ class NftDetailScreen extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 nft.description,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   fontSize: 13,
                   height: 1.5,
                 ),
               ),
             ],
             const SizedBox(height: 20),
-            _kv(l10n.labelContract, _shorten(nft.contractAddress)),
-            if (nft.tokenId.isNotEmpty) _kv(l10n.nftsDetailTokenId, nft.tokenId),
-            if (nft.network.isNotEmpty) _kv(l10n.labelNetwork, nft.network),
+            _kv(context, l10n.labelContract, _shorten(nft.contractAddress)),
+            if (nft.tokenId.isNotEmpty)
+              _kv(context, l10n.nftsDetailTokenId, nft.tokenId),
+            if (nft.network.isNotEmpty)
+              _kv(context, l10n.labelNetwork, nft.network),
             if (nft.externalUrl != null && nft.externalUrl!.isNotEmpty) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -342,13 +350,18 @@ class NftDetailScreen extends StatelessWidget {
               const SizedBox(height: 20),
               Text(
                 l10n.nftsTraitsLabel.toUpperCase(),
-                style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                style: context.tibaneMono(
+                  fontSize: 10,
+                  color: context.tibaneColors.textDim,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: nft.attributes.map(_traitChip).toList(),
+                children: nft.attributes
+                    .map((trait) => _traitChip(context, trait))
+                    .toList(),
               ),
             ],
           ],
@@ -360,7 +373,7 @@ class NftDetailScreen extends StatelessWidget {
   String _shorten(String s) =>
       s.length > 14 ? '${s.substring(0, 8)}…${s.substring(s.length - 6)}' : s;
 
-  Widget _kv(String k, String v) => Padding(
+  Widget _kv(BuildContext context, String k, String v) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
@@ -368,20 +381,26 @@ class NftDetailScreen extends StatelessWidget {
           width: 90,
           child: Text(
             k,
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
           ),
         ),
         Expanded(
           child: Text(
             v,
-            style: monoStyle(fontSize: 12, color: TibaneColors.text),
+            style: context.tibaneMono(
+              fontSize: 12,
+              color: context.tibaneColors.text,
+            ),
           ),
         ),
       ],
     ),
   );
 
-  Widget _traitChip(NftAttribute a) => TibaneCard(
+  Widget _traitChip(BuildContext context, NftAttribute a) => TibaneCard(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,13 +408,16 @@ class NftDetailScreen extends StatelessWidget {
       children: [
         Text(
           a.traitType.toUpperCase(),
-          style: monoStyle(fontSize: 9, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 9,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
           a.value.toString(),
-          style: const TextStyle(
-            color: TibaneColors.text,
+          style: TextStyle(
+            color: context.tibaneColors.text,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),

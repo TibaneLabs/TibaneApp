@@ -12,7 +12,7 @@ class AppLockSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: TibaneColors.black,
+    backgroundColor: context.tibaneColors.background,
     appBar: AppBar(title: Text(context.l10n.appLockSettingTitle)),
     body: SafeArea(
       child: SingleChildScrollView(
@@ -171,7 +171,7 @@ class _AppLockSettingsTileState extends State<AppLockSettingsTile>
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     failure,
-                    style: const TextStyle(color: TibaneColors.error),
+                    style: TextStyle(color: context.tibaneColors.error),
                   ),
                 ),
             ],

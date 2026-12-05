@@ -20,6 +20,8 @@ import 'package:tibaneapp/widgets/token_icon.dart';
 import 'package:tibaneapp/widgets/token_picker_tile.dart';
 import 'package:tibaneapp/widgets/token_search.dart';
 
+const _flashMint = 'FLaSh111111111111111111111111111111111111111';
+
 final _network = lw.Network(
   id: 'solana',
   type: lw.NetworkType.solana,
@@ -35,6 +37,22 @@ final _network = lw.Network(
   updated: DateTime.utc(2026),
 );
 
+final _ethNetwork = lw.Network(
+  id: 'ethereum',
+  type: lw.NetworkType.evm,
+  chainId: '1',
+  name: 'Ethereum',
+  rpc: '',
+  currencySymbol: 'ETH',
+  currencyDecimals: 18,
+  blockExplorer: '',
+  testNet: false,
+  priority: 0,
+  created: DateTime.utc(2026),
+  updated: DateTime.utc(2026),
+);
+const _usdcContract = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
+
 class _Transport implements lw.Transport {
   BigInt maxAmount = BigInt.from(3024662);
   BigInt tokenMaxAmount = BigInt.from(1000000000);
@@ -48,6 +66,7 @@ class _Transport implements lw.Transport {
   Completer<void>? tokenMaxGate;
   Completer<void>? exactQuoteGate;
   int tokenMaxRequests = 0;
+  Map<String, Object>? networkFee = {'v': '5000', 'e': 9};
   @override
   Future<dynamic> request(
     String path,
@@ -118,7 +137,7 @@ class _Transport implements lw.Transport {
               'minAmountOut': {'v': '650000000', 'e': 6},
               'feeBps': 50,
               'priceImpact': 0.01,
-              'networkFee': {'v': '5000', 'e': 9},
+              'networkFee': ?networkFee,
               'route': [
                 {'venue': 'Raydium'},
               ],
@@ -148,12 +167,14 @@ class _Client implements lw.LibwalletClient {
 }
 
 class _Backend extends LibwalletBackend {
+  _Backend(this.network);
+  final lw.Network network;
   final client = _Client();
   final searches = <String>[];
   @override
-  lw.Network? get currentNetwork => _network;
+  lw.Network? get currentNetwork => network;
   @override
-  Future<lw.Network?> refreshCurrentNetwork() async => _network;
+  Future<lw.Network?> refreshCurrentNetwork() async => network;
   @override
   Future<lw.LibwalletClient> ensureClient() async => client;
   @override
@@ -183,9 +204,15 @@ class _Backend extends LibwalletBackend {
 
 class _Wallet extends WalletService {
   String activeAddress = '11111111111111111111111111111111';
-  final backend = _Backend();
+  final _Backend backend;
   final BigInt balance;
-  _Wallet(this.balance);
+  _Wallet(this.balance, {bool ethereum = false})
+    : backend = _Backend(ethereum ? _ethNetwork : _network);
+  @override
+  Future<void> refreshBalances() async {}
+  @override
+  BigInt? get ethBalanceWei =>
+      backend.network.type == lw.NetworkType.evm ? balance : null;
   @override
   LibwalletBackend get libwallet => backend;
   @override
@@ -250,7 +277,7 @@ class _Jupiter extends JupiterService {
           priceUsd: 0.002,
         ),
       TokenHolding(
-        mint: 'flash-mint',
+        mint: _flashMint,
         symbol: 'FLASH',
         name: 'Flash',
         balance: BigInt.from(tokenUnits),
@@ -269,8 +296,9 @@ Future<_Wallet> _pump(
   int tokenUnits = 1000000000,
   double? solValueUsd,
   bool withUsdPrices = false,
+  bool ethereum = false,
 }) async {
-  final wallet = _Wallet(BigInt.from(lamports));
+  final wallet = _Wallet(BigInt.from(lamports), ethereum: ethereum);
   final jupiter = _Jupiter(
     wallet.balance,
     tokenUnits: tokenUnits,
@@ -294,19 +322,58 @@ Future<_Wallet> _pump(
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           appBar: AppBar(title: const Text('Swap')),
-          body: SwapScreen(initialInputMint: input, jupiter: jupiter),
+          body: SwapScreen(
+            initialInputMint: input,
+            jupiter: jupiter,
+            initialOutputMint: ethereum ? _usdcContract : null,
+            initialOutputSymbol: ethereum ? 'USDC' : null,
+            initialOutputName: ethereum ? 'USD Coin' : null,
+          ),
           bottomNavigationBar: const SizedBox(key: Key('footer'), height: 88),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
-  expect(jupiter.reserved, false);
+  if (!ethereum) expect(jupiter.reserved, false);
   return wallet;
 }
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final ethereum in [false, true]) {
+    testWidgets(
+      'inversion preserves both tokens through a balance tick (ethereum: $ethereum)',
+      (tester) async {
+        final wallet = await _pump(
+          tester,
+          lamports: 6000000,
+          ethereum: ethereum,
+          input: ethereum ? 'NATIVE' : wsolMint,
+        );
+        String? mint(String side) =>
+            tester.widget<TokenIcon>(find.byKey(Key('swap-$side-token'))).mint;
+        final originalInput = ethereum ? 'NATIVE' : wsolMint;
+        final originalOutput = ethereum ? _usdcContract : chiefPussyMint;
+        expect(mint('input'), originalInput);
+        expect(mint('output'), originalOutput);
+        final flip = find.byIcon(Icons.swap_vert);
+        await tester.tap(flip);
+        await tester.pumpAndSettle();
+        expect(mint('input'), originalOutput);
+        expect(mint('output'), originalInput);
+        wallet.swapCommittedTick.value++;
+        await tester.pumpAndSettle();
+        expect(mint('input'), originalOutput);
+        expect(mint('output'), originalInput);
+        await tester.tap(flip);
+        await tester.pumpAndSettle();
+        expect(mint('input'), originalInput);
+        expect(mint('output'), originalOutput);
+      },
+    );
+  }
 
   for (final useKeyboard in [false, true]) {
     testWidgets(
@@ -333,6 +400,12 @@ void main() {
           tester.element(find.byType(SwapScreen)),
         );
         expect(find.text(l10n.swapReviewTitle), findsOneWidget);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('swap-review-network-fee')))
+              .data,
+          '0.000005 SOL',
+        );
         expect(focus.hasFocus, isFalse);
         expect(focus.canRequestFocus, isFalse);
         expect(tester.testTextInput.isVisible, isFalse);
@@ -354,6 +427,69 @@ void main() {
       },
     );
   }
+
+  for (final hasFee in [false, true]) {
+    testWidgets('ETH swap displays the quoted fee or unavailable ($hasFee)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(393, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final wallet = await _pump(
+        tester,
+        lamports: 100000000000000000,
+        input: 'NATIVE',
+        ethereum: true,
+      );
+      wallet.backend.client.transport.networkFee = hasFee
+          ? {'v': '39000000000001', 'e': 18}
+          : null;
+      await tester.enterText(
+        find.byKey(const Key('swap-amount-input')),
+        '0.001',
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final submit = find.byKey(const Key('swap-submit'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      final label = tester.widget<Text>(
+        find.byKey(const Key('swap-review-network-fee')),
+      );
+      expect(label.data, hasFee ? '0.000039000000000001 ETH' : 'Unavailable');
+    });
+  }
+
+  test('Jupiter fees exclude rent and portions paid by a sponsor', () {
+    const order = {
+      'signatureFeeLamports': 5000,
+      'prioritizationFeeLamports': 350,
+      'rentFeeLamports': 1000000,
+    };
+    expect(SwapQuote.networkFeeForOrder(order, 'owner'), 5350);
+    expect(
+      SwapQuote.networkFeeForOrder({
+        ...order,
+        'gasless': true,
+        'signatureFeePayer': 'sponsor',
+        'prioritizationFeePayer': 'owner',
+      }, 'owner'),
+      350,
+    );
+    expect(
+      SwapQuote.networkFeeForOrder({
+        ...order,
+        'gasless': true,
+        'signatureFeePayer': 'sponsor',
+        'prioritizationFeePayer': 'sponsor',
+      }, 'owner'),
+      0,
+    );
+    expect(
+      SwapQuote.networkFeeForOrder({'signatureFeeLamports': 5000}, 'owner'),
+      isNull,
+    );
+  });
 
   testWidgets('output token search styles results on a narrow screen', (
     tester,
@@ -462,7 +598,7 @@ void main() {
       final wallet = await _pump(
         tester,
         lamports: 9583000,
-        input: 'flash-mint',
+        input: _flashMint,
         locale: Locale(language),
       );
       wallet.backend.client.transport.quoteError = const lw.SwapError(
@@ -572,7 +708,7 @@ void main() {
   });
 
   testWidgets('SPL MAX uses the full exact token balance', (tester) async {
-    final wallet = await _pump(tester, lamports: 5959822, input: 'flash-mint');
+    final wallet = await _pump(tester, lamports: 5959822, input: _flashMint);
     wallet.backend.client.transport.maxAmount = BigInt.from(1000000000);
     wallet.backend.client.transport.failMax = true;
     await tester.tap(find.text('MAX'));
@@ -593,7 +729,7 @@ void main() {
     final wallet = await _pump(
       tester,
       lamports: 9583000,
-      input: 'flash-mint',
+      input: _flashMint,
       tokenUnits: 70645495481,
     );
     wallet.backend.client.transport.tokenMaxAmount = BigInt.from(70645495481);
@@ -610,7 +746,7 @@ void main() {
     final params = wallet.backend.client.transport.quoteParams!;
     expect(params['amountIn'], '70645495481');
     expect(wallet.backend.client.transport.tokenMaxRequests, 0);
-    expect(params['tokenIn']['address'], 'flash-mint');
+    expect(params['tokenIn']['address'], _flashMint);
     expect(params['tokenIn']['decimals'], 6);
     expect(wallet.backend.client.transport.maxParams, isNull);
     await tester.enterText(
@@ -634,7 +770,7 @@ void main() {
       final wallet = await _pump(
         tester,
         lamports: 9583000,
-        input: 'flash-mint',
+        input: _flashMint,
         tokenUnits: 70645495481,
       );
       final transport = wallet.backend.client.transport;
@@ -671,7 +807,7 @@ void main() {
   testWidgets('SPL MAX stops loading when neither quote responds', (
     tester,
   ) async {
-    final wallet = await _pump(tester, lamports: 9583000, input: 'flash-mint');
+    final wallet = await _pump(tester, lamports: 9583000, input: _flashMint);
     final transport = wallet.backend.client.transport;
     final symbolic = Completer<void>();
     final exact = Completer<void>();
@@ -791,7 +927,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Solana'), findsOneWidget);
       expect(find.text(r'$FLASH'), findsOneWidget);
-      expect(find.text('1.00K'), findsOneWidget);
+      expect(find.text('1.00k'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -890,7 +1026,7 @@ void main() {
     const Size(375, 667),
     const Size(320, 568),
   ]) {
-    for (final input in [wsolMint, 'flash-mint']) {
+    for (final input in [wsolMint, _flashMint]) {
       testWidgets('fees and button layout at $size with $input', (
         tester,
       ) async {

@@ -40,6 +40,7 @@ enum WalletErrorKey {
   invalidRpcUrl,
   noInternet,
   serverUnavailable,
+  sendSimulationRpcUnavailable,
   requestTimedOut,
   genericRetry,
 }
@@ -93,6 +94,12 @@ class WalletError {
     this.key,
     this.silent = false,
   });
+
+  const WalletError.sendSimulationRpcUnavailable({required this.raw, this.code})
+    : message =
+          'The Solana RPC is temporarily unavailable. Try again to preview your send.',
+      key = WalletErrorKey.sendSimulationRpcUnavailable,
+      silent = false;
 
   String localizedMessage(AppLocalizations l10n) {
     switch (key) {
@@ -166,6 +173,8 @@ class WalletError {
         return l10n.walletErrorNoInternet;
       case WalletErrorKey.serverUnavailable:
         return l10n.walletErrorServerUnavailable;
+      case WalletErrorKey.sendSimulationRpcUnavailable:
+        return l10n.sendSimulationRpcUnavailable;
       case WalletErrorKey.requestTimedOut:
         return l10n.walletErrorRequestTimedOut;
       case WalletErrorKey.genericRetry:

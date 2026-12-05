@@ -230,10 +230,8 @@ class TokenIconCache {
               continue;
             }
             if (bytes == null || bytes.isEmpty) continue;
-            // A non-null local: [bytes] cannot be promoted inside the closure.
-            final data = bytes;
             try {
-              if (data.length <= maxBytes) {
+              if (bytes.length <= maxBytes) {
                 await _serialize((dir) async {
                   if (dir == null) return;
                   final previous = _entries[key];
@@ -245,7 +243,7 @@ class TokenIconCache {
                   final file = _image(dir, key);
                   final temp = await File(
                     '${file.path}.tmp',
-                  ).writeAsBytes(data);
+                  ).writeAsBytes(bytes!);
                   await temp.rename(file.path);
                   final now = _now();
                   await file.setLastModified(now);
@@ -254,7 +252,7 @@ class TokenIconCache {
                     owners: owners,
                     releasedAt: owners.isEmpty ? previous?.releasedAt : null,
                     lastUsed: now,
-                    bytes: data.length,
+                    bytes: bytes.length,
                   );
                   await _trim(dir);
                   await _save(dir);

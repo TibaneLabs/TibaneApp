@@ -22,7 +22,7 @@ class TokenSearchScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(context.l10n.tokensTitle)),
       body: Padding(
         padding: const EdgeInsets.only(top: 16),

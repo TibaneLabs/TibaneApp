@@ -39,11 +39,13 @@ class _Service extends WalletService {
     bool matchingKey = true,
     String chain = 'solana',
     int keyCount = 1,
+    bool seed = false,
   }) {
     final wallet = Wallet(
       id: 'fixture-wallet',
       name: 'Fixture wallet',
-      curve: 'ed25519',
+      curve: chain == 'solana' ? 'ed25519' : 'secp256k1',
+      protocol: seed ? 'mnemonic' : '',
       threshold: threshold,
       gen: 0,
       pubkey: 'public-fixture-key',
@@ -55,7 +57,7 @@ class _Service extends WalletService {
         (i) => WalletKey(
           id: 'share-$i',
           wallet: 'fixture-wallet',
-          type: 'StoreKey',
+          type: seed ? 'Password' : 'StoreKey',
           key: 'public-store-key',
           gen: 0,
         ),
@@ -67,7 +69,11 @@ class _Service extends WalletService {
       name: 'Selected fixture',
       type: chain,
       index: index,
-      path: 'm',
+      path: !seed
+          ? 'm'
+          : chain == 'solana'
+          ? "m/44'/501'/$index/0'"
+          : "m/44'/60'/0'/0/$index",
       address: 'PublicFixtureAddress',
       uri: '',
       pubkey: matchingKey ? wallet.pubkey : 'different-public-key',
@@ -189,6 +195,35 @@ void main() {
       });
     }
   }
+  for (final chain in ['solana', 'ethereum']) {
+    for (final index in [0, 2]) {
+      testWidgets('seed $chain account $index can export without switching', (
+        tester,
+      ) async {
+        final service = _Service(
+          seed: true,
+          chain: chain,
+          index: index,
+          main: index == 0,
+          matchingKey: false,
+        );
+        addTearDown(service.dispose);
+        await _open(tester, service, 'en');
+        expect(find.text('Fixture wallet (Seed)'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('account-export-private-key')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ExportPrivateKeyScreen>(
+                find.byType(ExportPrivateKeyScreen),
+              )
+              .account,
+          same(service.account),
+        );
+        expect(service.switches, 0);
+      });
+    }
+  }
   final excluded = <String, _Service Function()>{
     'native': () => _Service(main: true),
     'MPC created or promoted': () => _Service(threshold: 1, keyCount: 3),
@@ -196,6 +231,8 @@ void main() {
     'different root public key': () => _Service(matchingKey: false),
     'multiple shares': () => _Service(keyCount: 2),
     'unsupported chain': () => _Service(chain: 'bitcoin'),
+    'unsupported seed chain': () =>
+        _Service(seed: true, chain: 'bitcoin', main: true),
   };
   for (final entry in excluded.entries) {
     testWidgets('${entry.key} has no private-key export option', (

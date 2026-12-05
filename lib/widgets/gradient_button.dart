@@ -27,12 +27,14 @@ class GradientButton extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
         gradient: enabled ? TibaneColors.primaryButtonGradient : null,
-        color: enabled ? null : TibaneColors.textDim.withValues(alpha: 0.3),
+        color: enabled
+            ? null
+            : context.tibaneColors.textDim.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(8),
         boxShadow: enabled
             ? [
                 BoxShadow(
-                  color: TibaneColors.orange.withValues(alpha: 0.25),
+                  color: context.tibaneColors.orange.withValues(alpha: 0.25),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),
@@ -73,7 +75,7 @@ class GradientButton extends StatelessWidget {
                     style: TextStyle(
                       color: enabled
                           ? TibaneColors.black
-                          : TibaneColors.textDim,
+                          : context.tibaneColors.textDim,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                       letterSpacing: 0.3,
@@ -103,24 +105,24 @@ class AccentButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
-  final Color color;
+  final Color? color;
 
   const AccentButton({
     super.key,
     required this.label,
     this.onPressed,
     this.icon,
-    this.color = TibaneColors.orange,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? context.tibaneColors.orange;
     final labelWidget = Text(
       label,
-      style: monoStyle(
-        fontSize: 11,
-        color: color,
-      ).copyWith(fontWeight: FontWeight.w600),
+      style: context
+          .tibaneMono(fontSize: 11, color: color)
+          .copyWith(fontWeight: FontWeight.w600),
     );
     final style = OutlinedButton.styleFrom(
       foregroundColor: color,
@@ -170,8 +172,8 @@ class SecondaryButton extends StatelessWidget {
     final button = OutlinedButton(
       onPressed: loading ? null : onPressed,
       style: OutlinedButton.styleFrom(
-        backgroundColor: TibaneColors.card,
-        side: const BorderSide(color: TibaneColors.border),
+        backgroundColor: context.tibaneColors.card,
+        side: BorderSide(color: context.tibaneColors.border),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       ),
       child: Row(

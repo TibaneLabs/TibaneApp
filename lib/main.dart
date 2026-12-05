@@ -20,6 +20,7 @@ import 'screens/wallet/wallet_screen.dart';
 import 'screens/wallet/widgets/hardware_status.dart';
 import 'services/balances_store.dart';
 import 'services/app_lock_controller.dart';
+import 'services/appearance_preferences.dart';
 import 'services/browser_preferences.dart';
 import 'services/locale_controller.dart';
 import 'services/token_icon_cache.dart';
@@ -31,19 +32,12 @@ import 'theme/tibane_theme.dart';
 import 'widgets/cat_logo.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/tibane_app_bar.dart';
-import 'utils/context_extensions.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Dark status bar for the dark theme
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: TibaneColors.dark,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
+    TibaneTheme.systemOverlay(Brightness.dark),
   );
 
   // Lock to portrait only
@@ -132,8 +126,9 @@ class TibaneApp extends StatelessWidget {
           create: (_) => AppLockController()..load(),
         ),
         // App language: null = System default (follow device). Drives
-        // MaterialApp.locale; the Settings → General switcher writes to it.
+        // MaterialApp.locale; the Settings → Preferences switcher writes to it.
         ChangeNotifierProvider(create: (_) => LocaleController()..load()),
+        ChangeNotifierProvider(create: (_) => AppearancePreferences()..load()),
         ChangeNotifierProvider(
           create: (_) {
             final wallet = WalletService();
@@ -160,17 +155,21 @@ class TibaneApp extends StatelessWidget {
         // TOKEN_METADATA_REGISTRY.md.
         ChangeNotifierProvider(create: (_) => TokenMetaStore()),
       ],
-      // Consumer sits *below* the providers so it can watch LocaleController
-      // and rebuild MaterialApp when the user switches language.
-      child: Consumer<LocaleController>(
-        builder: (context, localeController, _) => MaterialApp(
+      child: Consumer2<LocaleController, AppearancePreferences>(
+        builder: (context, localeController, appearance, _) => MaterialApp(
           onGenerateTitle: (ctx) => ctx.l10n.appTitle,
           debugShowCheckedModeBanner: false,
-          theme: TibaneTheme.darkTheme,
+          theme: TibaneTheme.lightTheme,
+          darkTheme: TibaneTheme.darkTheme,
+          themeMode: appearance.mode,
+          themeAnimationDuration: Duration.zero,
           navigatorKey: rootNavigatorKey,
-          builder: (context, child) => AppLockGate(
-            controller: context.read<AppLockController>(),
-            child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: TibaneTheme.systemOverlay(Theme.of(context).brightness),
+            child: AppLockGate(
+              controller: context.read<AppLockController>(),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
           // null = follow the device (resolved by localeResolutionCallback);
           // non-null = the user's explicit choice.
@@ -307,11 +306,15 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
   void _handleIncomingUri(Uri uri) {
     // Only act on the pairing scheme we registered; anything else is a
     // stray intent and should be ignored.
-    if (uri.scheme != 'tibane' || uri.host != 'pair') return;
+    final pairingScheme = appFlavor == 'dev' ? 'tibane-dev' : 'tibane';
+    if (uri.scheme != pairingScheme || uri.host != 'pair') return;
     final nav = rootNavigatorKey.currentState;
     if (nav == null) return;
     nav.push(
-      MaterialPageRoute(builder: (_) => PairingScreen(url: uri.toString())),
+      MaterialPageRoute(
+        builder: (_) =>
+            PairingScreen(url: uri.replace(scheme: 'tibane').toString()),
+      ),
     );
   }
 
@@ -385,7 +388,7 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
         }
       },
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         body: IndexedStack(
           index: _currentIndex,
           children: [
@@ -396,8 +399,7 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
             _TabNavigator(
               navKey: _navKeys[ShellTab.wallet.index],
               rootBuilder: (_) => Scaffold(
-                backgroundColor: TibaneColors.black,
-                appBar: const TibaneAppBar(),
+                appBar: TibaneAppBar(onOpenWallet: _openWalletTab),
                 body: _WalletOrSwapTab(forceSeeker: widget.forceSeeker),
               ),
             ),
@@ -406,17 +408,15 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
             _TabNavigator(
               navKey: _navKeys[ShellTab.browser.index],
               rootBuilder: (_) => Scaffold(
-                backgroundColor: TibaneColors.black,
-                appBar: const TibaneAppBar(),
+                appBar: TibaneAppBar(onOpenWallet: _openWalletTab),
                 body: _BrowserTab(activeTab: _activeTab),
               ),
             ),
             _TabNavigator(
               navKey: _navKeys[ShellTab.settings.index],
-              rootBuilder: (_) => const Scaffold(
-                backgroundColor: TibaneColors.black,
-                appBar: TibaneAppBar(),
-                body: SettingsScreen(),
+              rootBuilder: (_) => Scaffold(
+                appBar: TibaneAppBar(onOpenWallet: _openWalletTab),
+                body: const SettingsScreen(),
               ),
             ),
           ],
@@ -428,6 +428,8 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
     );
   }
 
+  void _openWalletTab() => _navigateTo(ShellTab.wallet.index);
+
   Widget _bottomNav(bool showSwap) {
     final l10n = context.l10n;
     final media = MediaQuery.of(context);
@@ -438,8 +440,8 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
         padding: media.padding.copyWith(bottom: media.viewPadding.bottom),
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: TibaneColors.border)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.tibaneColors.border)),
         ),
         child: BottomNavigationBar(
           type: BottomNavigationBarType.fixed,
@@ -485,7 +487,7 @@ class _StartupSplash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -494,15 +496,18 @@ class _StartupSplash extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'Tibane Labs',
-              style: monoStyle(fontSize: 13, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 13,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
             const SizedBox(height: 28),
-            const SizedBox(
+            SizedBox(
               width: 22,
               height: 22,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: TibaneColors.orange,
+                color: context.tibaneColors.orange,
               ),
             ),
           ],

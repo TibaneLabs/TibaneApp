@@ -8,6 +8,7 @@ import 'package:tibaneapp/screens/wallet/inapp_import_mnemonic_screen.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
 import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
 import 'package:tibaneapp/services/wallet/logical_wallet.dart';
+import 'package:tibaneapp/services/wallet/mnemonic_import_failure.dart';
 import 'package:tibaneapp/services/wallet/unified_account.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 
@@ -16,7 +17,7 @@ const _phrase =
 
 class _Backend extends LibwalletBackend {
   int imports = 0;
-  bool fail = false;
+  Object? failure;
   String? importedPhrase;
   LogicalWallet? importedGroup;
   String? activeWallet;
@@ -31,7 +32,7 @@ class _Backend extends LibwalletBackend {
   }) async {
     imports++;
     importedPhrase = mnemonic;
-    if (fail) throw StateError('offline import failure');
+    if (failure case final error?) throw error;
     return importedGroup = LogicalWallet([
       for (final curve in ['ed25519', 'secp256k1'])
         Wallet(
@@ -186,9 +187,16 @@ void main() {
       testWidgets('separate phrase and password steps fit $language $size', (
         tester,
       ) async {
-        final l10n = await _pump(tester, language: language, size: size);
+        final backend = _Backend();
+        final l10n = await _pump(
+          tester,
+          language: language,
+          size: size,
+          backend: backend,
+        );
         expect(find.text(l10n.mnemonicInputHint), findsOneWidget);
         expect(find.byKey(const Key('mnemonic-password')), findsNothing);
+        expect(find.byKey(const Key('mnemonic-wallet-name')), findsNothing);
         expect(find.text(l10n.mnemonicPassphraseLabel), findsNothing);
         expect(find.textContaining('BIP-39'), findsNothing);
         expect(find.textContaining('ed25519'), findsNothing);
@@ -196,6 +204,7 @@ void main() {
 
         await _toPassword(tester);
         expect(find.text(l10n.mnemonicPasswordTitle), findsOneWidget);
+        expect(find.text(l10n.labelWalletName), findsOneWidget);
         expect(find.byKey(const Key('mnemonic-word-0')), findsNothing);
         expect(find.byKey(const Key('mnemonic-password')), findsOneWidget);
         expect(
@@ -236,6 +245,10 @@ void main() {
           find.byKey(const Key('mnemonic-confirm-password-step')),
         );
         expect(find.byKey(const Key('mnemonic-done-title')), findsOneWidget);
+        expect(
+          backend.importedGroup!.displayName(''),
+          l10n.mnemonicImportedName,
+        );
         expect(find.text(l10n.labelEmail), findsNothing);
         expect(find.text(l10n.labelVerificationCode), findsNothing);
         expect(tester.takeException(), isNull);
@@ -324,9 +337,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('back preserves phrase but clears new passwords', (tester) async {
+  testWidgets('back preserves the phrase and name but clears new passwords', (
+    tester,
+  ) async {
     final l10n = await _pump(tester);
     await _toPassword(tester);
+    final name = find.byKey(const Key('mnemonic-wallet-name'));
+    await tester.enterText(name, 'Reserva');
     await tester.enterText(
       find.byKey(const Key('mnemonic-password')),
       'fixture-password',
@@ -345,6 +362,7 @@ void main() {
     expect(_word(tester, 0).controller!.text, 'abandon');
     expect(_word(tester, 11).controller!.text, 'about');
     await _tap(tester, find.byKey(const Key('mnemonic-confirm-words')));
+    expect(tester.widget<TextField>(name).controller!.text, 'Reserva');
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('mnemonic-password')))
@@ -361,6 +379,10 @@ void main() {
     final backend = _Backend();
     final l10n = await _pump(tester, backend: backend);
     await _toPassword(tester);
+    await tester.enterText(
+      find.byKey(const Key('mnemonic-wallet-name')),
+      '  Reserva  ',
+    );
     await tester.enterText(
       find.byKey(const Key('mnemonic-password')),
       'fixture-password',
@@ -388,6 +410,11 @@ void main() {
       'secp256k1',
     ]);
     expect(backend.importedGroup!.chains, hasLength(6));
+    expect(backend.importedGroup!.wallets.map((wallet) => wallet.name), [
+      'Reserva',
+      'Reserva',
+    ]);
+    expect(find.text('Reserva'), findsOneWidget);
     expect(backend.hasWallet, isTrue);
     expect(backend.activeWallet, 'fixture-ed25519');
     expect(find.textContaining('master-key'), findsNothing);
@@ -416,6 +443,7 @@ void main() {
       );
       expect(find.byKey(const Key('mnemonic-done-title')), findsOneWidget);
       expect(find.text(l10n.mnemonicOpenFailed), findsOneWidget);
+      expect(find.byKey(const Key('mnemonic-error-details')), findsOneWidget);
       expect(find.text(l10n.mnemonicStartOver), findsNothing);
       expect(backend.imports, 1);
       expect(wallet.activations, 1);
@@ -459,36 +487,62 @@ void main() {
     },
   );
 
-  testWidgets(
-    'failed direct import can be retried without a verification step',
-    (tester) async {
-      final backend = _Backend()..fail = true;
-      final l10n = await _pump(tester, backend: backend);
-      await _toPassword(tester);
-      await tester.enterText(
-        find.byKey(const Key('mnemonic-password')),
-        'fixture-password',
+  testWidgets('failed direct import can be retried without a verification step', (
+    tester,
+  ) async {
+    const secretMarker = 'PRIVATE-INPUT-FIXTURE-DO-NOT-LOG';
+    final backend = _Backend()
+      ..failure = MnemonicImportFailure.from(
+        const LibwalletException(code: '500', message: secretMarker),
+        stage: MnemonicImportStage.createAccount,
+        network: MnemonicImportNetwork.bitcoin,
       );
-      await tester.enterText(
-        find.byKey(const Key('mnemonic-confirm-password')),
-        'fixture-password',
-      );
-      await _tap(
-        tester,
-        find.byKey(const Key('mnemonic-confirm-password-step')),
-      );
-      expect(find.text(l10n.mnemonicImportFailed), findsOneWidget);
-      expect(find.text('offline import failure'), findsNothing);
-      backend.fail = false;
-      await _tap(tester, find.text(l10n.mnemonicStartOver));
-      await _tap(tester, find.byKey(const Key('mnemonic-confirm-words')));
-      await _tap(
-        tester,
-        find.byKey(const Key('mnemonic-confirm-password-step')),
-      );
-      expect(find.text(l10n.mnemonicDoneTitle), findsOneWidget);
-      expect(backend.imports, 2);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    final l10n = await _pump(tester, backend: backend);
+    await _toPassword(tester);
+    await tester.enterText(
+      find.byKey(const Key('mnemonic-password')),
+      'fixture-password',
+    );
+    await tester.enterText(
+      find.byKey(const Key('mnemonic-confirm-password')),
+      'fixture-password',
+    );
+    await _tap(tester, find.byKey(const Key('mnemonic-confirm-password-step')));
+    expect(find.text(l10n.mnemonicImportFailed), findsOneWidget);
+    expect(
+      find.text(l10n.mnemonicAccountSetupFailed('Bitcoin')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('mnemonic-error-details')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'MNEMONIC_IMPORT / createAccount / unexpected / bitcoin / LibWallet 500',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining(secretMarker), findsNothing);
+    expect(find.textContaining(_phrase), findsNothing);
+    Navigator.of(
+      tester.element(find.text(l10n.walletErrorTechnicalDetails)),
+    ).pop();
+    await tester.pumpAndSettle();
+    backend.failure = null;
+    await _tap(tester, find.text(l10n.mnemonicStartOver));
+    await _tap(tester, find.byKey(const Key('mnemonic-confirm-words')));
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('mnemonic-password')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    for (final key in ['mnemonic-password', 'mnemonic-confirm-password']) {
+      await tester.enterText(find.byKey(Key(key)), 'fixture-password');
+    }
+    await _tap(tester, find.byKey(const Key('mnemonic-confirm-password-step')));
+    expect(find.text(l10n.mnemonicDoneTitle), findsOneWidget);
+    expect(backend.imports, 2);
+    expect(tester.takeException(), isNull);
+  });
 }

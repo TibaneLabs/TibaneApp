@@ -3,6 +3,17 @@ import 'wallet_export_format.dart' show isNormalMnemonicWallet;
 
 enum WalletContentsKind { native, added, imported }
 
+enum ManagedWalletType {
+  mpc('MPC'),
+  seed('Seed');
+
+  const ManagedWalletType(this.label);
+  final String label;
+
+  static String formatName(String name, ManagedWalletType? type) =>
+      type == null ? name : '$name (${type.label})';
+}
+
 bool supportsDerivedAccounts(Wallet wallet) =>
     isNormalMnemonicWallet(wallet) || wallet.threshold > 0;
 
@@ -32,10 +43,38 @@ class LogicalWallet {
 
   String get id => wallets.map((w) => w.id).join('|');
 
-  String displayName(String unnamedLabel) {
-    final raw = wallets.first.name.trim();
+  String displayName(
+    String unnamedLabel, {
+    Map<String, String> attachedWalletParents = const {},
+  }) {
+    final root = wallets.firstWhere(
+      (wallet) => !attachedWalletParents.containsKey(wallet.id),
+      orElse: () => wallets.first,
+    );
+    final raw = root.name.trim();
     return raw.isEmpty ? unnamedLabel : raw;
   }
+
+  ManagedWalletType? managedType(Map<String, String> attachedWalletParents) {
+    final types = {
+      for (final wallet in wallets)
+        if (!attachedWalletParents.containsKey(wallet.id))
+          isNormalMnemonicWallet(wallet)
+              ? ManagedWalletType.seed
+              : wallet.threshold > 0
+              ? ManagedWalletType.mpc
+              : null,
+    };
+    return types.length == 1 ? types.single : null;
+  }
+
+  String managedName(
+    String unnamedLabel,
+    Map<String, String> attachedWalletParents,
+  ) => ManagedWalletType.formatName(
+    displayName(unnamedLabel, attachedWalletParents: attachedWalletParents),
+    managedType(attachedWalletParents),
+  );
 
   bool containsWallet(String walletId) =>
       wallets.any((wallet) => wallet.id == walletId);

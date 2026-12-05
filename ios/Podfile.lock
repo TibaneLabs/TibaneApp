@@ -2,7 +2,7 @@ PODS:
   - biometric_storage (0.0.1):
     - Flutter
   - Flutter (1.0.0)
-  - libwallet (0.5.13)
+  - libwallet (0.5.16)
 
 DEPENDENCIES:
   - biometric_storage (from `.symlinks/plugins/biometric_storage/ios`)
@@ -20,7 +20,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   biometric_storage: 662167ef947fba48891850f0b3042f892a839e9a
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  libwallet: 54dd86d1f29af1b566ee57e9715074ecb61e439e
+  libwallet: d4b85f801d376f613750c439f26ae006189e01b7
 
 PODFILE CHECKSUM: 288656d4464589360115d6f81dd5d8f559352730
 

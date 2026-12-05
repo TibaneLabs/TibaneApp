@@ -183,25 +183,25 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         scrollable: true,
         title: Text(l10n.backupRestoreSetupTitle),
         content: Text(
           l10n.backupRestoreSetupBody,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               l10n.backupRestoreSetupLater,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
             ),
             child: Text(l10n.backupRestoreSetupNow),
@@ -216,7 +216,7 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.backupRestoreTitle)),
       body: SafeArea(
         // Tap anywhere outside an input to drop the keyboard. Without this
@@ -238,8 +238,8 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                     children: [
                       Text(
                         l10n.backupRestoreHint,
-                        style: const TextStyle(
-                          color: TibaneColors.textMuted,
+                        style: TextStyle(
+                          color: context.tibaneColors.textMuted,
                           height: 1.4,
                         ),
                       ),
@@ -253,7 +253,7 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                               : l10n.backupRestoreOpenButton,
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: TibaneColors.orange,
+                          backgroundColor: context.tibaneColors.orange,
                           foregroundColor: TibaneColors.black,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
@@ -262,8 +262,8 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                         const SizedBox(height: 8),
                         Text(
                           l10n.backupRestoreLoaded(_loadedFilename!),
-                          style: const TextStyle(
-                            color: TibaneColors.textMuted,
+                          style: TextStyle(
+                            color: context.tibaneColors.textMuted,
                             fontSize: 12,
                           ),
                           textAlign: TextAlign.center,
@@ -272,21 +272,21 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                       const SizedBox(height: 24),
                       Row(
                         children: [
-                          const Expanded(
-                            child: Divider(color: TibaneColors.border),
+                          Expanded(
+                            child: Divider(color: context.tibaneColors.border),
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             child: Text(
                               l10n.backupRestoreOrPaste,
-                              style: const TextStyle(
-                                color: TibaneColors.textDim,
+                              style: TextStyle(
+                                color: context.tibaneColors.textDim,
                                 fontSize: 11,
                               ),
                             ),
                           ),
-                          const Expanded(
-                            child: Divider(color: TibaneColors.border),
+                          Expanded(
+                            child: Divider(color: context.tibaneColors.border),
                           ),
                         ],
                       ),
@@ -302,9 +302,9 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                         maxLines: 8,
                         keyboardType: TextInputType.multiline,
                         textAlignVertical: TextAlignVertical.top,
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 11,
-                          color: TibaneColors.text,
+                          color: context.tibaneColors.text,
                         ),
                         decoration: InputDecoration(
                           labelText: l10n.backupRestoreJsonLabel,
@@ -336,7 +336,7 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                         const SizedBox(height: 12),
                         Text(
                           _error!,
-                          style: const TextStyle(color: TibaneColors.error),
+                          style: TextStyle(color: context.tibaneColors.error),
                         ),
                       ],
                     ],
@@ -350,7 +350,7 @@ class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
                   child: FilledButton(
                     onPressed: _busy ? null : _restore,
                     style: FilledButton.styleFrom(
-                      backgroundColor: TibaneColors.orange,
+                      backgroundColor: context.tibaneColors.orange,
                       foregroundColor: TibaneColors.black,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),

@@ -49,7 +49,7 @@ class ToolsScreen extends StatelessWidget {
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => Scaffold(
-                backgroundColor: TibaneColors.black,
+                backgroundColor: context.tibaneColors.background,
                 appBar: AppBar(title: Text(l10n.incineratorTitle)),
                 body: const IncineratorScreen(),
               ),
@@ -68,7 +68,7 @@ class ToolsScreen extends StatelessWidget {
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => Scaffold(
-                  backgroundColor: TibaneColors.black,
+                  backgroundColor: context.tibaneColors.background,
                   appBar: AppBar(title: Text(l10n.homeStakingPoolsTitle)),
                   body: const SafeArea(child: StakingPoolsScreen()),
                 ),
@@ -87,7 +87,7 @@ class ToolsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.homeToolsCardTitle)),
       body: SafeArea(
         child: ListView.separated(
@@ -390,7 +390,7 @@ class _ToolCard extends StatelessWidget {
       title,
       style: textTheme.titleMedium?.apply(
         fontSizeFactor: 1.15,
-        color: TibaneColors.text,
+        color: context.tibaneColors.text,
       ),
     );
     return TibaneCard(
@@ -417,19 +417,21 @@ class _ToolCard extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: busy
-                        ? const SizedBox.square(
+                        ? SizedBox.square(
                             dimension: 28,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                             ),
                           )
                         : DecoratedBox(
                             decoration: BoxDecoration(
-                              color: TibaneColors.orange.withValues(
+                              color: context.tibaneColors.orange.withValues(
                                 alpha: 0.12,
                               ),
-                              border: Border.all(color: TibaneColors.orange),
+                              border: Border.all(
+                                color: context.tibaneColors.orange,
+                              ),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Padding(
@@ -442,7 +444,7 @@ class _ToolCard extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 style: textTheme.labelMedium
                                     ?.copyWith(
-                                      color: TibaneColors.orange,
+                                      color: context.tibaneColors.orange,
                                       fontWeight: FontWeight.w600,
                                     )
                                     .apply(fontSizeFactor: 1.2 * 1.15),

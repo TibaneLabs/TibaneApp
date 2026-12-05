@@ -74,9 +74,9 @@ class _AboutScreenState extends State<AboutScreen> {
                 const SizedBox(height: 8),
                 Text(
                   l10n.aboutHeroTagline,
-                  style: serifStyle(
+                  style: context.tibaneSerif(
                     fontSize: 18,
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                   ),
                 ),
               ],
@@ -92,14 +92,14 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text(
                   l10n.aboutStoryTitle,
                   style: context.textTheme.titleMedium?.copyWith(
-                    color: TibaneColors.text,
+                    color: context.tibaneColors.text,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   l10n.aboutStoryParagraph1,
                   style: context.textTheme.bodyMedium?.copyWith(
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                     height: 1.7,
                   ),
                 ),
@@ -107,7 +107,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text(
                   l10n.aboutStoryParagraph2,
                   style: context.textTheme.bodyMedium?.copyWith(
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                     height: 1.7,
                   ),
                 ),
@@ -126,12 +126,14 @@ class _AboutScreenState extends State<AboutScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: TibaneColors.gold.withValues(alpha: 0.1),
+                        color: context.tibaneColors.warning.withValues(
+                          alpha: 0.1,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.pets,
-                        color: TibaneColors.gold,
+                        color: context.tibaneColors.warning,
                         size: 20,
                       ),
                     ),
@@ -139,7 +141,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     Text(
                       'Tibane Thecat',
                       style: context.textTheme.titleMedium?.copyWith(
-                        color: TibaneColors.gold,
+                        color: context.tibaneColors.warning,
                       ),
                     ),
                   ],
@@ -173,7 +175,10 @@ class _AboutScreenState extends State<AboutScreen> {
           // Links
           Text(
             l10n.aboutLinksSection,
-            style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 10,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 12),
           _LinkCard(
@@ -192,7 +197,10 @@ class _AboutScreenState extends State<AboutScreen> {
           // Diagnostics
           Text(
             l10n.aboutDiagnosticsSection,
-            style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 10,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 12),
           _VersionInfoCard(info: _versionInfo, error: _versionError),
@@ -204,12 +212,18 @@ class _AboutScreenState extends State<AboutScreen> {
               children: [
                 Text(
                   l10n.aboutBuiltOnSolana,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   l10n.aboutCopyright,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ],
             ),
@@ -238,14 +252,17 @@ class _DetailRow extends StatelessWidget {
             width: 120,
             child: Text(
               label,
-              style: const TextStyle(color: TibaneColors.textDim, fontSize: 13),
+              style: TextStyle(
+                color: context.tibaneColors.textDim,
+                fontSize: 13,
+              ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 13,
               ),
             ),
@@ -271,23 +288,30 @@ class _LinkCard extends StatelessWidget {
           launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: TibaneColors.orange),
+          Icon(icon, size: 20, color: context.tibaneColors.orange),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                color: TibaneColors.text,
+              style: TextStyle(
+                color: context.tibaneColors.text,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
           Text(
             url.replaceAll('https://', ''),
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.open_in_new, size: 14, color: TibaneColors.textDim),
+          Icon(
+            Icons.open_in_new,
+            size: 14,
+            color: context.tibaneColors.textDim,
+          ),
         ],
       ),
     );
@@ -309,6 +333,7 @@ class _VersionInfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _kv(
+            context,
             'libwallet',
             info?.version.isNotEmpty == true
                 ? info!.version
@@ -316,15 +341,19 @@ class _VersionInfoCard extends StatelessWidget {
                       ? l10n.aboutDiagUnavailable
                       : l10n.aboutDiagLoading),
           ),
-          if (info != null && info!.gitTag.isNotEmpty) _kv('git', info!.gitTag),
+          if (info != null && info!.gitTag.isNotEmpty)
+            _kv(context, 'git', info!.gitTag),
           if (info != null && info!.dateTag.isNotEmpty)
-            _kv('build', info!.dateTag),
+            _kv(context, 'build', info!.dateTag),
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 error!,
-                style: monoStyle(fontSize: 10, color: TibaneColors.error),
+                style: context.tibaneMono(
+                  fontSize: 10,
+                  color: context.tibaneColors.error,
+                ),
               ),
             ),
         ],
@@ -332,7 +361,7 @@ class _VersionInfoCard extends StatelessWidget {
     );
   }
 
-  Widget _kv(String k, String v) => Padding(
+  Widget _kv(BuildContext context, String k, String v) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       children: [
@@ -340,13 +369,19 @@ class _VersionInfoCard extends StatelessWidget {
           width: 80,
           child: Text(
             k,
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
           ),
         ),
         Expanded(
           child: Text(
             v,
-            style: monoStyle(fontSize: 11, color: TibaneColors.text),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.text,
+            ),
           ),
         ),
       ],

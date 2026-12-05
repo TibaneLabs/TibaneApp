@@ -19,6 +19,7 @@ import 'package:tibaneapp/screens/wallet/widgets/wallet_setup_method_card.dart';
 import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
+import 'package:tibaneapp/widgets/cat_logo.dart';
 
 class _Backend extends LibwalletBackend {
   int clientRequests = 0;
@@ -53,6 +54,7 @@ Future<_Harness> _pump(
   Size size = const Size(393, 852),
   double textScale = 1,
   bool walletTab = false,
+  bool reduceMotion = false,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -69,9 +71,10 @@ Future<_Harness> _pump(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: reduceMotion,
+          ),
           child: child!,
         ),
         home: walletTab
@@ -154,24 +157,26 @@ void main() {
           final l10n = AppLocalizations.of(
             tester.element(find.byType(WalletWelcomeScreen)),
           );
-          expect(find.text(l10n.walletSetupWelcome), findsOneWidget);
-          expect(find.byType(Image), findsOneWidget);
-          expect(l10n.walletSetupWelcome, isNot(contains('Wallet')));
-          final logo = tester.widget<Image>(find.byType(Image));
-          expect(logo.width, closeTo(144 * 1.2, 0.001));
-          expect(logo.height, closeTo(144 * 1.2, 0.001));
-          final title = tester.widget<Text>(find.text(l10n.walletSetupWelcome));
-          expect(title.style!.fontSize, closeTo(26 * 1.15, 0.001));
+          final greeting = find.byKey(const Key('wallet-welcome-greeting'));
+          final text = find.text(l10n.walletSetupGreeting);
+          expect(text, findsOneWidget);
+          expect(tester.widget<Text>(text).style?.fontSize, 39.6);
+          expect(find.text('Tibane'), findsNothing);
+          expect(find.byType(Image), findsNothing);
+          final logo = find.byKey(const Key('wallet-welcome-logo'));
           expect(
-            tester.getTopLeft(find.text(l10n.walletSetupWelcome)).dy -
-                tester.getBottomLeft(find.byType(Image)).dy,
-            closeTo(4, 0.001),
+            find.descendant(of: logo, matching: find.byType(CatLogo)),
+            findsOneWidget,
+          );
+          expect(
+            tester.getTopLeft(greeting).dy - tester.getBottomLeft(logo).dy,
+            closeTo(2.8, 0.001),
           );
           expect(
             tester
                     .getTopLeft(find.byKey(const Key('wallet-welcome-create')))
                     .dy -
-                tester.getBottomLeft(find.text(l10n.walletSetupWelcome)).dy,
+                tester.getBottomLeft(greeting).dy,
             closeTo(20, 0.001),
           );
           for (final key in [
@@ -227,6 +232,55 @@ void main() {
       }
     }
   }
+
+  testWidgets('the greeting rotates every second without moving the buttons', (
+    tester,
+  ) async {
+    const startLocale = Locale('en');
+    await _pump(
+      tester,
+      walletTab: true,
+      locale: startLocale,
+      size: const Size(320, 568),
+      textScale: 1.5,
+    );
+    final greeting = find.byKey(const Key('wallet-welcome-greeting'));
+    final create = find.byKey(const Key('wallet-welcome-create'));
+    final originalGreetingBounds = tester.getRect(greeting);
+    final originalCreate = tester.getRect(create);
+    final locales = AppLocalizations.supportedLocales;
+    final start = locales.indexOf(startLocale);
+    final originalGreeting = lookupAppLocalizations(
+      startLocale,
+    ).walletSetupGreeting;
+    expect(find.text(originalGreeting), findsOneWidget);
+    for (var step = 1; step <= locales.length; step++) {
+      await tester.pump(Duration(milliseconds: step == 1 ? 1000 : 750));
+      final incoming = lookupAppLocalizations(
+        locales[(start + step) % locales.length],
+      ).walletSetupGreeting;
+      expect(find.text(incoming), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getRect(greeting), originalGreetingBounds);
+      expect(tester.getRect(create), originalCreate);
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.text(originalGreeting), findsOneWidget);
+  });
+
+  testWidgets('reduced motion keeps the greeting in the app language', (
+    tester,
+  ) async {
+    const locale = Locale('pt');
+    await _pump(tester, walletTab: true, locale: locale, reduceMotion: true);
+    await tester.pump(const Duration(seconds: 3));
+    expect(
+      find.text(lookupAppLocalizations(locale).walletSetupGreeting),
+      findsOneWidget,
+    );
+    expect(find.text('Bem vindo'), findsOneWidget);
+    expect(find.text('Welcome'), findsNothing);
+  });
 
   testWidgets('MPC opens its original form and back keeps the chooser', (
     tester,

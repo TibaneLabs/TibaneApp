@@ -120,7 +120,7 @@ Future<List<SigningKey>?> showSignSheet(
   var recoveryRequested = false;
   final keys = await showModalBottomSheet<List<SigningKey>>(
     context: context,
-    backgroundColor: TibaneColors.card,
+    backgroundColor: context.tibaneColors.card,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -265,7 +265,7 @@ class _SignSheetState extends State<_SignSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: TibaneColors.textDim,
+                  color: context.tibaneColors.textDim,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -278,7 +278,7 @@ class _SignSheetState extends State<_SignSheet> {
                 _required.toString(),
                 widget.subtitlePurpose,
               ),
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
             const SizedBox(height: 16),
             for (final key in displayKeys) _keyRow(key, l10n),
@@ -286,7 +286,10 @@ class _SignSheetState extends State<_SignSheet> {
               const SizedBox(height: 12),
               Text(
                 _error!,
-                style: const TextStyle(color: TibaneColors.error, fontSize: 13),
+                style: TextStyle(
+                  color: context.tibaneColors.error,
+                  fontSize: 13,
+                ),
               ),
               if (_deviceKeyUnavailable &&
                   _wallet.keys.any((key) => key.isRemoteKey)) ...[
@@ -310,7 +313,10 @@ class _SignSheetState extends State<_SignSheet> {
                 _collected.length.toString(),
                 _required.toString(),
               ),
-              style: const TextStyle(color: TibaneColors.textDim, fontSize: 12),
+              style: TextStyle(
+                color: context.tibaneColors.textDim,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 12),
             Column(
@@ -319,7 +325,7 @@ class _SignSheetState extends State<_SignSheet> {
                 if (widget.confirmationStyle)
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: TibaneColors.orange,
+                      backgroundColor: context.tibaneColors.orange,
                       foregroundColor: TibaneColors.black,
                     ),
                     onPressed: _ready && !_busy
@@ -340,8 +346,8 @@ class _SignSheetState extends State<_SignSheet> {
                   onPressed: _busy ? null : () => Navigator.pop(context),
                   style: widget.confirmationStyle
                       ? TextButton.styleFrom(
-                          backgroundColor: TibaneColors.surface,
-                          foregroundColor: TibaneColors.text,
+                          backgroundColor: context.tibaneColors.surface,
+                          foregroundColor: context.tibaneColors.text,
                         )
                       : null,
                   child: Text(l10n.actionCancel),
@@ -368,10 +374,12 @@ class _SignSheetState extends State<_SignSheet> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: TibaneColors.surface,
+        color: context.tibaneColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: unlocked ? TibaneColors.orange : TibaneColors.border,
+          color: unlocked
+              ? context.tibaneColors.orange
+              : context.tibaneColors.border,
         ),
       ),
       child: Material(
@@ -383,12 +391,12 @@ class _SignSheetState extends State<_SignSheet> {
           leading: Semantics(
             checked: unlocked,
             child: loading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 26,
                     height: 26,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: TibaneColors.orange,
+                      color: context.tibaneColors.orange,
                     ),
                   )
                 : Icon(
@@ -397,14 +405,17 @@ class _SignSheetState extends State<_SignSheet> {
                         : Icons.radio_button_unchecked,
                     size: 26,
                     color: unlocked
-                        ? TibaneColors.orange
-                        : TibaneColors.textMuted,
+                        ? context.tibaneColors.orange
+                        : context.tibaneColors.textMuted,
                   ),
           ),
           title: Text(title),
           subtitle: Text(
             subtitle,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 12),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 12,
+            ),
           ),
         ),
       ),
