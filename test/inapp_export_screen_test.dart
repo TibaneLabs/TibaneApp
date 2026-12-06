@@ -200,6 +200,7 @@ Future<AppLocalizations> _pump(
   String language = 'en',
   Set<String>? walletIds,
   bool showNext = false,
+  Future<bool> Function(String, String)? initialSave,
   Size size = const Size(375, 667),
 }) async {
   tester.view.physicalSize = size * 2;
@@ -216,11 +217,29 @@ Future<AppLocalizations> _pump(
         theme: TibaneTheme.darkTheme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: InAppExportScreen(walletIds: walletIds, showNext: showNext),
+        home: initialSave == null
+            ? InAppExportScreen(walletIds: walletIds, showNext: showNext)
+            : Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (context) => InAppExportScreen(
+                        initialBackupWalletId: 'native-sol',
+                        testInitialBackupSave: initialSave,
+                      ),
+                    ),
+                  ),
+                  child: const Text('Open backup'),
+                ),
+              ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+  if (initialSave != null) {
+    await tester.tap(find.text('Open backup'));
+    await tester.pumpAndSettle();
+  }
   return AppLocalizations.of(tester.element(find.byType(InAppExportScreen)));
 }
 
@@ -259,6 +278,38 @@ Future<void> _export(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('initial backup only exits after saving the new wallet group', (
+    tester,
+  ) async {
+    await WalletGroupStore.associate(['native-sol', 'native-eth']);
+    final transport = _Transport();
+    var saves = 0;
+    final l10n = await _pump(
+      tester,
+      transport,
+      initialSave: (json, filename) async {
+        expect(filename, endsWith('.json'));
+        expect(json, contains('encrypted-native-sol'));
+        expect(json, contains('encrypted-native-eth'));
+        expect(json, isNot(contains('encrypted-other')));
+        expect(json, isNot(contains('encrypted-imported')));
+        return ++saves == 2;
+      },
+    );
+    await _export(tester, l10n);
+    expect(find.text(l10n.actionNext), findsNothing);
+    expect(find.text(l10n.exportCopyButton), findsNothing);
+    expect(transport.backups.toSet(), {'native-sol', 'native-eth'});
+    final save = find.text(l10n.postCreateBackupButton);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(save, findsOneWidget);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Open backup'), findsOneWidget);
+    expect(saves, 2);
+  });
 
   testWidgets(
     'one multichain seed wallet authenticates both members and exports one phrase',

@@ -185,7 +185,7 @@ void main() {
                         context,
                       ).securityChangeContactBackupWarning,
                     )
-                  : PostCreateBackupScreen(onDone: () {}),
+                  : PostCreateBackupScreen(walletId: 'fixture', onDone: () {}),
             ),
           ),
         );
@@ -202,13 +202,15 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find
-              .text(
-                contactWarning ? l10n.actionCancel : l10n.postCreateBackupSkip,
-              )
-              .hitTestable(),
-          findsOneWidget,
+          find.text(l10n.actionCancel).hitTestable(),
+          contactWarning ? findsOneWidget : findsNothing,
         );
+        if (!contactWarning) {
+          expect(find.byType(TextButton), findsNothing);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.byType(PostCreateBackupScreen), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       },
     );

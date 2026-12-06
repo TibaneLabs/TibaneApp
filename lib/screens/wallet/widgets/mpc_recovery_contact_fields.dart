@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phone_form_field/phone_form_field.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../theme/tibane_theme.dart';
 
 enum MpcContactMode { email, phone }
 
@@ -32,6 +33,11 @@ class MpcRecoveryContactFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SegmentedButton<MpcContactMode>(
+          style: SegmentedButton.styleFrom(
+            selectedBackgroundColor: context.tibaneColors.orange,
+            selectedForegroundColor: TibaneColors.black,
+          ),
+          showSelectedIcon: false,
           segments: [
             ButtonSegment(
               value: MpcContactMode.email,

@@ -13,6 +13,7 @@ import '../../widgets/tibane_card.dart';
 import '../../widgets/wallet_error_display.dart';
 import 'device_transfer_send_screen.dart';
 import 'inapp_export_screen.dart';
+import 'mpc_removal_intro_screen.dart';
 import 'ledger_manage_screen.dart';
 import 'reset_password_screen.dart';
 import 'share_labels.dart';
@@ -295,7 +296,9 @@ class _WalletDetailsScreenState extends State<WalletDetailsScreen> {
     final wallet = _wallet;
     if (wallet == null) return;
     final l10n = context.l10n;
-    final confirmed = await _confirmRemoval(context, l10n);
+    final confirmed = wallet.threshold > 0
+        ? await showMpcRemovalIntro(context, wallet.name)
+        : await _confirmRemoval(context, l10n);
     if (confirmed != true) return;
     if (!mounted) return;
     final ws = context.read<WalletService>();

@@ -1,5 +1,6 @@
 package net.tibane.tibaneapp
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -14,15 +15,19 @@ import com.solana.mobilewalletadapter.clientlib.scenario.Scenario
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.io.File
+import java.io.IOException
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val CHANNEL = "net.tibane.tibaneapp/mwa"
         private const val TAG = "TibaneMWA"
         private const val ASSOCIATION_REQUEST_CODE = 0
+        private const val BACKUP_REQUEST_CODE = 42
     }
 
     private var pendingResult: MethodChannel.Result? = null
+    private var pendingBackup: Pair<File, MethodChannel.Result>? = null
     private var catCard: CatCardUsb? = null
     private var ledger: LedgerUsb? = null
     private var pendingScenario: LocalAssociationScenario? = null
@@ -31,6 +36,41 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "net.tibane.tibaneapp/app_info")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "version") {
+                    @Suppress("DEPRECATION")
+                    val versionName = packageManager.getPackageInfo(packageName, 0).versionName
+                    result.success(versionName)
+                } else {
+                    result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "net.tibane.tibaneapp/backup_file")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "save") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val file = call.argument<String>("path")?.let(::File)
+                if (file == null || !file.isFile || pendingBackup != null) {
+                    result.error("backup_picker_unavailable", null, null)
+                    return@setMethodCallHandler
+                }
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json")
+                    .putExtra(Intent.EXTRA_TITLE, file.name)
+                pendingBackup = file to result
+                try {
+                    startActivityForResult(intent, BACKUP_REQUEST_CODE)
+                } catch (_: ActivityNotFoundException) {
+                    pendingBackup = null
+                    result.error("backup_picker_unavailable", null, null)
+                }
+            }
 
         // CatCard hardware wallet over USB-C (CCID reader); see CatCardUsb.kt.
         catCard = CatCardUsb(this).also { it.register(flutterEngine.dartExecutor.binaryMessenger) }
@@ -358,6 +398,27 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == BACKUP_REQUEST_CODE) {
+            val (file, result) = pendingBackup ?: return
+            pendingBackup = null
+            val destination = data?.data
+            if (resultCode != Activity.RESULT_OK || destination == null) {
+                result.success(false)
+                return
+            }
+            Thread {
+                val saved = runCatching {
+                    val output = contentResolver.openOutputStream(destination, "wt")
+                        ?: throw IOException("Document unavailable")
+                    output.use { stream -> file.inputStream().use { it.copyTo(stream) } }
+                }.isSuccess
+                runOnUiThread {
+                    if (saved) result.success(true)
+                    else result.error("backup_write_failed", null, null)
+                }
+            }.start()
+            return
+        }
         if (requestCode == ASSOCIATION_REQUEST_CODE) {
             Log.d(TAG, "onActivityResult: resultCode=$resultCode")
         }

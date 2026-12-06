@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_selector/file_selector.dart' show getSaveLocation;
 import 'package:libwallet/libwallet.dart' show Wallet, WalletSecret;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../l10n/l10n.dart';
 import '../../services/wallet/logical_wallet.dart';
 import '../../services/wallet/wallet_export_format.dart';
+import '../../services/wallet/wallet_group_store.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
 import '../../utils/log.dart';
@@ -25,10 +27,16 @@ class InAppExportScreen extends StatefulWidget {
     this.showNext = false,
     this.walletIds,
     this.walletName,
+    this.initialBackupWalletId,
+    this.testInitialBackupSave,
   });
 
   final Set<String>? walletIds;
   final String? walletName;
+  final String? initialBackupWalletId;
+  @visibleForTesting
+  final Future<bool> Function(String json, String filename)?
+  testInitialBackupSave;
 
   /// The post-create flow uses this to finish onboarding after the backup has
   /// actually been revealed. Regular exports opened from Settings keep the
@@ -43,6 +51,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     with WidgetsBindingObserver {
   final _pwCtrl = TextEditingController();
   final _shareButtonKey = GlobalKey();
+  bool get _initialBackup => widget.initialBackupWalletId != null;
   bool _busy = false;
   bool _sharing = false;
   String? _error;
@@ -93,16 +102,33 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     try {
       final service = context.read<WalletService>();
       final client = await service.libwallet.ensureClient();
-      final wallets = await client.wallets.list();
+      var wallets = await client.wallets.list();
+      final initialId = widget.initialBackupWalletId;
+      final walletGroups = initialId == null
+          ? service.accountsService.walletGroups
+          : await WalletGroupStore.read();
+      if (initialId != null) {
+        final groupId = walletGroups[initialId];
+        wallets = wallets
+            .where(
+              (w) =>
+                  w.id == initialId ||
+                  (groupId != null && walletGroups[w.id] == groupId),
+            )
+            .toList();
+        if (!wallets.any((w) => w.id == initialId)) {
+          throw StateError('No wallet to export');
+        }
+      }
       final backupImports = wallets.any(isNormalMnemonicWallet)
           ? await WalletExportPolicy.backupImports()
           : <String>{};
       final parents = service.accountsService.attachedWalletParents;
-      final activeId = service.libwallet.walletId;
+      final activeId = initialId ?? service.libwallet.walletId;
       final allGroups = buildLogicalWallets(
         wallets.where((wallet) => wallet.keys.any((key) => key.isPassword)),
         attachedWalletParents: parents,
-        walletGroups: service.accountsService.walletGroups,
+        walletGroups: walletGroups,
       );
       final groups = <LogicalWallet>[];
       String? preferredId;
@@ -345,6 +371,52 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     }
   }
 
+  Future<void> _saveInitialBackup() async {
+    final json = _json;
+    final filename = _filename;
+    if (!_initialBackup || _sharing || json == null || filename == null) return;
+
+    setState(() => _sharing = true);
+    Directory? dir;
+    var saved = false;
+    try {
+      if (widget.testInitialBackupSave case final save?) {
+        saved = await save(json, filename);
+      } else if (Platform.isIOS || Platform.isAndroid) {
+        final temporary = await getTemporaryDirectory();
+        dir = await temporary.createTemp('tibane-backup-');
+        final file = File('${dir.path}/$filename');
+        await file.writeAsString(json, flush: true);
+        if (!mounted) return;
+        const channel = MethodChannel('net.tibane.tibaneapp/backup_file');
+        saved =
+            await channel.invokeMethod<bool>('save', {'path': file.path}) ==
+            true;
+      } else {
+        final location = await getSaveLocation(suggestedName: filename);
+        if (location != null) {
+          await File(location.path).writeAsString(json, flush: true);
+          saved = true;
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        await _showErrorDialog(
+          context.l10n.exportShareErrorTitle,
+          context.l10n.postCreateBackupSaveFailed,
+        );
+      }
+    } finally {
+      try {
+        await dir?.delete(recursive: true);
+      } on FileSystemException {
+        // The staged copy is in the app's temporary directory.
+      }
+      if (mounted) setState(() => _sharing = false);
+    }
+    if (saved && mounted) Navigator.of(context).pop(true);
+  }
+
   Future<void> _copy() async {
     final json = _json;
     if (json == null) return;
@@ -460,6 +532,27 @@ class _InAppExportScreenState extends State<InAppExportScreen>
             ? SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: _buildPassword(),
+              )
+            : _initialBackup
+            ? ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Text(l10n.postCreateBackupFileHint),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _sharing ? null : _saveInitialBackup,
+                    icon: const Icon(Icons.save_alt),
+                    label: Text(
+                      _sharing
+                          ? l10n.exportPreparing
+                          : l10n.postCreateBackupButton,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: context.tibaneColors.orange,
+                      foregroundColor: TibaneColors.black,
+                    ),
+                  ),
+                ],
               )
             : Padding(padding: const EdgeInsets.all(24), child: _buildJson()),
       ),

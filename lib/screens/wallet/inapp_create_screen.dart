@@ -51,6 +51,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
 
   RemoteKeySession? _session;
   String? _remoteKey;
+  String? _createdWalletId;
 
   /// The verification target shown back to the user on the code screen
   /// (email or `+E164` phone). Stored at send-time so the user editing
@@ -204,11 +205,14 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
         if (!mounted) return;
         setState(() => _progress = fraction);
       }
+      final createdWalletId = wallet.libwallet.walletId;
+      if (createdWalletId == null) throw StateError('No wallet to export');
       await wallet.useLibwallet();
       if (!mounted) return;
       setState(() {
         _busy = false;
         _step = _Step.backup;
+        _createdWalletId = createdWalletId;
         _progress = null;
       });
     } catch (e) {
@@ -228,6 +232,7 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
     final l10n = context.l10n;
     if (_step == _Step.backup) {
       return PostCreateBackupScreen(
+        walletId: _createdWalletId!,
         onDone: () => Navigator.of(context).pop(true),
       );
     }

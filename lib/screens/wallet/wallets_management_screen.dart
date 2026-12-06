@@ -19,6 +19,7 @@ import 'inapp_export_screen.dart';
 import 'device_transfer_receive_screen.dart';
 import 'wallet_welcome_screen.dart';
 import 'wallet_details_screen.dart';
+import 'mpc_removal_intro_screen.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../utils/context_extensions.dart';
@@ -329,7 +330,16 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
   }
 
   Future<void> _remove() async {
-    final confirmed = await showRemoveWalletDialog(context);
+    final group = LogicalWallet(_wallets);
+    final isMpc = _wallets.any(
+      (w) => w.threshold > 0 && !isNormalMnemonicWallet(w),
+    );
+    final confirmed = isMpc
+        ? await showMpcRemovalIntro(
+            context,
+            group.displayName(context.l10n.walletsMgmtUnnamed),
+          )
+        : await showRemoveWalletDialog(context);
     if (confirmed != true || !mounted) return;
     final service = context.read<WalletService>();
     setState(() => _busy = true);

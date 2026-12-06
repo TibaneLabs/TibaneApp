@@ -12,14 +12,19 @@ const double _backupIllustrationAspectRatio = 960 / 639;
 const Color _backupScreenBackground = Color(0xFF06050A);
 
 class PostCreateBackupScreen extends StatelessWidget {
-  const PostCreateBackupScreen({super.key, required this.onDone});
+  const PostCreateBackupScreen({
+    super.key,
+    required this.walletId,
+    required this.onDone,
+  });
 
+  final String walletId;
   final VoidCallback onDone;
 
   Future<void> _openManualBackup(BuildContext context) async {
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => const InAppExportScreen(showNext: true),
+        builder: (_) => InAppExportScreen(initialBackupWalletId: walletId),
       ),
     );
     if (completed == true && context.mounted) onDone();
@@ -31,16 +36,11 @@ class PostCreateBackupScreen extends StatelessWidget {
 
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onDone();
-      },
       child: _BackupNoticeScreen(
         title: l10n.postCreateBackupTitle,
         body: l10n.postCreateBackupBody,
         primaryLabel: l10n.postCreateBackupButton,
-        secondaryLabel: l10n.postCreateBackupSkip,
         onPrimary: () => _openManualBackup(context),
-        onSecondary: onDone,
       ),
     );
   }
@@ -71,18 +71,18 @@ class _BackupNoticeScreen extends StatelessWidget {
     required this.title,
     required this.body,
     required this.primaryLabel,
-    required this.secondaryLabel,
+    this.secondaryLabel,
     required this.onPrimary,
-    required this.onSecondary,
+    this.onSecondary,
     this.filledSecondary = false,
   });
 
   final String title;
   final String body;
   final String primaryLabel;
-  final String secondaryLabel;
+  final String? secondaryLabel;
   final VoidCallback onPrimary;
-  final VoidCallback onSecondary;
+  final VoidCallback? onSecondary;
   final bool filledSecondary;
 
   @override
@@ -156,28 +156,30 @@ class _BackupNoticeScreen extends StatelessWidget {
                     expanded: true,
                     onPressed: onPrimary,
                   ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: onSecondary,
-                    style: filledSecondary
-                        ? TextButton.styleFrom(
-                            backgroundColor: context.tibaneColors.surface,
-                            minimumSize: const Size.fromHeight(48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          )
-                        : null,
-                    child: Text(
-                      secondaryLabel,
-                      style: TextStyle(
-                        color: context.tibaneColors.textMuted,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
+                  if (secondaryLabel case final label?) ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: onSecondary,
+                      style: filledSecondary
+                          ? TextButton.styleFrom(
+                              backgroundColor: context.tibaneColors.surface,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            )
+                          : null,
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: context.tibaneColors.textMuted,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             );
