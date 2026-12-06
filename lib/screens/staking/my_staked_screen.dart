@@ -304,7 +304,7 @@ class _MyStakedScreenState extends State<MyStakedScreen> {
                         Text(
                           _sol(_sum(claimable)),
                           style: context.textTheme.headlineSmall?.copyWith(
-                            color: TibaneColors.success,
+                            color: context.tibaneColors.cyan,
                           ),
                         ),
                         const SizedBox(height: 8),

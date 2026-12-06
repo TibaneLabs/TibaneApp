@@ -12,6 +12,7 @@ void main() {
     expect(result, isNotNull);
     expect(result!.amountUsd, closeTo(0, 0.000001));
     expect(result.percent, closeTo(0, 0.000001));
+    expect(result.isPartial, isFalse);
   });
 
   test('does not publish a partial PnL when a valued asset lacks history', () {
@@ -31,6 +32,34 @@ void main() {
     expect(result!.amountUsd, closeTo(-20, 0.000001));
     expect(result.percent, closeTo(-20, 0.000001));
   });
+
+  test('partial PnL excludes an unquoted position from both totals', () {
+    final result = calculatePortfolioPerformance24h(const [
+      PortfolioPosition24h(currentValueUsd: 100, percentChange24h: 25),
+      PortfolioPosition24h(currentValueUsd: 50, percentChange24h: null),
+    ], allowPartial: true);
+    expect(result!.amountUsd, 20);
+    expect(result.percent, 25);
+    expect(result.isPartial, isTrue);
+  });
+
+  test(
+    'zero balances do not make PnL partial and missing history is not zero',
+    () {
+      final result = calculatePortfolioPerformance24h(const [
+        PortfolioPosition24h(currentValueUsd: 100, percentChange24h: 0),
+        PortfolioPosition24h(currentValueUsd: 0, percentChange24h: null),
+      ], allowPartial: true);
+      expect(result!.amountUsd, 0);
+      expect(result.isPartial, isFalse);
+      expect(
+        calculatePortfolioPerformance24h(const [
+          PortfolioPosition24h(currentValueUsd: 50, percentChange24h: null),
+        ], allowPartial: true),
+        isNull,
+      );
+    },
+  );
 
   test('parses Jupiter current price and 24-hour change', () {
     final quotes = JupiterService.parseTokenPriceQuotes({

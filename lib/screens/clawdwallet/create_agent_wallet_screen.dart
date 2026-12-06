@@ -155,7 +155,7 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(context.l10n.clawdCreateTitle)),
       body: SafeArea(
         child: switch (_stage) {
@@ -183,12 +183,14 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: TibaneColors.orange.withValues(alpha: 0.12),
+                        color: context.tibaneColors.orange.withValues(
+                          alpha: 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.precision_manufacturing,
-                        color: TibaneColors.orange,
+                        color: context.tibaneColors.orange,
                         size: 22,
                       ),
                     ),
@@ -204,7 +206,10 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                 const SizedBox(height: 10),
                 Text(
                   context.l10n.clawdCreateSchemeBody,
-                  style: const TextStyle(color: TibaneColors.textMuted, height: 1.5),
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
+                    height: 1.5,
+                  ),
                 ),
               ],
             ),
@@ -218,8 +223,9 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
               labelText: context.l10n.labelWalletName,
               hintText: 'e.g. ops-agent',
             ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? context.l10n.clawdCreateRequired : null,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? context.l10n.clawdCreateRequired
+                : null,
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -238,14 +244,14 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                         children: [
                           Icon(
                             Icons.verified,
-                            color: TibaneColors.cyan,
+                            color: context.tibaneColors.cyan,
                             size: 18,
                           ),
                           SizedBox(width: 4),
                           Text(
                             context.l10n.clawdCreateVerified,
-                            style: const TextStyle(
-                              color: TibaneColors.cyan,
+                            style: TextStyle(
+                              color: context.tibaneColors.cyan,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -260,9 +266,10 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                         : null)
                   : null,
             ),
-            style: monoStyle(fontSize: 13),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? context.l10n.clawdCreateRequired : null,
+            style: context.tibaneMono(fontSize: 13),
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? context.l10n.clawdCreateRequired
+                : null,
             inputFormatters: _isVerified
                 ? null
                 : [
@@ -315,7 +322,7 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
               hintText: context.l10n.clawdCreateAllowlistHint,
               alignLabelWithHint: true,
             ),
-            style: monoStyle(fontSize: 12),
+            style: context.tibaneMono(fontSize: 12),
           ),
           const SizedBox(height: 28),
           GradientButton(
@@ -327,7 +334,7 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
           const SizedBox(height: 8),
           Text(
             context.l10n.clawdCreateProvisionHint,
-            style: const TextStyle(color: TibaneColors.textDim, fontSize: 12),
+            style: TextStyle(color: context.tibaneColors.textDim, fontSize: 12),
             textAlign: TextAlign.center,
           ),
         ],
@@ -349,11 +356,11 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
+            SizedBox(
               width: 56,
               height: 56,
               child: CircularProgressIndicator(
-                color: TibaneColors.orange,
+                color: context.tibaneColors.orange,
                 strokeWidth: 3,
               ),
             ),
@@ -366,7 +373,10 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
             Text(
               context.l10n.clawdCreateKeygenBody,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: TibaneColors.textMuted, height: 1.5),
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -386,9 +396,9 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle,
-                      color: TibaneColors.cyan,
+                      color: context.tibaneColors.cyan,
                       size: 28,
                     ),
                     const SizedBox(width: 12),
@@ -401,12 +411,15 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                 const SizedBox(height: 16),
                 Text(
                   context.l10n.settingsSolanaAddressLabel,
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 SelectableText(
                   _solanaAddress ?? '',
-                  style: monoStyle(fontSize: 13),
+                  style: context.tibaneMono(fontSize: 13),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -439,12 +452,12 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: TibaneColors.gold.withValues(alpha: 0.12),
+                    color: context.tibaneColors.warning.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.payments_outlined,
-                    color: TibaneColors.gold,
+                    color: context.tibaneColors.warning,
                     size: 22,
                   ),
                 ),
@@ -452,7 +465,10 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                 Expanded(
                   child: Text(
                     context.l10n.clawdCreateFundHint,
-                    style: const TextStyle(color: TibaneColors.text, height: 1.4),
+                    style: TextStyle(
+                      color: context.tibaneColors.text,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ],
@@ -481,9 +497,9 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline,
-                      color: TibaneColors.error,
+                      color: context.tibaneColors.error,
                       size: 24,
                     ),
                     const SizedBox(width: 10),
@@ -496,8 +512,8 @@ class _CreateAgentWalletScreenState extends State<CreateAgentWalletScreen> {
                 const SizedBox(height: 12),
                 SelectableText(
                   _error ?? context.l10n.clawdCreateUnknownError,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.5,
                   ),
                 ),
@@ -528,7 +544,10 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+      style: context.tibaneMono(
+        fontSize: 11,
+        color: context.tibaneColors.textDim,
+      ),
     );
   }
 }

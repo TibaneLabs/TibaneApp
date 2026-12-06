@@ -5,6 +5,24 @@ import '../../services/app_lock_controller.dart';
 import '../../theme/tibane_theme.dart';
 import '../../widgets/tibane_card.dart';
 
+class AppLockSettingsScreen extends StatelessWidget {
+  const AppLockSettingsScreen({super.key, required this.controller});
+
+  final AppLockController controller;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.tibaneColors.background,
+    appBar: AppBar(title: Text(context.l10n.appLockSettingTitle)),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: AppLockSettingsTile(controller: controller),
+      ),
+    ),
+  );
+}
+
 class AppLockSettingsTile extends StatefulWidget {
   const AppLockSettingsTile({super.key, required this.controller});
   final AppLockController controller;
@@ -153,7 +171,7 @@ class _AppLockSettingsTileState extends State<AppLockSettingsTile>
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     failure,
-                    style: const TextStyle(color: TibaneColors.error),
+                    style: TextStyle(color: context.tibaneColors.error),
                   ),
                 ),
             ],

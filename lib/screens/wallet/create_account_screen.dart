@@ -127,20 +127,20 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    const fieldStyle = TextStyle(
-      color: TibaneColors.text,
+    final fieldStyle = TextStyle(
+      color: context.tibaneColors.text,
       fontSize: 18,
       fontWeight: FontWeight.w600,
     );
-    const labelStyle = TextStyle(
-      color: TibaneColors.text,
+    final labelStyle = TextStyle(
+      color: context.tibaneColors.text,
       fontSize: 18,
       fontWeight: FontWeight.w600,
     );
     const fieldPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 18);
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.accountAddCreateTitle)),
       body: SafeArea(
         child: ListView(
@@ -157,7 +157,30 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             SizedBox(
               width: double.infinity,
               child: SegmentedButton<String>(
+                key: const Key('create-account-network-selector'),
                 showSelectedIcon: false,
+                style: ButtonStyle(
+                  backgroundColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? context.tibaneColors.orange.withValues(alpha: 0.16)
+                        : context.tibaneColors.inset,
+                  ),
+                  foregroundColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? context.tibaneColors.orange
+                        : context.tibaneColors.textMuted,
+                  ),
+                  side: WidgetStatePropertyAll(
+                    BorderSide(
+                      color: context.tibaneColors.orange.withValues(
+                        alpha: 0.40,
+                      ),
+                    ),
+                  ),
+                  overlayColor: WidgetStatePropertyAll(
+                    context.tibaneColors.orange.withValues(alpha: 0.10),
+                  ),
+                ),
                 segments: [
                   for (final chain in _selectedChains)
                     ButtonSegment(
@@ -196,7 +219,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             FilledButton(
               onPressed: _submit,
               style: FilledButton.styleFrom(
-                backgroundColor: TibaneColors.orange,
+                backgroundColor: context.tibaneColors.orange,
                 foregroundColor: TibaneColors.black,
                 minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(
@@ -209,9 +232,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             OutlinedButton(
               onPressed: () => Navigator.pop(context),
               style: OutlinedButton.styleFrom(
-                backgroundColor: TibaneColors.darker,
-                foregroundColor: TibaneColors.textMuted,
-                side: const BorderSide(color: TibaneColors.border),
+                backgroundColor: context.tibaneColors.inset,
+                foregroundColor: context.tibaneColors.textMuted,
+                side: BorderSide(color: context.tibaneColors.border),
                 minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),

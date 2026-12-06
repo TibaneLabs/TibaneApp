@@ -61,7 +61,7 @@ class HelpFaqScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.helpFaqTitle)),
       body: SafeArea(
         child: ListView(
@@ -69,8 +69,8 @@ class HelpFaqScreen extends StatelessWidget {
           children: [
             Text(
               l10n.helpFaqIntro,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.4,
               ),
             ),
@@ -86,10 +86,10 @@ class HelpFaqScreen extends StatelessWidget {
                     children: [
                       for (var i = 0; i < group.items.length; i++) ...[
                         if (i > 0)
-                          const Divider(
+                          Divider(
                             height: 1,
                             thickness: 1,
-                            color: TibaneColors.border,
+                            color: context.tibaneColors.border,
                           ),
                         _FaqTile(item: group.items[i]),
                       ],
@@ -132,13 +132,13 @@ class _GroupHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: TibaneColors.orange, size: 18 * 1.3),
+        Icon(icon, color: context.tibaneColors.orange, size: 18 * 1.3),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: TibaneColors.text,
+            style: TextStyle(
+              color: context.tibaneColors.text,
               fontSize: 15 * 1.3,
               fontWeight: FontWeight.w700,
             ),
@@ -164,12 +164,12 @@ class _FaqTile extends StatelessWidget {
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       expandedAlignment: Alignment.topLeft,
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      iconColor: TibaneColors.orange,
-      collapsedIconColor: TibaneColors.textMuted,
+      iconColor: context.tibaneColors.orange,
+      collapsedIconColor: context.tibaneColors.textMuted,
       title: Text(
         item.q,
-        style: const TextStyle(
-          color: TibaneColors.text,
+        style: TextStyle(
+          color: context.tibaneColors.text,
           fontSize: 14 * 1.2,
           fontWeight: FontWeight.w600,
         ),
@@ -177,8 +177,8 @@ class _FaqTile extends StatelessWidget {
       children: [
         Text(
           item.a,
-          style: const TextStyle(
-            color: TibaneColors.textMuted,
+          style: TextStyle(
+            color: context.tibaneColors.textMuted,
             fontSize: 13 * 1.15,
             height: 1.5,
           ),

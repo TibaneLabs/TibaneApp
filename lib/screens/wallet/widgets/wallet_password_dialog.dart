@@ -74,7 +74,7 @@ class _WalletPasswordDialogState extends State<_WalletPasswordDialog>
         const TextStyle(fontSize: 24, fontWeight: FontWeight.w400);
     return AlertDialog(
       key: const Key('wallet-password-dialog'),
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       constraints: const BoxConstraints(maxWidth: 420),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -86,7 +86,7 @@ class _WalletPasswordDialogState extends State<_WalletPasswordDialog>
         // Google Fonts loads static variants; select the actual medium file.
         style: GoogleFonts.dmSans(
           textStyle: titleStyle,
-          color: TibaneColors.text,
+          color: context.tibaneColors.text,
           fontSize: (titleStyle.fontSize ?? 24) * 1.15,
           fontWeight: FontWeight.w500,
           letterSpacing: 0,
@@ -123,10 +123,10 @@ class _WalletPasswordDialogState extends State<_WalletPasswordDialog>
                 style: TextButton.styleFrom(
                   backgroundColor: widget.confirmationTitle == null
                       ? null
-                      : TibaneColors.surface,
+                      : context.tibaneColors.surface,
                   foregroundColor: widget.confirmationTitle == null
-                      ? TibaneColors.orange
-                      : TibaneColors.text,
+                      ? context.tibaneColors.orange
+                      : context.tibaneColors.text,
                   minimumSize: const Size(0, 52),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -142,7 +142,7 @@ class _WalletPasswordDialogState extends State<_WalletPasswordDialog>
                 key: const Key('wallet-password-ok'),
                 onPressed: _controller.text.isEmpty ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   minimumSize: const Size(0, 52),
                   padding: const EdgeInsets.symmetric(

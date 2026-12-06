@@ -67,6 +67,8 @@ class TokenSearch extends StatefulWidget {
   /// when results are visible. If null, the results list uses a
   /// fresh controller.
   final ScrollController? scrollController;
+  final bool autofocus;
+  final String? network;
 
   const TokenSearch({
     super.key,
@@ -76,6 +78,8 @@ class TokenSearch extends StatefulWidget {
     this.hintText,
     this.padding = const EdgeInsets.symmetric(horizontal: 20),
     this.scrollController,
+    this.autofocus = false,
+    this.network,
   });
 
   @override
@@ -138,7 +142,10 @@ class _TokenSearchState extends State<TokenSearch> {
     if (!mounted) return;
     setState(() => _searching = true);
     final wallet = context.read<WalletService>();
-    final results = await wallet.libwallet.searchCuratedTokens(query);
+    final results = await wallet.libwallet.searchCuratedTokens(
+      query,
+      network: widget.network,
+    );
     if (!mounted || mySeq != _searchSeq) return;
     setState(() {
       _results = results;
@@ -178,23 +185,24 @@ class _TokenSearchState extends State<TokenSearch> {
           padding: widget.padding,
           child: TextField(
             controller: _controller,
+            autofocus: widget.autofocus,
             onSubmitted: _onSubmit,
             decoration: InputDecoration(
               hintText: widget.hintText ?? l10n.tokenSearchHint,
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search,
                 size: 20,
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
               ),
               suffixIcon: _searching
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.all(12),
                       child: SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: TibaneColors.orange,
+                          color: context.tibaneColors.orange,
                         ),
                       ),
                     )
@@ -228,14 +236,14 @@ class _TokenSearchState extends State<TokenSearch> {
           child: Text(
             l10n.tokenSearchPressEnter,
             textAlign: TextAlign.center,
-            style: TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
         ),
       );
     }
     if (_searching && _results.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: TibaneColors.orange),
+      return Center(
+        child: CircularProgressIndicator(color: context.tibaneColors.orange),
       );
     }
     if (_results.isEmpty) {
@@ -245,7 +253,7 @@ class _TokenSearchState extends State<TokenSearch> {
           child: Text(
             l10n.tokenSearchNoResults(_query),
             textAlign: TextAlign.center,
-            style: TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
         ),
       );
@@ -268,7 +276,10 @@ class _TokenSearchState extends State<TokenSearch> {
             framed: true,
             trailing: Text(
               address,
-              style: monoStyle(fontSize: 15, color: TibaneColors.orange),
+              style: context.tibaneMono(
+                fontSize: 15,
+                color: context.tibaneColors.orange,
+              ),
             ),
             onTap: () => widget.onResultSelected(r),
           ),

@@ -4,8 +4,20 @@
   "privateKeyExportAuthReason": "Verify your identity to show this private key",
   "reclaimSolClaimPrompt": "Claim {amount} SOL from empty accounts?",
   "reclaimSolDustClaimPrompt": "Burn dust and reclaim {amount} SOL?",
-  "@reclaimSolDustClaimPrompt": {"placeholders":{"amount":{"type":"String"}}},
-  "@reclaimSolClaimPrompt": {"placeholders":{"amount":{"type":"String"}}},
+  "@reclaimSolDustClaimPrompt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@reclaimSolClaimPrompt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "bulkSellSelectAll": "Select all",
   "seedCreateSetup": "Name your wallet. One 12-word recovery phrase protects your accounts on Solana, Ethereum, Bitcoin, Bitcoin Cash, Dogecoin and Litecoin.",
   "bulkSellTitle": "Bulk Sell",
@@ -112,9 +124,9 @@
   "@bottomNavSettingsLabel": {
     "description": "Bottom navigation label for the Settings tab."
   },
-  "settingsGeneralTitle": "General",
+  "settingsGeneralTitle": "Preferences",
   "@settingsGeneralTitle": {
-    "description": "Title of the Settings → General sub-screen."
+    "description": "Title of the Settings → Preferences sub-screen."
   },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
@@ -122,7 +134,7 @@
   },
   "settingsLanguageTileSubtitle": "App display language",
   "@settingsLanguageTileSubtitle": {
-    "description": "Subtitle under the Language row in Settings → General."
+    "description": "Subtitle under the Language row in Settings → Preferences."
   },
   "languageSystemDefault": "System default",
   "@languageSystemDefault": {
@@ -512,27 +524,37 @@
   "walletSetupSeedTitle": "Generate seed phrase",
   "walletSetupSeedSubtitle": "A standard wallet backed up by a secret 12-word phrase.",
   "walletSetupMpcSubtitle": "Split-key protection with email or SMS recovery and a password.",
+  "walletSetupMpcAdvancedNote": "Recommended for advanced users.",
   "walletSetupPrivateKeySubtitle": "Restore a Solana or Ethereum account using its private key.",
   "walletSetupComingSoon": "Coming soon",
   "inappCreateTitle": "Create MPC wallet",
   "mpcIntroSplitTitle": "What is an MPC wallet?",
   "mpcIntroSplitBody": "An MPC wallet splits its signing key into parts instead of relying on a single key.\n\nThese parts work together to approve transactions without revealing the full key.",
   "mpcIntroPhraseTitle": "How is it different from recovery words?",
-  "mpcIntroPhraseBody": "With a standard wallet, you save a list of recovery words. For this MPC wallet, save your Tibane backup, password and email or phone.",
-  "mpcIntroPhraseEmphasis": "That means anyone trying to activate your wallet on another device needs all three. A recovery phrase cannot replace them.",
+  "mpcIntroPhraseBody": "With a standard wallet, you save recovery words. For this MPC wallet, save your Tibane backup and password, and keep access to your registered email or phone.",
+  "mpcIntroPhraseEmphasis": "Keep your backup and password private and separate. Recovery words cannot replace an MPC backup.",
   "mpcIntroSecurityTitle": "What keeps it secure?",
   "mpcIntroSecurityBody": "On a device already set up, the device and your wallet password can work together to approve transactions.",
   "mpcIntroSecurityEmphasis": "Access to your email or phone alone does not give anyone access to your wallet.",
   "mpcIntroRestoreTitle": "Moving to a new device",
-  "mpcIntroRestoreBody": "To restore your wallet on a new device, you’ll need your backup file, your password, and access to the email or phone number you used to create the wallet.",
+  "mpcIntroRestoreBody": "To restore a standard MPC wallet on a new device, you need its backup, password, and a code sent to the email or phone used to create it. This activates transactions on the new device; you do not need a new code for each payment.",
   "mpcIntroRestoreEmphasis": "We recommend restoring it on the new device before deleting the wallet or app from the old one.",
   "mpcIntroStart": "Start setup",
   "mpcIntroProgress": "Step {step} of {total}",
-  "@mpcIntroProgress": {"placeholders": {"step": {"type": "int"}, "total": {"type": "int"}}},
+  "@mpcIntroProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "inappCreateIdentifierContactLead": "Your email address or phone number alone does not give anyone access to your wallet.",
   "inappCreateIdentifierContactBody": " Tibane uses this contact to send security codes, not your keys.",
-  "inappCreateIdentifierRestoreLead": "To restore your wallet and enable transactions on a new device",
-  "inappCreateIdentifierRestoreBody": ", you need the code as well as your backup and password.",
+  "inappCreateIdentifierRestoreLead": "Keep access to your registered email or phone.",
+  "inappCreateIdentifierRestoreBody": " You will need a code from this contact to activate a standard MPC wallet on a new device, together with your backup and password.",
   "inappCreateEmailLabel": "Email",
   "inappCreateImportLink": "Import existing wallet",
   "inappCreateImportPrivateKeyLink": "Import private key",
@@ -560,7 +582,7 @@
   },
   "inappCreateVerify": "Verify",
   "inappCreateChangeDest": "Use a different email or phone",
-  "inappCreateLowerSecurityWarning": "Lower-security wallet: this device has no biometric, so this wallet is protected by your password alone (with 2FA kept for recovery). Keep your password safe.",
+  "inappCreateLowerSecurityWarning": "Biometrics are unavailable. Your wallet will still use a separate device key and your password. Keep your backup, password, and access to your registered email or phone.",
   "inappCreatePasswordIntro": "Choose a wallet password and keep it safe. You’ll need it to use your wallet and restore it from a backup.",
   "inappCreateWalletNameHelper": "Shown in the wallet picker for your reference.",
   "inappCreateKeygenNote": "Solana, Ethereum, Bitcoin, Bitcoin Cash, Dogecoin, and Litecoin wallets will be generated at the same time. This process can take 1 minute or more. Keep the app open.",
@@ -568,9 +590,16 @@
   "inappCreateCreating": "Creating…",
   "inappCreateButton": "Create wallet",
   "postCreateBackupTitle": "Save your backup now",
-  "postCreateBackupBody": "Keep the backup file or full backup text and remember your wallet password. If a new device needs activation, you’ll also need a verification code sent to your registered email or phone.\n\nLosing access to that email or number can leave you unable to move your funds, even with the backup and password.",
+  "postCreateBackupBody": "Save the backup file outside Tibane and keep your wallet password. You may also need a code from your registered email or phone to activate signing on another device.",
   "postCreateBackupButton": "Save backup",
-  "postCreateBackupSkip": "Skip",
+  "postCreateBackupFileHint": "Choose where to save your backup file. Keep it somewhere you can access if you lose this device.",
+  "postCreateBackupSaveFailed": "Your backup was not saved. Choose a different location and try again.",
+  "mpcRemoveDeviceTitle": "Remove this MPC wallet",
+  "mpcRemoveDeviceBody": "This removes the wallet and its accounts from this device. Your funds stay on the blockchain.",
+  "mpcRemoveBackupTitle": "Check your backup",
+  "mpcRemoveBackupBody": "Keep a current backup and your password. You may also need a code from your registered email or phone to sign again.",
+  "mpcRemoveConfirmTitle": "Confirm removal",
+  "mpcRemoveConfirmBody": "Make sure you can restore this wallet. Removing it cannot be undone on this device.",
   "inappCreateErrInvalidEmail": "Enter a valid email address",
   "inappCreateErrInvalidPhone": "Enter a valid phone number",
   "inappCreateErrCodeLength": "Code must be {length} digits",
@@ -606,8 +635,8 @@
   "inappUnlockFlowRepairDescSend": "This fixes verification using your backup; it does not activate sending yet. We'll send a code to your registered email or phone. No password is needed for this step.",
   "inappUnlockFlowRepairDescCode": "Enter the code we sent to fix verification. Afterwards, activate this device with your password and a new code.",
   "inappUnlockFlowSetupDescSend": "Enter your wallet password. We'll send a code to your registered email or phone to enable sends and swaps on this device.",
-  "inappUnlockFlowSetupDescCode": "Enter the code sent to your registered email or phone to finish activation. This may take a few moments.",
-  "inappUnlockSingleDeviceWarning": "After activation, sending from your previous device will require activating it again. Your wallet address and funds stay the same.",
+  "inappUnlockFlowSetupDescCode": "Enter the code sent to your registered email or phone to finish activation.",
+  "inappUnlockSingleDeviceWarning": "Activation replaces the signing keys. The previous device will need activation again. Your address and funds stay the same. Afterwards, save a fresh backup and replace the old one.",
   "inappUnlockPasswordLabel": "Wallet password",
   "inappUnlockResendCode": "Resend code",
   "inappUnlockSendCode": "Send code",
@@ -778,10 +807,10 @@
   "exportSeedFailed": "Couldn't reveal or copy the recovery phrase. Please try again.",
   "exportEnterPassword": "Enter your wallet password",
   "exportPrivateKeyAccount": "Imported accounts use private-key export in Manage Accounts. Select a password-protected wallet for a wallet backup.",
-  "exportBackupScopeNotice": "This backup includes the selected wallet's native and derived accounts. Export imported private-key accounts separately in Manage Accounts.",
+  "exportBackupScopeNotice": "This backup includes the selected wallet's native and derived accounts. Export imported private-key accounts separately in Manage Accounts.\n\nRestoring this backup may require an updated Tibane app.",
   "exportExporting": "Exporting…",
   "exportShowBackupButton": "Show backup",
-  "exportJsonHint": "Keep this backup file or text somewhere safe. To restore, you’ll need your wallet password. If you need to activate signing on a new device, you’ll also need a code from your registered email or phone.",
+  "exportJsonHint": "Keep this backup and its password private and separate. A standard MPC backup also requires a code from your registered email or phone to activate sending on a new device. Save a fresh backup after activation or a password change.",
   "exportPreparing": "Preparing…",
   "exportShareButton": "Save backup",
   "exportCopyButton": "Copy to clipboard",
@@ -798,7 +827,7 @@
     }
   },
   "backupRestoreTitle": "Restore backup",
-  "backupRestoreHint": "Open the backup file or paste the full backup text, then enter your wallet password. If the wallet needs activation on this device, you’ll also need a code sent to the registered email or phone.",
+  "backupRestoreHint": "Open the backup file or paste its full text, then enter the wallet password. For a standard MPC wallet on a new device, you also need a code sent to its registered email or phone to activate sending.",
   "backupRestoreOpenButton": "Open backup file",
   "backupRestoreLoaded": "Loaded: {filename}",
   "@backupRestoreLoaded": {
@@ -989,7 +1018,7 @@
   "walletDetailsTransferButton": "Transfer to new device",
   "walletDetailsResetPasswordButton": "Forgot password? Reset via 2FA",
   "walletDetailsRemoveTitle": "Remove wallet?",
-  "walletDetailsRemoveBody": "Removing this wallet deletes its local wallet share from this device. To restore it later, you must have both the backup and its password. Without both, you may permanently lose access to your funds. 2FA alone cannot recover a removed wallet.",
+  "walletDetailsRemoveBody": "Removing this wallet deletes its local data from this device. Keep its backup and password. A standard MPC wallet also needs a code from its registered email or phone to activate sending on a new device. Restore and test it elsewhere before removing it. A 2FA code alone cannot recover the wallet.",
   "walletDetailsRemoveConfirmPhrase": "agree",
   "walletDetailsRemoveConfirmInstruction": "Type \"{phrase}\" if you understand and still want to proceed.",
   "@walletDetailsRemoveConfirmInstruction": {
@@ -1011,7 +1040,7 @@
   "walletDetailsKeySharesSection": "KEY SHARES",
   "walletDetailsSharesDescription": "Any {n} of these {total} shares are enough to sign. No single party can move funds alone.",
   "walletDetailsImportedProtectionDescription": "This imported account is protected by its encryption password. Enter that password to authorize transactions.",
-  "walletDetailsImportedDeviceProtectionDescription": "This imported account is protected by secure storage on this device. Upgrade it to MPC to add a password and 2FA recovery.",
+  "walletDetailsImportedDeviceProtectionDescription": "This imported account is protected by secure storage on this device. It stays a normal private-key account, not an MPC wallet. Export and keep its private key separately.",
   "@walletDetailsSharesDescription": {
     "placeholders": {
       "n": {
@@ -1023,7 +1052,7 @@
     }
   },
   "walletDetailsShareStoreKeyDesc": "On this device. Encrypted at rest in the OS keystore (Keychain / Keystore); falls back to a password-derived AES-GCM blob if the keystore is unavailable.",
-  "walletDetailsShareRemoteKeyDesc": "Held on the Tibane key server, gated by the email or phone number you verified at setup. Recoverable on a new device by re-verifying that contact.",
+  "walletDetailsShareRemoteKeyDesc": "Recovery share protected by codes sent to your registered email or phone. That contact alone cannot restore your wallet or replace its backup and password.",
   "walletDetailsSharePasswordDesc": "A password only you know, kept in memory only while the wallet is unlocked. Optional biometric unlock skips the password prompt at signing time.",
   "walletDetailsSharePlainDesc": "Imported share. Stored alongside other key material under the same protection.",
   "walletDetailsAccountsSection": "ACCOUNTS DERIVED FROM THIS WALLET",
@@ -1125,6 +1154,16 @@
     }
   },
   "dashboardNoTokens": "No tokens yet",
+  "dashboardHideCoins": "Hide coins ({count})",
+  "@dashboardHideCoins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dashboardHideBalances": "Hide balances",
+  "dashboardShowBalances": "Show balances",
   "dashboardNoTransactions": "No transactions yet",
   "dashboardTxSent": "Sent",
   "dashboardTxReceived": "Received",
@@ -1426,7 +1465,9 @@
   "accountSwitcherAccountName": "Account name",
   "accountSwitcherChain": "Chain",
   "accountAddImportAnotherTitle": "Import Another Account",
+  "accountAddCreateWalletSubtitle": "Set up a new wallet with a recovery phrase or MPC protection.",
   "accountAddCreateTitle": "Create New Account",
+  "accountAddCreateSubtitle": "Create a new Solana or Ethereum account in one of your Tibane wallets.",
   "accountAddImportTitle": "Import account",
   "privateKeyTitle": "Import account",
   "privateKeyNetworkLabel": "Network",
@@ -1479,9 +1520,9 @@
   "authSignSetUp": "Set up",
   "authSignTitle": "Authorize transaction",
   "authSignPurpose": "sign this transaction",
-  "signSheetDeviceKeyError": "Could not read your device key on this device. Recover it via 2FA in wallet settings, or enter your password first.",
+  "signSheetDeviceKeyError": "Could not read your device key on this device. Recover it via 2FA in wallet settings.",
   "signSheetPasswordTitle": "Wallet password",
-  "signSheetUnlockHint": "Unlock {count} of your wallet keys to {purpose}.",
+  "signSheetUnlockHint": "Complete {count} confirmations to {purpose}.",
   "@signSheetUnlockHint": {
     "placeholders": {
       "count": {
@@ -1492,7 +1533,7 @@
       }
     }
   },
-  "signSheetKeysUnlocked": "{unlocked} / {required} keys unlocked",
+  "signSheetKeysUnlocked": "{unlocked} / {required} confirmations completed",
   "@signSheetKeysUnlocked": {
     "placeholders": {
       "unlocked": {
@@ -1503,8 +1544,8 @@
       }
     }
   },
-  "signSheetKeyRemote": "Recovery only (2FA)",
-  "signSheetKeyDevice": "This device",
+  "signSheetKeyRemote": "Only for recovering access to your wallet. Not needed here.",
+  "signSheetKeyDevice": "Uses the key saved securely on this device.",
   "signSheetKeyTitle": "Key {index}: {type}",
   "@signSheetKeyTitle": {
     "placeholders": {
@@ -1664,9 +1705,24 @@
   "reclaimSolDescription": "Recover SOL reserved in empty Solana token accounts. No tokens are burned or sold.",
   "reclaimSolReview": "Review account closures",
   "reclaimSolConfirm": "Close {count} empty token accounts and recover {amount} before network fees? No tokens will be burned.",
-  "@reclaimSolConfirm": {"placeholders":{"count":{"type":"int"},"amount":{"type":"String"}}},
+  "@reclaimSolConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "reclaimSolButton": "Reclaim {amount}",
-  "@reclaimSolButton": {"placeholders":{"amount":{"type":"String"}}},
+  "@reclaimSolButton": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "reclaimSolEmpty": "No empty token accounts to close.",
   "reclaimSolAccountRequired": "Select a Solana Mainnet account.",
   "reclaimSolAccountChanged": "The active account changed. Close this screen and try again.",
@@ -1675,7 +1731,16 @@
   "reclaimSolPreflightFailed": "The network could not simulate closing these accounts. This batch was not sent.",
   "reclaimSolExecutionError": "Could not finish closing the selected accounts.",
   "reclaimSolResult": "Confirmed closures: {closed} of {total}.",
-  "@reclaimSolResult": {"placeholders":{"closed":{"type":"int"},"total":{"type":"int"}}},
+  "@reclaimSolResult": {
+    "placeholders": {
+      "closed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "reclaimSolCheckActivity": "Some submissions could not be confirmed. Check Activity before trying again.",
   "incineratorBurnWarning": "Burning destroys the selected assets permanently. It does not sell them for SOL. To recover SOL from empty accounts, use Reclaim SOL.",
   "incineratorSponsoredBurnWarning": "Sponsored SPL burns also close the accounts after burning. The relayer keeps SOL from the refund to cover fees and the selected tip.",
@@ -2006,7 +2071,13 @@
   "stakingClaimConfirmed": "Rewards claimed.",
   "stakingClaimFailed": "The claim did not complete.",
   "stakingClaimUnconfirmed": "The claim could not be confirmed yet. Check Activity and refresh before trying again.",
-  "@stakingClaimEstimate": {"placeholders":{"amount":{"type":"String"}}},
+  "@stakingClaimEstimate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "stakingPoolsTitle": "Staking Pools",
   "stakingPoolsCount": "{count} pools",
   "@stakingPoolsCount": {
@@ -2045,7 +2116,7 @@
   "settingsConnectionsTitle": "Connections",
   "settingsConnectionsSubtitle": "Manage connected sites and DApps",
   "settingsBrowserSubtitle": "Start page, favorites",
-  "settingsGeneralSubtitle": "Region, language, about",
+  "settingsGeneralSubtitle": "Appearance, region, language, about",
   "settingsHelpFaqSubtitle": "Backups, moving phones, passwords & 2FA",
   "settingsDisconnectDialogTitle": "Disconnect wallet?",
   "settingsDisconnectDialogBody": "You can reconnect by tapping the wallet button at the top.",
@@ -2080,20 +2151,20 @@
   "helpFaqIntro": "Answers about backups, security, transactions and connected apps.",
   "helpFaqBackupsGroup": "Backups",
   "helpFaqBackupHowQ": "How do I back up my wallet?",
-  "helpFaqBackupHowA": "Go to Settings → Wallets & Accounts → Manage wallets, open your wallet, and tap Export. Wallets created or imported with recovery words normally export those words. MPC wallets and wallets restored from a Tibane backup export a backup file or text. Keep your recovery information and password private.",
+  "helpFaqBackupHowA": "Go to Settings → Wallets & Accounts → Manage wallets, open your wallet, and tap Export. Recovery-phrase wallets export their words. MPC wallets export a backup file or text; keep its password and access to the registered email or phone. After MPC activation on a new device or a password change, export a fresh backup and replace the old one.",
   "helpFaqRestoreHowQ": "How do I restore from a backup?",
-  "helpFaqRestoreHowA": "Choose Import wallet, then select the format you saved: Tibane backup, recovery phrase or private key. For a Tibane backup, select the file or paste the backup text and enter your wallet password when asked.",
+  "helpFaqRestoreHowA": "Choose Import wallet and the format you saved: Tibane backup, recovery phrase or private key. For a backup, open the file or paste its text and enter the wallet password. A standard MPC wallet restored on a new device also needs a code sent to its registered email or phone to activate sending.",
   "helpFaqRestoredCantSendQ": "I restored from a backup file but I can't send. Why?",
-  "helpFaqRestoredCantSendA": "On a device already set up for signing, your password and the device can let you approve transactions without an email or SMS code. Restoring a backup is different: the file or text and password can restore the wallet, but if the new device needs activation, you must also receive a verification code at the contact you registered.",
+  "helpFaqRestoredCantSendA": "A standard MPC backup does not include a usable copy of the old device key. Activate sending with your wallet password and a code from the registered email or phone. Afterwards, save a fresh backup; normal payments do not need another code. Direct device transfers and password-only wallets may already be ready to sign, so Tibane checks the wallet before requesting activation.",
   "helpFaqLostMpcContactQ": "What if I can’t access my MPC wallet’s email or phone?",
-  "helpFaqLostMpcContactA": "If the new device asks for a verification code, your backup and password can’t replace it. If your old device can still sign, don’t erase it or remove the wallet. Make sure you can move your funds before giving up the registered email or number.",
+  "helpFaqLostMpcContactA": "For a standard MPC backup on a new device, the backup and password alone do not replace the verification code. If the old device still works, keep it and the wallet, and use Transfer to new device if available. If you have neither a working device nor access to the registered contact, recovery may be blocked. Do not delete your working wallet.",
   "helpFaqMovingPhoneGroup": "Moving to a new phone",
   "helpFaqMoveWalletQ": "How do I move my wallet to a new phone?",
   "helpFaqMoveWalletA": "On the new phone, use your recovery words or Tibane backup. Import private-key accounts separately. If both phones are available and your wallet offers Transfer to new device, follow the QR instructions on both phones.",
   "helpFaqTwoPhonesQ": "Can I use the same wallet on two phones at the same time?",
-  "helpFaqTwoPhonesA": "For an MPC wallet that uses a device key, activating the new phone can replace the old one as the signing device. Wallets using recovery words and accounts using a private key do not require MPC activation.",
+  "helpFaqTwoPhonesA": "It depends on how you restore it. If MPC activation replaces the device key, the old phone may need setup again. A device transfer can copy the existing key instead. Recovery-phrase wallets and private-key accounts do not need MPC activation.",
   "helpFaqShareErrorQ": "What if my MPC backup will not restore?",
-  "helpFaqShareErrorA": "Check that the backup and password belong to the same wallet. If the wallet still works on another phone, export a fresh backup there. Do not use an old backup to fix verification without guidance from support.",
+  "helpFaqShareErrorA": "Check that the backup and password belong to the same wallet and that the app is up to date. MPC activation replaces the signing keys: export a fresh backup afterwards because an older one may no longer restore access. If another device still works, preserve it. Do not use an old backup to fix verification without support guidance.",
   "helpFaqPassword2faGroup": "Password & 2FA",
   "helpFaqChangePasswordQ": "How do I change my MPC wallet password?",
   "helpFaqChangePasswordA": "Select your MPC wallet and open Settings → Security & Privacy → Change password, if available. Enter your current password and follow the verification prompts.",
@@ -2119,20 +2190,20 @@
   "securityChangePasswordSubtitle": "Set a new password. You'll need your current one.",
   "securityResetDeviceKeyTitle": "Reset this device's key",
   "securityResetDeviceKeySubtitle": "Replace the signing key stored on this phone. Use if this device may be compromised.",
-  "securityReset2faTitle": "Reset 2FA key",
-  "securityReset2faSubtitle": "Replace your email / SMS recovery key. Use if your 2FA may be compromised.",
+  "securityReset2faTitle": "Verify 2FA contact",
+  "securityReset2faSubtitle": "Confirm access to your current recovery email or phone.",
   "securitySetUpSigningTitle": "Set up signing on this device",
-  "securitySetUpSigningSubtitle": "Restore this wallet's signing key here using 2FA. Needed on a new phone or after reinstalling.",
+  "securitySetUpSigningSubtitle": "Use your password and a verification code if this wallet still needs activation on this phone.",
   "securityExternalWalletNotice": "Security options are managed by your external wallet. Switch to or create an in-app wallet to see password, key, and 2FA controls here.",
   "securityCloudBackupTitle": "Cloud backup",
   "securityCloudBackupSubtitle": "Auto-backup via iCloud Backup / Google Auto Backup",
   "securitySendingCode": "Sending verification code…",
   "securityChangingPassword": "Changing password…",
   "securityPasswordChanged": "Password changed",
-  "securityRotate2faDialogTitle": "Rotate 2FA share?",
-  "securityRotate2faDialogBody": "This sends a fresh verification code to the email or phone tied to this wallet and reshares the remote TSS key. Use it if you suspect the 2FA channel has been compromised.",
-  "securityRotate2faStart": "Start",
-  "security2faShareRotated": "2FA share rotated",
+  "securityRotate2faDialogTitle": "Verify your recovery contact?",
+  "securityRotate2faDialogBody": "We’ll send a code to the email or phone already linked to this wallet. This does not change your contact or replace your backup.",
+  "securityRotate2faStart": "Send code",
+  "security2faShareRotated": "Recovery contact verified",
   "securityRotateDeviceDialogTitle": "Rotate device share?",
   "securityRotateDeviceDialogBody": "This invalidates the TSS share stored on this device and replaces it with a fresh one. Use it if you suspect the device has been compromised.",
   "securityRotateDeviceAction": "Rotate",
@@ -2178,7 +2249,7 @@
   "walletResetStepTwoTitle": "Your assets stay on-chain",
   "walletResetStepTwoBody": "This does not delete addresses, balances, or tokens from their blockchains. This device will simply lose access to them.",
   "walletResetStepThreeTitle": "Save your backups before removing",
-  "walletResetStepThreeBody": "For each MPC wallet, save the full backup text or file outside this app and make sure you know its password. If you need to activate signing again, you’ll also need access to the registered email or phone to receive a code.\n\nFor wallets with a recovery phrase, save the words in order and any extra recovery password.\n\nAccounts imported with a private key are not included in wallet backups. Export and save their private keys separately.\n\nWithout this information, you may permanently lose access to your funds.",
+  "walletResetStepThreeBody": "For each MPC wallet, save its full backup outside this app and make sure you know its password. To activate a standard MPC wallet on a new device, you also need a code from the email or phone used to create it. After activation, save a fresh backup and replace the old one.\n\nFor recovery-phrase wallets, save the words in order and any extra recovery password.\n\nPrivate-key accounts are not included in wallet backups. Export and save their keys separately.\n\nRestore and confirm that you can send on another device before removing your wallets. Without the required recovery information, you may permanently lose access to your funds.",
   "walletResetBackupAction": "No backup yet? Back up now",
   "walletResetAgreement": "By confirming, I declare that I have read and understood the previous instructions and agree to remove the wallets and accounts from this device.",
   "walletResetFinalTitle": "Final confirmation",
@@ -2213,7 +2284,7 @@
   "aboutDiagnosticsSection": "DIAGNOSTICS",
   "aboutDiagUnavailable": "unavailable",
   "aboutDiagLoading": "loading…",
-  "aboutBuiltOnSolana": "Built on Solana",
+  "aboutAppVersion": "App version",
   "aboutCopyright": "2026 Karpeles Lab Inc",
   "clawdActivitySectionLabel": "ACTIVITY",
   "clawdActivityLoadError": "Could not load activity",
@@ -2710,7 +2781,16 @@
   "hwErrLedgerDashboard": "Close the open app on your Ledger and try again.",
   "hwErrLedgerLocked": "Unlock your Ledger and try again.",
   "securityCodeEntryStep": "Wallet {step} of {steps}: each of your wallets needs its own code.",
-  "@securityCodeEntryStep": {"placeholders": {"step": {"type": "int"}, "steps": {"type": "int"}}},
+  "@securityCodeEntryStep": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "recoverTitle": "Recover funds",
   "recoverToolDescription": "Move funds from another wallet into yours with its recovery phrase, private key, keystore file or Bitfi.",
   "recoverIntro": "Enter the secret your other wallet gave you. Tibane looks for funds on Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, Monacoin, Ethereum, Solana and Tron, and you review every transfer before it is sent. The secret is not added to your wallet.",
@@ -2730,16 +2810,37 @@
   "recoverErrMissingInput": "Fill in every field.",
   "recoverErrKeystoreFile": "Couldn't read that file. Pick the keystore JSON file.",
   "recoverScanSummary": "{checked} addresses checked, {funded} with funds.",
-  "@recoverScanSummary": {"placeholders": {"checked": {"type": "int"}, "funded": {"type": "int"}}},
+  "@recoverScanSummary": {
+    "placeholders": {
+      "checked": {
+        "type": "int"
+      },
+      "funded": {
+        "type": "int"
+      }
+    }
+  },
   "recoverFailedTitle": "{count} addresses couldn't be checked. They may still hold funds.",
-  "@recoverFailedTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@recoverFailedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recoverRetry": "Check again",
   "recoverNothingFound": "No funds found yet. If you're sure this wallet held funds, check more addresses or search more thoroughly, and check the extra password: a different one opens a different wallet.",
   "recoverScanFurtherHint": "Funds turned up on the last address checked: the next ones may hold some too.",
   "recoverScanMore": "Check the next addresses",
   "recoverScanThorough": "Search more thoroughly",
   "recoverEmptyCount": "{count} addresses checked were empty.",
-  "@recoverEmptyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@recoverEmptyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "recoverDone": "Done, forget this secret",
   "recoverMove": "Move",
   "recoverSent": "Transfer sent",
@@ -2753,17 +2854,126 @@
   "recoverKeySpend": "Spend key",
   "recoverKeyView": "View key",
   "recoverDestinationTitle": "Where should the {symbol} go?",
-  "@recoverDestinationTitle": {"placeholders": {"symbol": {"type": "String"}}},
+  "@recoverDestinationTitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "recoverOtherAddress": "Another address",
   "recoverNoAccount": "None of your accounts can receive {symbol}. Enter an address on that network.",
-  "@recoverNoAccount": {"placeholders": {"symbol": {"type": "String"}}},
+  "@recoverNoAccount": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "recoverAddressLabel": "{symbol} address",
-  "@recoverAddressLabel": {"placeholders": {"symbol": {"type": "String"}}},
+  "@recoverAddressLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "recoverContinue": "Continue",
   "recoverConfirmTitle": "Review the transfer",
   "recoverConfirmAmount": "Amount",
   "recoverConfirmFee": "Network fee (at most)",
   "recoverConfirmFrom": "From",
   "recoverConfirmTo": "To",
-  "recoverConfirmSend": "Send"
+  "recoverConfirmSend": "Send",
+  "recoveryUpdatedBackupBody": "Activation replaced this wallet’s signing keys. Save a new backup and replace the old one, which may no longer restore access. Keep your password and access to your registered email or phone.",
+  "mpcDeviceStorageUnavailable": "Secure device storage is unavailable. Check your device security settings before creating an MPC wallet.",
+  "mpcActivationIntroTitle": "Enable sending on this device",
+  "mpcActivationIntroBody": "After restoring an MPC backup, this device needs its own signing key before you can send or swap.\n\nActivation keeps your wallet address and funds unchanged.",
+  "mpcActivationRequirementsTitle": "Have your password and code ready",
+  "mpcActivationRequirementsBody": "You will need your wallet password and a code sent to the email or phone used to create this wallet.\n\nActivation replaces the signing keys. A previously activated device will need activation again before it can sign.",
+  "mpcDeviceResetIntroTitle": "Replace this device's key",
+  "mpcDeviceResetIntroBody": "Create a new signing key for this phone and invalidate its previous key. Use this if you suspect that key was exposed.\n\nYour wallet address and funds stay the same.",
+  "mpcDeviceResetRequirementsTitle": "Confirm that it's you",
+  "mpcDeviceResetRequirementsBody": "You will need this device's current key, your wallet password and a code sent to your registered email or phone.\n\nThis replaces the signing keys. It does not change your email or phone.",
+  "mpcDeviceResetBackupWarningBody": "Once the device-key reset is complete, your previous backup will no longer work.\n\nAfter the reset, export and save a new backup file. You will need this new backup to restore your wallet in the future.",
+  "mpcActivationBackupWarningTitle": "You will need a new backup",
+  "mpcActivationBackupWarningBody": "Once 2FA activation is complete, your previous backup will no longer work.\n\nAfter activation, export and save a new backup file. You will need this new backup to restore your wallet in the future.",
+  "walletTokenSearchHint": "ticker, name or CA",
+  "securityMpcWalletTitle": "MPC Wallet",
+  "securityMpcWalletsOnly": "MPC wallets only",
+  "signSheetRecoveryTitle": "Recovery code",
+  "signSheetDeviceTitle": "This device",
+  "tokenDetailBalance": "Balance",
+  "accountAddImportMenuTitle": "Import",
+  "accountAddImportMenuSubtitle": "Add a private key, seed phrase or Tibane MPC backup.",
+  "sendSimulationRpcUnavailable": "The Solana RPC is temporarily unavailable. Try again to preview your send.",
+  "receiveEthereumMainnetNotice": "Use Ethereum Mainnet on the sending platform. Do not use Base, Arbitrum, or BNB Smart Chain.",
+  "@receiveEthereumMainnetNotice": {
+    "description": "Advises users to choose Ethereum Mainnet before sending to this receive address."
+  },
+  "walletSetupGreeting": "Welcome",
+  "mnemonicUnknownWord": "Word {number} is not in the supported BIP-39 word list. Check its spelling and the language of your recovery phrase.",
+  "@mnemonicUnknownWord": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "mnemonicInvalidChecksum": "The recovery phrase did not pass its checksum. Check that all words were entered in the original order.",
+  "mnemonicAccountSetupFailed": "Tibane accepted the recovery phrase but could not set up the {network} account.",
+  "@mnemonicAccountSetupFailed": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      }
+    }
+  },
+  "mnemonicImportSelectionChanged": "The active wallet or network changed during import. Try again without switching accounts.",
+  "dashboardPnl24hPartial": "Partial 24h P&L",
+  "dashboardPnl24hPartialSemantics": "Partial 24-hour P&L: {percent}, {amount}",
+  "@dashboardPnl24hPartialSemantics": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardPnl24hUnavailable": "24h P&L unavailable",
+  "dashboardPartialBalance": "Partial balance",
+  "accountSwitcherConnectCatCard": "Connect CatCard",
+  "catCardConnectLooking": "Looking for the CatCard...",
+  "catCardConnectUsbHint": "Connect your CatCard via USB",
+  "catCardConnectWorking": "Connecting to CatCard...",
+  "catCardConnectNotFound": "No CatCard is plugged in",
+  "catCardConnectFailed": "Couldn't connect to CatCard",
+  "accountAddChoiceTitle": "Add account",
+  "accountAddStandaloneBody": "A private key imports one account. Create a wallet to add derived accounts, or import another account separately.",
+  "accountAddChoiceBody": "Choose whether to create a new account or import an existing Solana or Ethereum account.",
+  "accountAddImportSubtitle": "Import a Solana or Ethereum private key as an account.",
+  "swapReceiptPending": "Swap submitted",
+  "swapReceiptFailed": "The swap failed on the network.",
+  "swapReceiptFailedTitle": "Swap failed",
+  "swapReceiptOrderId": "Order ID",
+  "transactionCheckStatus": "Check status",
+  "settingsAppearanceTitle": "Appearance",
+  "settingsAppearanceDark": "Dark",
+  "settingsAppearanceLight": "Light",
+  "securityChangeContactTitle": "Change recovery email or phone",
+  "securityChangeContactSubtitle": "We’ll send a verification code to your new email or phone number.",
+  "securityChangeContactActiveOnlyTitle": "Changing the active wallet 2FA contact",
+  "securityChangeContactActiveOnlyBody": "If you continue, only the active wallet's recovery contact will change.\n\nExport and save a new backup after the change.",
+  "securityChangeContactInput": "New email or phone number",
+  "securityChangeContactInvalid": "Enter a valid email or a phone number with its country code.",
+  "securityChangeContactPurpose": "change your recovery email or phone",
+  "securityChangeContactBackupWarning": "Once you change your recovery contact, your previous backups will no longer work. Your wallet address and funds stay the same.\n\nAfter the change, export and save a new backup file.",
+  "securityChangeContactProgress": "Changing recovery contact…",
+  "securityChangeContactSuccess": "Recovery contact changed",
+  "securityChangeContactPartial": "Recovery contact change incomplete",
+  "securityChangeContactSaveBackup": "Save a new backup now. Do not rely on a backup from before this change.",
+  "securityChangeContactBackupUnverified": "The contact may have changed, but the new signing keys could not be verified. Keep this wallet installed and contact support before trying again.",
+  "accountAddImportWalletSubtitle": "Restore a wallet from a seed phrase or a Tibane MPC backup."
 }

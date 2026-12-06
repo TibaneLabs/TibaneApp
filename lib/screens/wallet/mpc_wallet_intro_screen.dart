@@ -56,7 +56,7 @@ class _MpcWalletIntroScreenState extends State<MpcWalletIntroScreen> {
         if (!didPop && _step > 0) _previousStep();
       },
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(
           title: Text(
             l10n.inappCreateTitle,
@@ -83,8 +83,8 @@ class _MpcWalletIntroScreenState extends State<MpcWalletIntroScreen> {
                             height: 4,
                             decoration: BoxDecoration(
                               color: i <= _step
-                                  ? TibaneColors.orange
-                                  : TibaneColors.border,
+                                  ? context.tibaneColors.orange
+                                  : context.tibaneColors.border,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -100,7 +100,11 @@ class _MpcWalletIntroScreenState extends State<MpcWalletIntroScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
                   child: Column(
                     children: [
-                      Icon(current.icon, size: 64, color: TibaneColors.orange),
+                      Icon(
+                        current.icon,
+                        size: 64,
+                        color: context.tibaneColors.orange,
+                      ),
                       const SizedBox(height: 24),
                       Semantics(
                         header: true,
@@ -131,8 +135,8 @@ class _MpcWalletIntroScreenState extends State<MpcWalletIntroScreen> {
                           ],
                         ),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: TibaneColors.textMuted,
+                        style: TextStyle(
+                          color: context.tibaneColors.textMuted,
                           fontSize: 18,
                           height: 1.55,
                           letterSpacing: 0,
@@ -153,7 +157,7 @@ class _MpcWalletIntroScreenState extends State<MpcWalletIntroScreen> {
                           ? () => Navigator.of(context).pop(true)
                           : () => setState(() => _step++),
                       style: FilledButton.styleFrom(
-                        backgroundColor: TibaneColors.orange,
+                        backgroundColor: context.tibaneColors.orange,
                         foregroundColor: TibaneColors.black,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                       ),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 TextStyle? cardSubtitleStyle(BuildContext context) => Theme.of(context)
     .textTheme
     .bodyMedium
-    ?.copyWith(color: TibaneColors.textMuted, height: 1.5)
+    ?.copyWith(color: context.tibaneColors.textMuted, height: 1.5)
     .apply(fontSizeFactor: 1.15);
 
 /// Tibane Labs design system - matching tibane.net theme
@@ -72,6 +73,87 @@ class TibaneColors {
   static const litecoin = Color(0xFF3B82C4);
 }
 
+class TibanePalette {
+  const TibanePalette._({
+    required this.background,
+    required this.navigation,
+    required this.inset,
+    required this.card,
+    required this.cardHover,
+    required this.surface,
+    required this.text,
+    required this.textMuted,
+    required this.textDim,
+    required this.border,
+    required this.borderHover,
+    required this.orange,
+    required this.cyan,
+    required this.error,
+    required this.warning,
+  });
+
+  final Color background, navigation, inset, card, cardHover, surface;
+  final Color text, textMuted, textDim, border, borderHover;
+  final Color orange, cyan, error, warning;
+
+  static const dark = TibanePalette._(
+    background: TibaneColors.black,
+    navigation: TibaneColors.dark,
+    inset: TibaneColors.darker,
+    card: TibaneColors.card,
+    cardHover: TibaneColors.cardHover,
+    surface: TibaneColors.surface,
+    text: TibaneColors.text,
+    textMuted: TibaneColors.textMuted,
+    textDim: TibaneColors.textDim,
+    border: TibaneColors.border,
+    borderHover: TibaneColors.borderHover,
+    orange: TibaneColors.orange,
+    cyan: TibaneColors.cyan,
+    error: TibaneColors.error,
+    warning: TibaneColors.warning,
+  );
+
+  static const light = TibanePalette._(
+    background: Color(0xFFF5F6F8),
+    navigation: Colors.white,
+    inset: Color(0xFFEDEFF3),
+    card: Colors.white,
+    cardHover: Color(0xFFF6F7FA),
+    surface: Color(0xFFE4E7EE),
+    text: Color(0xFF1A1B22),
+    textMuted: Color(0xFF50566A),
+    textDim: Color(0xFF636A7D),
+    border: Color(0x1F202535),
+    borderHover: Color(0x37202535),
+    orange: Color(0xFFA6420A),
+    cyan: Color(0xFF116D50),
+    error: Color(0xFFB52532),
+    warning: Color(0xFF865800),
+  );
+
+  static TibanePalette forBrightness(Brightness brightness) =>
+      brightness == Brightness.light ? light : dark;
+}
+
+extension TibanePaletteContext on BuildContext {
+  TibanePalette get tibaneColors =>
+      TibanePalette.forBrightness(Theme.of(this).brightness);
+
+  TextStyle tibaneMono({
+    double fontSize = 13,
+    Color? color,
+    FontWeight? fontWeight,
+  }) => monoStyle(
+    fontSize: fontSize,
+    color: color ?? tibaneColors.text,
+    fontWeight: fontWeight,
+  );
+
+  TextStyle tibaneSerif({double fontSize = 18, Color? color}) =>
+      serifStyle(fontSize: fontSize, color: color ?? tibaneColors.textMuted);
+}
+
 /// Brand accent color for a chain `type` (`solana` / `ethereum` / `bitcoin`),
 /// used to color the chain name in lists so each chain is instantly legible on
 /// the dark surfaces. Falls back to muted text for unknown chains.
@@ -121,7 +203,10 @@ class TibaneTheme {
       builder: (context) {
         // Read the resolved fill so per-screen gray and red buttons keep it.
         final surface = context.findAncestorWidgetOfExactType<Material>();
-        if (surface?.color != TibaneColors.orange) return child!;
+        if (surface?.color != context.tibaneColors.orange &&
+            surface?.color != TibaneColors.orange) {
+          return child!;
+        }
         final shape = surface?.shape;
         if (shape is! OutlinedBorder) return child!;
         return Ink(
@@ -135,102 +220,134 @@ class TibaneTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => _build(Brightness.dark);
+  static ThemeData get lightTheme => _build(Brightness.light);
+
+  static SystemUiOverlayStyle systemOverlay(Brightness brightness) {
+    final light = brightness == Brightness.light;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+      statusBarBrightness: brightness,
+      systemNavigationBarColor: TibanePalette.forBrightness(
+        brightness,
+      ).navigation,
+      systemNavigationBarIconBrightness: light
+          ? Brightness.dark
+          : Brightness.light,
+    );
+  }
+
+  static ThemeData _build(Brightness brightness) {
+    final palette = TibanePalette.forBrightness(brightness);
+    final light = brightness == Brightness.light;
     final textTheme = GoogleFonts.dmSansTextTheme(
-      ThemeData.dark().textTheme,
+      ThemeData(brightness: brightness).textTheme,
     ).apply(fontFamilyFallback: cjkFallback);
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: TibaneColors.black,
-      colorScheme: const ColorScheme.dark(
-        primary: TibaneColors.orange,
-        secondary: TibaneColors.gold,
-        surface: TibaneColors.card,
-        error: TibaneColors.error,
-        onPrimary: TibaneColors.black,
-        onSecondary: TibaneColors.black,
-        onSurface: TibaneColors.text,
-        onError: Colors.white,
-      ),
+      brightness: brightness,
+      scaffoldBackgroundColor: palette.background,
+      colorScheme:
+          (light ? const ColorScheme.light() : const ColorScheme.dark())
+              .copyWith(
+                primary: palette.orange,
+                secondary: TibaneColors.gold,
+                surface: palette.card,
+                error: palette.error,
+                onPrimary: TibaneColors.black,
+                onSecondary: TibaneColors.black,
+                onSurface: palette.text,
+                onSurfaceVariant: light ? palette.textMuted : null,
+                surfaceContainerLow: light ? palette.card : null,
+                surfaceContainer: light ? palette.inset : null,
+                surfaceContainerHigh: light ? palette.inset : null,
+                surfaceContainerHighest: light ? palette.surface : null,
+                outline: light ? palette.textDim : null,
+                outlineVariant: light ? const Color(0xFFCED2DC) : null,
+                secondaryContainer: light ? const Color(0xFFFFE7D7) : null,
+                onSecondaryContainer: light ? palette.orange : null,
+                onError: Colors.white,
+              ),
       textTheme: textTheme.copyWith(
         displayLarge: textTheme.displayLarge?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w700,
           letterSpacing: -1.5,
         ),
         displayMedium: textTheme.displayMedium?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w700,
           letterSpacing: -1.0,
         ),
         headlineLarge: textTheme.headlineLarge?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
         ),
         headlineMedium: textTheme.headlineMedium?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
         ),
         titleLarge: textTheme.titleLarge?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w600,
         ),
         titleMedium: textTheme.titleMedium?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w600,
         ),
         bodyLarge: textTheme.bodyLarge?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           height: 1.6,
         ),
         bodyMedium: textTheme.bodyMedium?.copyWith(
-          color: TibaneColors.textMuted,
+          color: palette.textMuted,
           height: 1.6,
         ),
         labelLarge: textTheme.labelLarge?.copyWith(
-          color: TibaneColors.text,
+          color: palette.text,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.5,
         ),
         labelSmall: textTheme.labelSmall?.copyWith(
-          color: TibaneColors.textMuted,
+          color: palette.textMuted,
           letterSpacing: 1.0,
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: TibaneColors.black.withValues(alpha: 0.8),
+        systemOverlayStyle: systemOverlay(brightness),
+        backgroundColor: palette.background.withValues(alpha: 0.8),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: GoogleFonts.dmSans(
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: TibaneColors.text,
+          color: palette.text,
         ).copyWith(fontFamilyFallback: cjkFallback),
-        iconTheme: const IconThemeData(color: TibaneColors.text),
+        iconTheme: IconThemeData(color: palette.text),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: TibaneColors.dark,
-        selectedItemColor: TibaneColors.orange,
-        unselectedItemColor: TibaneColors.textDim,
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: palette.navigation,
+        selectedItemColor: palette.orange,
+        unselectedItemColor: palette.textDim,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
       ),
       cardTheme: CardThemeData(
-        color: TibaneColors.card,
+        color: palette.card,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: TibaneColors.border),
+          side: BorderSide(color: palette.border),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: TibaneColors.orange,
+          backgroundColor: palette.orange,
           foregroundColor: TibaneColors.black,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
@@ -249,8 +366,8 @@ class TibaneTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: TibaneColors.orange,
-          side: BorderSide(color: TibaneColors.orange.withValues(alpha: 0.4)),
+          foregroundColor: palette.orange,
+          side: BorderSide(color: palette.orange.withValues(alpha: 0.4)),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle: GoogleFonts.dmSans(
@@ -262,44 +379,41 @@ class TibaneTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: TibaneColors.darker,
+        fillColor: palette.inset,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: TibaneColors.border),
+          borderSide: BorderSide(color: palette.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: TibaneColors.border),
+          borderSide: BorderSide(color: palette.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: TibaneColors.orange),
+          borderSide: BorderSide(color: palette.orange),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
         hintStyle: GoogleFonts.dmSans(
-          color: TibaneColors.textDim,
+          color: palette.textDim,
           fontSize: 14,
         ).copyWith(fontFamilyFallback: cjkFallback),
       ),
-      dividerTheme: const DividerThemeData(
-        color: TibaneColors.border,
-        thickness: 1,
-      ),
+      dividerTheme: DividerThemeData(color: palette.border, thickness: 1),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: palette.card,
         contentTextStyle: GoogleFonts.dmSans(
-          color: TibaneColors.text,
+          color: palette.text,
         ).copyWith(fontFamilyFallback: cjkFallback),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         behavior: SnackBarBehavior.floating,
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: TibaneColors.orange,
-        unselectedLabelColor: TibaneColors.textMuted,
-        indicatorColor: TibaneColors.orange,
+        labelColor: palette.orange,
+        unselectedLabelColor: palette.textMuted,
+        indicatorColor: palette.orange,
         labelStyle: GoogleFonts.dmSans(
           fontWeight: FontWeight.w600,
           fontSize: 14,
@@ -310,24 +424,24 @@ class TibaneTheme {
         ).copyWith(fontFamilyFallback: cjkFallback),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: TibaneColors.darker,
-        selectedColor: TibaneColors.orange.withValues(alpha: 0.15),
-        side: const BorderSide(color: TibaneColors.border),
+        backgroundColor: palette.inset,
+        selectedColor: palette.orange.withValues(alpha: 0.15),
+        side: BorderSide(color: palette.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         labelStyle: GoogleFonts.dmSans(
           fontSize: 11,
           letterSpacing: 0,
         ).copyWith(fontFamilyFallback: cjkFallback),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: TibaneColors.orange,
-        linearTrackColor: TibaneColors.darker,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: palette.orange,
+        linearTrackColor: palette.inset,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: palette.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: TibaneColors.border),
+          side: BorderSide(color: palette.border),
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_selector/file_selector.dart' show getSaveLocation;
 import 'package:libwallet/libwallet.dart' show Wallet, WalletSecret;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../l10n/l10n.dart';
 import '../../services/wallet/logical_wallet.dart';
 import '../../services/wallet/wallet_export_format.dart';
+import '../../services/wallet/wallet_group_store.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
 import '../../utils/log.dart';
@@ -25,10 +27,16 @@ class InAppExportScreen extends StatefulWidget {
     this.showNext = false,
     this.walletIds,
     this.walletName,
+    this.initialBackupWalletId,
+    this.testInitialBackupSave,
   });
 
   final Set<String>? walletIds;
   final String? walletName;
+  final String? initialBackupWalletId;
+  @visibleForTesting
+  final Future<bool> Function(String json, String filename)?
+  testInitialBackupSave;
 
   /// The post-create flow uses this to finish onboarding after the backup has
   /// actually been revealed. Regular exports opened from Settings keep the
@@ -43,6 +51,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     with WidgetsBindingObserver {
   final _pwCtrl = TextEditingController();
   final _shareButtonKey = GlobalKey();
+  bool get _initialBackup => widget.initialBackupWalletId != null;
   bool _busy = false;
   bool _sharing = false;
   String? _error;
@@ -93,16 +102,33 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     try {
       final service = context.read<WalletService>();
       final client = await service.libwallet.ensureClient();
-      final wallets = await client.wallets.list();
+      var wallets = await client.wallets.list();
+      final initialId = widget.initialBackupWalletId;
+      final walletGroups = initialId == null
+          ? service.accountsService.walletGroups
+          : await WalletGroupStore.read();
+      if (initialId != null) {
+        final groupId = walletGroups[initialId];
+        wallets = wallets
+            .where(
+              (w) =>
+                  w.id == initialId ||
+                  (groupId != null && walletGroups[w.id] == groupId),
+            )
+            .toList();
+        if (!wallets.any((w) => w.id == initialId)) {
+          throw StateError('No wallet to export');
+        }
+      }
       final backupImports = wallets.any(isNormalMnemonicWallet)
           ? await WalletExportPolicy.backupImports()
           : <String>{};
       final parents = service.accountsService.attachedWalletParents;
-      final activeId = service.libwallet.walletId;
+      final activeId = initialId ?? service.libwallet.walletId;
       final allGroups = buildLogicalWallets(
         wallets.where((wallet) => wallet.keys.any((key) => key.isPassword)),
         attachedWalletParents: parents,
-        walletGroups: service.accountsService.walletGroups,
+        walletGroups: walletGroups,
       );
       final groups = <LogicalWallet>[];
       String? preferredId;
@@ -345,6 +371,52 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     }
   }
 
+  Future<void> _saveInitialBackup() async {
+    final json = _json;
+    final filename = _filename;
+    if (!_initialBackup || _sharing || json == null || filename == null) return;
+
+    setState(() => _sharing = true);
+    Directory? dir;
+    var saved = false;
+    try {
+      if (widget.testInitialBackupSave case final save?) {
+        saved = await save(json, filename);
+      } else if (Platform.isIOS || Platform.isAndroid) {
+        final temporary = await getTemporaryDirectory();
+        dir = await temporary.createTemp('tibane-backup-');
+        final file = File('${dir.path}/$filename');
+        await file.writeAsString(json, flush: true);
+        if (!mounted) return;
+        const channel = MethodChannel('net.tibane.tibaneapp/backup_file');
+        saved =
+            await channel.invokeMethod<bool>('save', {'path': file.path}) ==
+            true;
+      } else {
+        final location = await getSaveLocation(suggestedName: filename);
+        if (location != null) {
+          await File(location.path).writeAsString(json, flush: true);
+          saved = true;
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        await _showErrorDialog(
+          context.l10n.exportShareErrorTitle,
+          context.l10n.postCreateBackupSaveFailed,
+        );
+      }
+    } finally {
+      try {
+        await dir?.delete(recursive: true);
+      } on FileSystemException {
+        // The staged copy is in the app's temporary directory.
+      }
+      if (mounted) setState(() => _sharing = false);
+    }
+    if (saved && mounted) Navigator.of(context).pop(true);
+  }
+
   Future<void> _copy() async {
     final json = _json;
     if (json == null) return;
@@ -387,7 +459,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(title),
         content: Text(body),
         actions: [
@@ -411,7 +483,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.exportWallet),
         actions: [
@@ -422,8 +494,8 @@ class _InAppExportScreenState extends State<InAppExportScreen>
                   : () => Navigator.of(context).pop(true),
               child: Text(
                 l10n.actionNext,
-                style: const TextStyle(
-                  color: TibaneColors.orange,
+                style: TextStyle(
+                  color: context.tibaneColors.orange,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -441,7 +513,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
                   children: [
                     Text(
                       _error ?? l10n.exportPrivateKeyAccount,
-                      style: const TextStyle(color: TibaneColors.textMuted),
+                      style: TextStyle(color: context.tibaneColors.textMuted),
                     ),
                     if (_error != null)
                       TextButton(
@@ -460,6 +532,27 @@ class _InAppExportScreenState extends State<InAppExportScreen>
             ? SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: _buildPassword(),
+              )
+            : _initialBackup
+            ? ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Text(l10n.postCreateBackupFileHint),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _sharing ? null : _saveInitialBackup,
+                    icon: const Icon(Icons.save_alt),
+                    label: Text(
+                      _sharing
+                          ? l10n.exportPreparing
+                          : l10n.postCreateBackupButton,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: context.tibaneColors.orange,
+                      foregroundColor: TibaneColors.black,
+                    ),
+                  ),
+                ],
               )
             : Padding(padding: const EdgeInsets.all(24), child: _buildJson()),
       ),
@@ -489,13 +582,13 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         const SizedBox(height: 16),
         Text(
           _exportsSeed ? l10n.exportSeedPasswordHint : l10n.exportPasswordHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         if (_exportsSeed) ...[
           const SizedBox(height: 16),
           Text(
             l10n.exportSeedWarning,
-            style: const TextStyle(color: TibaneColors.orange, height: 1.4),
+            style: TextStyle(color: context.tibaneColors.orange, height: 1.4),
           ),
           CheckboxListTile(
             key: const Key('seed-export-agree'),
@@ -511,7 +604,10 @@ class _InAppExportScreenState extends State<InAppExportScreen>
           const SizedBox(height: 12),
           Text(
             l10n.exportBackupScopeNotice,
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.4,
+            ),
           ),
         ],
         const SizedBox(height: 24),
@@ -524,13 +620,13 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         FilledButton(
           onPressed: _busy || (_exportsSeed && !_agreed) ? null : _export,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -559,12 +655,12 @@ class _InAppExportScreenState extends State<InAppExportScreen>
       const SizedBox(height: 16),
       Text(
         l10n.exportSeedHint,
-        style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+        style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
       ),
       const SizedBox(height: 12),
       Text(
         l10n.exportSeedWarning,
-        style: const TextStyle(color: TibaneColors.orange, height: 1.4),
+        style: TextStyle(color: context.tibaneColors.orange, height: 1.4),
       ),
       const SizedBox(height: 20),
       GridView.builder(
@@ -579,9 +675,9 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         ),
         itemBuilder: (_, index) => DecoratedBox(
           decoration: BoxDecoration(
-            color: TibaneColors.darker,
+            color: context.tibaneColors.inset,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: TibaneColors.border),
+            border: Border.all(color: context.tibaneColors.border),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -589,10 +685,12 @@ class _InAppExportScreenState extends State<InAppExportScreen>
               children: [
                 Text(
                   '${index + 1}.',
-                  style: monoStyle(
-                    fontSize: 12,
-                    color: TibaneColors.textMuted,
-                  ).copyWith(letterSpacing: 0),
+                  style: context
+                      .tibaneMono(
+                        fontSize: 12,
+                        color: context.tibaneColors.textMuted,
+                      )
+                      .copyWith(letterSpacing: 0),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -602,7 +700,9 @@ class _InAppExportScreenState extends State<InAppExportScreen>
                     child: Text(
                       words[index],
                       key: Key('exported-recovery-word-$index'),
-                      style: monoStyle(fontSize: 15).copyWith(letterSpacing: 0),
+                      style: context
+                          .tibaneMono(fontSize: 15)
+                          .copyWith(letterSpacing: 0),
                     ),
                   ),
                 ),
@@ -629,13 +729,13 @@ class _InAppExportScreenState extends State<InAppExportScreen>
         const SizedBox(height: 8),
         Text(
           l10n.exportSeedPassphraseHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 12),
         Text(
           passphrase,
           key: const Key('exported-recovery-passphrase'),
-          style: monoStyle(fontSize: 15).copyWith(letterSpacing: 0),
+          style: context.tibaneMono(fontSize: 15).copyWith(letterSpacing: 0),
         ),
         Align(
           alignment: Alignment.centerRight,
@@ -656,7 +756,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
-        Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+        Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
       ],
     ];
   }
@@ -668,21 +768,24 @@ class _InAppExportScreenState extends State<InAppExportScreen>
       children: [
         Text(
           l10n.exportJsonHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 16),
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: TibaneColors.darker,
+              color: context.tibaneColors.inset,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: TibaneColors.border),
+              border: Border.all(color: context.tibaneColors.border),
             ),
             child: SingleChildScrollView(
               child: SelectableText(
                 _json!,
-                style: monoStyle(fontSize: 11, color: TibaneColors.text),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.text,
+                ),
               ),
             ),
           ),
@@ -694,7 +797,7 @@ class _InAppExportScreenState extends State<InAppExportScreen>
           icon: const Icon(Icons.ios_share, size: 18),
           label: Text(_sharing ? l10n.exportPreparing : l10n.exportShareButton),
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -705,15 +808,15 @@ class _InAppExportScreenState extends State<InAppExportScreen>
           icon: const Icon(Icons.copy, size: 18),
           label: Text(l10n.exportCopyButton),
           style: OutlinedButton.styleFrom(
-            foregroundColor: TibaneColors.text,
-            side: const BorderSide(color: TibaneColors.borderHover),
+            foregroundColor: context.tibaneColors.text,
+            side: BorderSide(color: context.tibaneColors.borderHover),
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
         const SizedBox(height: 6),
         Text(
           l10n.exportCopyWarning,
-          style: const TextStyle(color: TibaneColors.orange, fontSize: 11),
+          style: TextStyle(color: context.tibaneColors.orange, fontSize: 11),
           textAlign: TextAlign.center,
         ),
       ],

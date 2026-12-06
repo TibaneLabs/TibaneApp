@@ -654,6 +654,22 @@ List<Network> networksForAccount(UnifiedAccount account, List<Network> all) {
       .toList();
 }
 
+bool isPortfolioNetworkForAccount(UnifiedAccount account, Network? network) {
+  if (network == null || network.testNet) return false;
+  return switch (account.chain) {
+    'solana' =>
+      network.type == NetworkType.solana && network.chainId == 'mainnet',
+    'ethereum' => network.type == NetworkType.evm && network.chainId == '1',
+    _ =>
+      account.networkId == network.id &&
+          accountMatchesNetwork(
+            account,
+            network.type,
+            networkChainId: network.chainId,
+          ),
+  };
+}
+
 /// Whether [networkType] matches [account]'s chain — i.e. the account is
 /// usable on that network without a network switch.
 bool accountMatchesNetwork(

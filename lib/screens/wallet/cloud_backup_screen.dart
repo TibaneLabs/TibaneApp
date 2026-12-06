@@ -164,11 +164,11 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.cloudBackupDeleteTitle),
         content: Text(
           l10n.cloudBackupDeleteBody,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -179,7 +179,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.actionDelete,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -207,7 +207,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
       builder: (ctx) {
         final l10n = ctx.l10n;
         return AlertDialog(
-          backgroundColor: TibaneColors.card,
+          backgroundColor: context.tibaneColors.card,
           title: Text(title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -215,7 +215,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
             children: [
               Text(
                 message,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -235,7 +235,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
               onPressed: () => Navigator.pop(ctx, ctrl.text),
               child: Text(
                 l10n.actionOk,
-                style: const TextStyle(color: TibaneColors.orange),
+                style: TextStyle(color: context.tibaneColors.orange),
               ),
             ),
           ],
@@ -256,12 +256,14 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
         : 'Google Auto Backup';
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.cloudBackupTitle)),
       body: SafeArea(
         child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+            ? Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
@@ -273,16 +275,16 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.cloud_outlined,
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                               size: 22,
                             ),
                             const SizedBox(width: 10),
                             Text(
                               platformLabel,
-                              style: const TextStyle(
-                                color: TibaneColors.text,
+                              style: TextStyle(
+                                color: context.tibaneColors.text,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -293,9 +295,9 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                           Platform.isIOS
                               ? l10n.cloudBackupHintIos
                               : l10n.cloudBackupHintAndroid,
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 11,
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                           ),
                         ),
                       ],
@@ -309,9 +311,9 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                       children: [
                         Text(
                           l10n.cloudBackupStatusLabel,
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 10,
-                            color: TibaneColors.textDim,
+                            color: context.tibaneColors.textDim,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -343,15 +345,15 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                                   _formatTime(_lastBackup!),
                                 )
                               : l10n.cloudBackupNone,
-                          style: const TextStyle(color: TibaneColors.text),
+                          style: TextStyle(color: context.tibaneColors.text),
                         ),
                         if (_backupBytes != null) ...[
                           const SizedBox(height: 2),
                           Text(
                             l10n.cloudBackupSize(_formatBytes(_backupBytes!)),
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 11,
-                              color: TibaneColors.textMuted,
+                              color: context.tibaneColors.textMuted,
                             ),
                           ),
                         ],
@@ -359,7 +361,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _error!,
-                            style: const TextStyle(color: TibaneColors.error),
+                            style: TextStyle(color: context.tibaneColors.error),
                           ),
                         ],
                       ],
@@ -373,7 +375,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                       _busy ? l10n.commonWorking : l10n.cloudBackupNowButton,
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: TibaneColors.orange,
+                      backgroundColor: context.tibaneColors.orange,
                       foregroundColor: TibaneColors.black,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -383,7 +385,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                         l10n.cloudBackupUnlockFirst,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -398,13 +400,13 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                   const SizedBox(height: 8),
                   TextButton.icon(
                     onPressed: !hasBackup || _busy ? null : _delete,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
-                      color: TibaneColors.error,
+                      color: context.tibaneColors.error,
                     ),
                     label: Text(
                       l10n.cloudBackupDeleteButton,
-                      style: const TextStyle(color: TibaneColors.error),
+                      style: TextStyle(color: context.tibaneColors.error),
                     ),
                   ),
                 ],

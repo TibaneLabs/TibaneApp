@@ -6,11 +6,12 @@ import 'package:provider/provider.dart';
 import '../../l10n/l10n.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
-import '../../widgets/keyboard_safe_form.dart';
 import '../../widgets/tibane_card.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../widgets/wallet_error_display.dart';
+import 'inapp_export_screen.dart';
+import 'mpc_key_operation_intro_screen.dart';
 
 /// 2FA device-share recovery screen (Atonline-parity §4.8). Signing is lockless
 /// (per-transaction via the sign sheet), so there is no "unlock" — this screen
@@ -24,7 +25,14 @@ class InAppUnlockScreen extends StatefulWidget {
   /// it (`LibwalletBackend.loadWalletForRecovery`).
   final String? walletId;
 
-  const InAppUnlockScreen({super.key, this.walletId});
+  /// Used only after the activation backup warning has been confirmed.
+  final bool startActivation;
+
+  const InAppUnlockScreen({
+    super.key,
+    this.walletId,
+    this.startActivation = false,
+  });
 
   @override
   State<InAppUnlockScreen> createState() => _InAppUnlockScreenState();
@@ -51,11 +59,28 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
 
   /// True while showing activation guidance and optional troubleshooting.
   bool _choosing = true;
+  bool _warningOpen = false;
 
   @override
   void initState() {
     super.initState();
+    _choosing = !widget.startActivation;
     _probe();
+  }
+
+  Future<void> _beginActivation() async {
+    if (_busy || _warningOpen) return;
+    setState(() => _warningOpen = true);
+    final confirmed = await showMpcActivationWarning(context);
+    if (!mounted) return;
+    setState(() {
+      _warningOpen = false;
+      if (confirmed) {
+        _choosing = false;
+        _repairMode = false;
+        _error = null;
+      }
+    });
   }
 
   Future<void> _probe() async {
@@ -153,6 +178,37 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
     if (ok) {
       await wallet.useLibwallet();
       if (!mounted) return;
+      final saveNow = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(l10n.postCreateBackupTitle),
+          content: Text(l10n.recoveryUpdatedBackupBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(
+                l10n.backupRestoreSetupLater,
+                style: TextStyle(color: context.tibaneColors.textMuted),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.postCreateBackupButton),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (saveNow == true) {
+        await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => const InAppExportScreen(showNext: true),
+          ),
+        );
+        if (!mounted) return;
+      }
       Navigator.of(context).pop(true);
     } else {
       logError(
@@ -225,7 +281,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(
           _mode == _Mode.ready
@@ -235,8 +291,10 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
       ),
       body: SafeArea(
         child: switch (_mode) {
-          _Mode.probing => const Center(
-            child: CircularProgressIndicator(color: TibaneColors.orange),
+          _Mode.probing => Center(
+            child: CircularProgressIndicator(
+              color: context.tibaneColors.orange,
+            ),
           ),
           _Mode.recovery =>
             _choosing
@@ -244,7 +302,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                     padding: const EdgeInsets.all(24),
                     child: _buildChooser(),
                   )
-                : KeyboardSafeForm(child: _buildFlow()),
+                : _buildFlow(),
           _Mode.ready => Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -252,8 +310,8 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
               children: [
                 Text(
                   l10n.inappUnlockPasswordOnlyReady,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.4,
                   ),
                 ),
@@ -288,8 +346,8 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
       children: [
         Text(
           l10n.inappUnlockChooserHeading,
-          style: const TextStyle(
-            color: TibaneColors.text,
+          style: TextStyle(
+            color: context.tibaneColors.text,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -297,11 +355,11 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
         const SizedBox(height: 8),
         Text(
           l10n.inappUnlockChooserBody,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         if (_notice != null) ...[
           const SizedBox(height: 12),
-          Text(_notice!, style: const TextStyle(color: TibaneColors.cyan)),
+          Text(_notice!, style: TextStyle(color: context.tibaneColors.cyan)),
         ],
         const SizedBox(height: 20),
         _OptionCard(
@@ -309,13 +367,7 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
           recommended: true,
           title: l10n.inappUnlockSetupTitle,
           body: l10n.inappUnlockSetupBody,
-          onTap: _busy
-              ? null
-              : () => setState(() {
-                  _choosing = false;
-                  _repairMode = false;
-                  _error = null;
-                }),
+          onTap: _busy || _warningOpen ? null : _beginActivation,
         ),
         const SizedBox(height: 16),
         ExpansionTile(
@@ -324,19 +376,22 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
           childrenPadding: const EdgeInsets.only(bottom: 12),
           shape: const Border(),
           collapsedShape: const Border(),
-          leading: const Icon(
+          leading: Icon(
             Icons.help_outline,
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
           ),
           title: Text(
             l10n.inappUnlockTroubleshootingTitle,
-            style: const TextStyle(fontSize: 14, color: TibaneColors.textMuted),
+            style: TextStyle(
+              fontSize: 14,
+              color: context.tibaneColors.textMuted,
+            ),
           ),
           children: [
             Text(
               l10n.inappUnlockRepairBody,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.4,
               ),
             ),
@@ -370,163 +425,190 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!codeSent)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() {
-                      _choosing = true;
-                      _recoverySession = null;
-                      _codeCtrl.clear();
-                      _error = null;
-                    }),
-              icon: const Icon(Icons.arrow_back, size: 16),
-              label: Text(l10n.actionBack),
-              style: TextButton.styleFrom(
-                foregroundColor: TibaneColors.textMuted,
-              ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!codeSent)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _choosing = true;
+                              _recoverySession = null;
+                              _codeCtrl.clear();
+                              _error = null;
+                            }),
+                      icon: const Icon(Icons.arrow_back, size: 16),
+                      label: Text(l10n.actionBack),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.tibaneColors.textMuted,
+                      ),
+                    ),
+                  ),
+                Text(
+                  repair
+                      ? l10n.inappUnlockFlowRepairHeader
+                      : l10n.inappUnlockSetupTitle,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  repair
+                      ? (codeSent
+                            ? l10n.inappUnlockFlowRepairDescCode
+                            : l10n.inappUnlockFlowRepairDescSend)
+                      : (codeSent
+                            ? l10n.inappUnlockFlowSetupDescCode
+                            : l10n.inappUnlockFlowSetupDescSend),
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
+                    height: 1.4,
+                  ),
+                ),
+                // Single-device wallet: the committee has one device-key slot, so
+                // "Set up this device" MOVES it here and retires any other phone set up
+                // for this wallet. Warn only on the set-up path (repair doesn't touch
+                // the device slot).
+                if (!repair) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.info_outline,
+                        color: TibaneColors.amber,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.inappUnlockSingleDeviceWarning,
+                          style: const TextStyle(
+                            color: TibaneColors.amber,
+                            fontSize: 12.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_notice != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _notice!,
+                    style: TextStyle(color: context.tibaneColors.cyan),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                // Password is only needed to set up the device key; repair pushes the
+                // backup copy and needs no password.
+                if (!repair && !codeSent)
+                  TextField(
+                    key: const Key('recovery-password-input'),
+                    controller: _pwCtrl,
+                    obscureText: true,
+                    enabled: !_busy && !codeSent,
+                    autofocus: !codeSent,
+                    decoration: InputDecoration(
+                      labelText: l10n.inappUnlockPasswordLabel,
+                    ),
+                  ),
+                if (codeSent) ...[
+                  TextField(
+                    key: const Key('recovery-code-input'),
+                    controller: _codeCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    enabled: !_busy,
+                    autofocus: true,
+                    onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                    onSubmitted: (_) =>
+                        repair ? _verifyAndRepair() : _verifyAndRecover(),
+                    decoration: InputDecoration(
+                      labelText: l10n.labelVerificationCode,
+                    ),
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: context.tibaneColors.error),
+                  ),
+                  if (_errorDetail != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => showWalletErrorDetails(
+                          context,
+                          WalletError.from(_errorDetail!),
+                        ),
+                        child: Text(l10n.walletErrorDetails),
+                      ),
+                    ),
+                ],
+              ],
             ),
           ),
-        Text(
-          repair
-              ? l10n.inappUnlockFlowRepairHeader
-              : l10n.inappUnlockSetupTitle,
-          style: const TextStyle(
-            color: TibaneColors.text,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          repair
-              ? (codeSent
-                    ? l10n.inappUnlockFlowRepairDescCode
-                    : l10n.inappUnlockFlowRepairDescSend)
-              : (codeSent
-                    ? l10n.inappUnlockFlowSetupDescCode
-                    : l10n.inappUnlockFlowSetupDescSend),
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
-        ),
-        // Single-device wallet: the committee has one device-key slot, so
-        // "Set up this device" MOVES it here and retires any other phone set up
-        // for this wallet. Warn only on the set-up path (repair doesn't touch
-        // the device slot).
-        if (!repair) ...[
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(
-                Icons.info_outline,
-                color: TibaneColors.amber,
-                size: 16,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l10n.inappUnlockSingleDeviceWarning,
-                  style: const TextStyle(
-                    color: TibaneColors.amber,
-                    fontSize: 12.5,
-                    height: 1.35,
+              if (codeSent)
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _recoverySession = null;
+                          _codeCtrl.clear();
+                          _error = null;
+                        }),
+                  child: Text(
+                    l10n.inappUnlockResendCode,
+                    style: TextStyle(color: context.tibaneColors.orange),
                   ),
+                ),
+              FilledButton(
+                key: const Key('recovery-confirm'),
+                onPressed: _busy
+                    ? null
+                    : (codeSent
+                          ? (repair ? _verifyAndRepair : _verifyAndRecover)
+                          : _sendRecoveryCode),
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.tibaneColors.orange,
+                  foregroundColor: TibaneColors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Text(
+                  _busy
+                      ? (codeSent
+                            ? (repair
+                                  ? l10n.inappUnlockRepairing
+                                  : l10n.commonVerifying)
+                            : l10n.commonSending)
+                      : (codeSent
+                            ? (repair
+                                  ? l10n.inappUnlockRepairAction
+                                  : l10n.inappUnlockVerifySetup)
+                            : l10n.inappUnlockSendCode),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
-          ),
-        ],
-        if (_notice != null) ...[
-          const SizedBox(height: 12),
-          Text(_notice!, style: const TextStyle(color: TibaneColors.cyan)),
-        ],
-        const SizedBox(height: 24),
-        // Password is only needed to set up the device key; repair pushes the
-        // backup copy and needs no password.
-        if (!repair)
-          TextField(
-            controller: _pwCtrl,
-            obscureText: true,
-            enabled: !_busy && !codeSent,
-            autofocus: !codeSent,
-            decoration: InputDecoration(
-              labelText: l10n.inappUnlockPasswordLabel,
-            ),
-          ),
-        if (codeSent) ...[
-          if (!repair) const SizedBox(height: 12),
-          TextField(
-            controller: _codeCtrl,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            enabled: !_busy,
-            autofocus: true,
-            onSubmitted: (_) =>
-                repair ? _verifyAndRepair() : _verifyAndRecover(),
-            decoration: InputDecoration(labelText: l10n.labelVerificationCode),
-          ),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
-          if (_errorDetail != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => showWalletErrorDetails(
-                  context,
-                  WalletError.from(_errorDetail!),
-                ),
-                child: Text(l10n.walletErrorDetails),
-              ),
-            ),
-        ],
-        // Minimum gap that survives the Spacer collapsing when the keyboard
-        // shrinks the viewport (KeyboardSafeForm switches to intrinsic height +
-        // scroll, giving the Spacer zero flex). Without it the button sits flush
-        // against the input/error above.
-        const SizedBox(height: 24),
-        const Spacer(),
-        if (codeSent)
-          TextButton(
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _recoverySession = null;
-                    _codeCtrl.clear();
-                    _error = null;
-                  }),
-            child: Text(
-              l10n.inappUnlockResendCode,
-              style: const TextStyle(color: TibaneColors.orange),
-            ),
-          ),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : (codeSent
-                    ? (repair ? _verifyAndRepair : _verifyAndRecover)
-                    : _sendRecoveryCode),
-          style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
-            foregroundColor: TibaneColors.black,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-          ),
-          child: Text(
-            _busy
-                ? (codeSent
-                      ? (repair
-                            ? l10n.inappUnlockRepairing
-                            : l10n.commonVerifying)
-                      : l10n.commonSending)
-                : (codeSent
-                      ? (repair
-                            ? l10n.inappUnlockRepairAction
-                            : l10n.inappUnlockVerifySetup)
-                      : l10n.inappUnlockSendCode),
-            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -557,7 +639,7 @@ class _OptionCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: TibaneColors.orange, size: 24),
+          Icon(icon, color: context.tibaneColors.orange, size: 24),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -566,8 +648,8 @@ class _OptionCard extends StatelessWidget {
                 if (recommended) ...[
                   Text(
                     context.l10n.inappUnlockRecommended,
-                    style: const TextStyle(
-                      color: TibaneColors.orange,
+                    style: TextStyle(
+                      color: context.tibaneColors.orange,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -576,8 +658,8 @@ class _OptionCard extends StatelessWidget {
                 ],
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
@@ -585,8 +667,8 @@ class _OptionCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   body,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     fontSize: 13,
                     height: 1.35,
                   ),
@@ -594,11 +676,11 @@ class _OptionCard extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 8, top: 2),
             child: Icon(
               Icons.chevron_right,
-              color: TibaneColors.textDim,
+              color: context.tibaneColors.textDim,
               size: 20,
             ),
           ),

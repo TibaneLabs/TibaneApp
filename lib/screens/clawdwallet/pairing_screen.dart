@@ -116,7 +116,7 @@ class _PairingScreenState extends State<PairingScreen> {
       // on the error screen so the user can leave.
       canPop: _stage == _Stage.error,
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(title: Text(context.l10n.clawdPairingTitle)),
         body: SafeArea(
           child: switch (_stage) {
@@ -135,11 +135,11 @@ class _PairingScreenState extends State<PairingScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
+            SizedBox(
               width: 56,
               height: 56,
               child: CircularProgressIndicator(
-                color: TibaneColors.orange,
+                color: context.tibaneColors.orange,
                 strokeWidth: 3,
               ),
             ),
@@ -152,7 +152,10 @@ class _PairingScreenState extends State<PairingScreen> {
             Text(
               context.l10n.clawdPairingVerifyingBody,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: TibaneColors.textMuted, height: 1.5),
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -172,9 +175,9 @@ class _PairingScreenState extends State<PairingScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline,
-                      color: TibaneColors.error,
+                      color: context.tibaneColors.error,
                       size: 24,
                     ),
                     const SizedBox(width: 10),
@@ -189,8 +192,8 @@ class _PairingScreenState extends State<PairingScreen> {
                 const SizedBox(height: 12),
                 Text(
                   _errorBody ?? '',
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.5,
                   ),
                 ),

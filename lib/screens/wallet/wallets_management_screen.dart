@@ -19,6 +19,7 @@ import 'inapp_export_screen.dart';
 import 'device_transfer_receive_screen.dart';
 import 'wallet_welcome_screen.dart';
 import 'wallet_details_screen.dart';
+import 'mpc_removal_intro_screen.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../utils/context_extensions.dart';
@@ -141,7 +142,7 @@ class _WalletsManagementScreenState extends State<WalletsManagementScreen> {
     final activeId =
         (_wallet ?? context.watch<WalletService>()).libwallet.walletId;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.walletsMgmtTitle),
         actions: [
@@ -169,8 +170,10 @@ class _WalletsManagementScreenState extends State<WalletsManagementScreen> {
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
             if (_error != null) {
@@ -179,23 +182,21 @@ class _WalletsManagementScreenState extends State<WalletsManagementScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
               );
             }
             final list = _wallets ?? const [];
+            final accountsService = context
+                .read<WalletService>()
+                .accountsService;
+            final attachedParents = accountsService.attachedWalletParents;
             final groups = buildLogicalWallets(
               list,
-              walletGroups: context
-                  .read<WalletService>()
-                  .accountsService
-                  .walletGroups,
-              attachedWalletParents: context
-                  .read<WalletService>()
-                  .accountsService
-                  .attachedWalletParents,
+              walletGroups: accountsService.walletGroups,
+              attachedWalletParents: attachedParents,
             );
             if (groups.isEmpty) {
               return Center(
@@ -204,10 +205,10 @@ class _WalletsManagementScreenState extends State<WalletsManagementScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.account_balance_wallet_outlined,
                         size: 48,
-                        color: TibaneColors.textDim,
+                        color: context.tibaneColors.textDim,
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -217,7 +218,7 @@ class _WalletsManagementScreenState extends State<WalletsManagementScreen> {
                       const SizedBox(height: 4),
                       Text(
                         l10n.walletsMgmtEmptySubtitle,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                       ),
                     ],
                   ),
@@ -230,6 +231,10 @@ class _WalletsManagementScreenState extends State<WalletsManagementScreen> {
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) => _WalletGroupRow(
                 group: groups[i],
+                name: groups[i].managedName(
+                  l10n.walletsMgmtUnnamed,
+                  attachedParents,
+                ),
                 active: groups[i].wallets.any((w) => w.id == activeId),
                 usableHere: groups[i].wallets.every(
                   (w) =>
@@ -325,7 +330,16 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
   }
 
   Future<void> _remove() async {
-    final confirmed = await showRemoveWalletDialog(context);
+    final group = LogicalWallet(_wallets);
+    final isMpc = _wallets.any(
+      (w) => w.threshold > 0 && !isNormalMnemonicWallet(w),
+    );
+    final confirmed = isMpc
+        ? await showMpcRemovalIntro(
+            context,
+            group.displayName(context.l10n.walletsMgmtUnnamed),
+          )
+        : await showRemoveWalletDialog(context);
     if (confirmed != true || !mounted) return;
     final service = context.read<WalletService>();
     setState(() => _busy = true);
@@ -379,8 +393,17 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
       (wallet) => wallet.keys.any((key) => key.isPassword),
     );
     return Scaffold(
-      backgroundColor: TibaneColors.black,
-      appBar: AppBar(title: Text(group.displayName(l10n.walletsMgmtUnnamed))),
+      backgroundColor: context.tibaneColors.background,
+      appBar: AppBar(
+        title: Text(
+          group.managedName(
+            l10n.walletsMgmtUnnamed,
+            widget.attachedWalletParents,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -389,7 +412,10 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
                 children: [
                   Text(
                     l10n.walletGroupContentsTitle,
-                    style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                    style: context.tibaneMono(
+                      fontSize: 11,
+                      color: context.tibaneColors.textDim,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   if (main.isNotEmpty)
@@ -409,9 +435,9 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
                     const SizedBox(height: 16),
                     Text(
                       l10n.accountSwitcherAdditionalHeader,
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 13.2,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -448,9 +474,9 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                         l10n.walletGroupBackupUnavailable,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: TibaneColors.orange,
+                          color: context.tibaneColors.orange,
                         ),
                       ),
                     ),
@@ -458,7 +484,7 @@ class _WalletGroupDetailsScreenState extends State<WalletGroupDetailsScreen> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _remove,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TibaneColors.error,
+                      foregroundColor: context.tibaneColors.error,
                     ),
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: Text(l10n.actionRemove),
@@ -508,10 +534,12 @@ class _WalletAccountRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   abbreviateAccountAddress(account.address),
-                  style: monoStyle(
-                    fontSize: 12.65,
-                    color: TibaneColors.textMuted,
-                  ).copyWith(fontWeight: FontWeight.w600),
+                  style: context
+                      .tibaneMono(
+                        fontSize: 12.65,
+                        color: context.tibaneColors.textMuted,
+                      )
+                      .copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -524,12 +552,14 @@ class _WalletAccountRow extends StatelessWidget {
 
 class _WalletGroupRow extends StatelessWidget {
   final LogicalWallet group;
+  final String name;
   final bool active;
   final bool usableHere;
   final VoidCallback onTap;
 
   const _WalletGroupRow({
     required this.group,
+    required this.name,
     required this.active,
     required this.usableHere,
     required this.onTap,
@@ -549,9 +579,9 @@ class _WalletGroupRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  group.displayName(l10n.walletsMgmtUnnamed),
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  name,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                   ),
                 ),
@@ -563,18 +593,21 @@ class _WalletGroupRow extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: TibaneColors.cyan.withValues(alpha: 0.12),
+                    color: context.tibaneColors.cyan.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     l10n.walletsMgmtInUseBadge,
-                    style: monoStyle(fontSize: 10, color: TibaneColors.cyan),
+                    style: context.tibaneMono(
+                      fontSize: 10,
+                      color: context.tibaneColors.cyan,
+                    ),
                   ),
                 ),
               const SizedBox(width: 6),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
                 size: 18,
               ),
             ],
@@ -586,16 +619,19 @@ class _WalletGroupRow extends StatelessWidget {
               Text(
                 '${l10n.labelNetwork}: '
                 '${networks.map((n) => n.label).join(' · ')}',
-                style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textMuted,
+                ),
               ),
               if (!usableHere)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     l10n.walletsMgmtNeeds2fa,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: TibaneColors.orange,
+                      color: context.tibaneColors.orange,
                     ),
                   ),
                 ),
@@ -682,7 +718,7 @@ class _WalletNetworkBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = TibaneColors.orange;
+    final color = context.tibaneColors.orange;
     final asset = network.asset;
     return Tooltip(
       message: network.label,
@@ -693,7 +729,9 @@ class _WalletNetworkBadge extends StatelessWidget {
           color: color.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(8),
           border: active
-              ? Border.all(color: TibaneColors.orange.withValues(alpha: 0.55))
+              ? Border.all(
+                  color: context.tibaneColors.orange.withValues(alpha: 0.55),
+                )
               : Border.all(color: color.withValues(alpha: 0.18)),
         ),
         child: asset == null

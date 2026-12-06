@@ -7,7 +7,7 @@ import '../theme/tibane_theme.dart';
 import '../widgets/tibane_app_bar.dart';
 import '../widgets/tibane_card.dart';
 import 'settings/connections_screen.dart';
-import 'settings/general_screen.dart';
+import 'settings/preferences_screen.dart';
 import 'settings/help_faq_screen.dart';
 import 'settings/security_privacy_screen.dart';
 import 'settings/wallets_accounts_screen.dart';
@@ -44,8 +44,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: l10n.settingsActivitySubtitle,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => const Scaffold(
-                  backgroundColor: TibaneColors.black,
+                builder: (_) => Scaffold(
+                  backgroundColor: context.tibaneColors.background,
                   appBar: TibaneAppBar(
                     leading: BackButton(key: Key('activity-back')),
                   ),
@@ -57,7 +57,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 6),
           SettingsTile(
             key: const Key('settings-tools'),
-            icon: Icons.handyman_outlined,
             title: l10n.homeToolsCardTitle,
             subtitle: l10n.settingsToolsSubtitle,
             onTap: () => Navigator.of(
@@ -97,9 +96,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SettingsTile(
             icon: Icons.tune,
             title: l10n.settingsGeneralTitle,
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const GeneralScreen())),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PreferencesScreen()),
+            ),
           ),
           const SizedBox(height: 6),
           SettingsTile(
@@ -134,11 +133,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.settingsDisconnectDialogTitle),
         content: Text(
           l10n.settingsDisconnectDialogBody,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -149,7 +148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.actionDisconnect,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -172,7 +171,10 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+      style: context.tibaneMono(
+        fontSize: 11,
+        color: context.tibaneColors.textDim,
+      ),
     );
   }
 }
@@ -198,7 +200,9 @@ class SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive ? TibaneColors.error : TibaneColors.text;
+    final color = destructive
+        ? context.tibaneColors.error
+        : context.tibaneColors.text;
     return TibaneCard(
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -229,9 +233,9 @@ class SettingsTile extends StatelessWidget {
             ),
           ),
           if (icon != null)
-            const Icon(
+            Icon(
               Icons.chevron_right,
-              color: TibaneColors.textDim,
+              color: context.tibaneColors.textDim,
               size: 21.6,
             ),
         ],

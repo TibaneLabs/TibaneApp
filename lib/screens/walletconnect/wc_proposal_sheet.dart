@@ -21,7 +21,7 @@ Future<WcSessionApproveResult?> showWcSessionProposalSheet(
 }) {
   return showModalBottomSheet<WcSessionApproveResult>(
     context: context,
-    backgroundColor: TibaneColors.card,
+    backgroundColor: context.tibaneColors.card,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -76,7 +76,7 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: TibaneColors.border,
+                    color: context.tibaneColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -92,8 +92,8 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -103,9 +103,9 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     url,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
@@ -127,9 +127,9 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     context.l10n.wcProposalNoAccounts,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 12,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
@@ -142,7 +142,7 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
                   value: on,
-                  activeColor: TibaneColors.orange,
+                  activeColor: context.tibaneColors.orange,
                   onChanged: (v) => setState(() {
                     if (v == true) {
                       _selected.add(c.caip10);
@@ -152,13 +152,13 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                   }),
                   title: Text(
                     '${c.namespace.toUpperCase()} · ${c.chainId}',
-                    style: monoStyle(fontSize: 12),
+                    style: context.tibaneMono(fontSize: 12),
                   ),
                   subtitle: Text(
                     preview,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 );
@@ -184,7 +184,7 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                               context,
                             ).pop(WcSessionApproveResult(_selected.toList())),
                       style: FilledButton.styleFrom(
-                        backgroundColor: TibaneColors.orange,
+                        backgroundColor: context.tibaneColors.orange,
                         foregroundColor: TibaneColors.black,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
@@ -214,7 +214,10 @@ class _SectionLabel extends StatelessWidget {
     padding: const EdgeInsets.only(top: 6, bottom: 4),
     child: Text(
       text.toUpperCase(),
-      style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+      style: context.tibaneMono(
+        fontSize: 10,
+        color: context.tibaneColors.textDim,
+      ),
     ),
   );
 }
@@ -245,16 +248,19 @@ class _NamespaceList extends StatelessWidget {
             children: [
               Text(
                 ns.toUpperCase(),
-                style: monoStyle(fontSize: 11, color: TibaneColors.text),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.text,
+                ),
               ),
               if (chains.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     'chains: ${chains.join(', ')}',
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 10,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
@@ -263,9 +269,9 @@ class _NamespaceList extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     'methods: ${methods.join(', ')}',
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 10,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),

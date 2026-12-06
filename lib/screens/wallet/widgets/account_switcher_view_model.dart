@@ -2,6 +2,7 @@ import 'package:libwallet/libwallet.dart' show Wallet;
 
 import '../../../services/wallet/logical_wallet.dart';
 import '../../../services/wallet/unified_account.dart';
+import '../../../services/wallet_service.dart';
 
 /// Pure presentation logic for the account switcher — grouping, ordering, and
 /// account-creation rules. Kept out of the widget layer so it is unit-testable
@@ -12,6 +13,8 @@ import '../../../services/wallet/unified_account.dart';
 class AccountSwitcherGroup {
   final String id;
   final String walletName;
+  final ManagedWalletType? managedType;
+  final String? preferenceId;
   final List<UnifiedAccount> mainAccounts;
   final List<UnifiedAccount> additionalAccounts;
 
@@ -20,7 +23,74 @@ class AccountSwitcherGroup {
     required this.walletName,
     required this.mainAccounts,
     required this.additionalAccounts,
+    this.preferenceId,
+    this.managedType,
   });
+
+  String get managedName =>
+      ManagedWalletType.formatName(walletName, managedType);
+
+  List<UnifiedAccount> get accounts => [...mainAccounts, ...additionalAccounts];
+  Iterable<UnifiedAccount> get focusableAccounts => additionalAccounts.where(
+    (account) =>
+        account.isInApp &&
+        !account.isVirtual &&
+        account.accountId != null &&
+        (account.chain == 'solana' || account.chain == 'ethereum'),
+  );
+  String get storageId => preferenceId ?? id;
+}
+
+UnifiedAccount? focusedAdditionalWalletAccount(
+  WalletService wallet,
+  AccountSwitcherGroup? group,
+) => group?.focusableAccounts
+    .where((account) => account.id == wallet.focusedWalletAccountId)
+    .firstOrNull;
+
+String additionalAccountDisplayName(
+  WalletService wallet,
+  UnifiedAccount account,
+) {
+  final stored = wallet.accountsService.rawAccounts
+      .where((row) => row.id == account.accountId)
+      .firstOrNull
+      ?.name
+      .trim();
+  if (stored != null && stored.isNotEmpty) return stored;
+  final name = account.accountName.trim();
+  return name.isNotEmpty ? name : account.label;
+}
+
+List<AccountSwitcherGroup> walletAccountGroups(
+  WalletService wallet,
+  String unnamedLabel,
+) => buildAccountGroups(
+  accounts: wallet.accounts.where((account) => !account.isExternal).toList(),
+  wallets: wallet.accountsService.walletsById.values,
+  unnamedLabel: unnamedLabel,
+  attachedWalletParents: wallet.accountsService.attachedWalletParents,
+  walletGroups: wallet.accountsService.walletGroups,
+);
+
+AccountSwitcherGroup? activeWalletGroup(
+  WalletService wallet,
+  List<AccountSwitcherGroup> groups,
+) {
+  final current = wallet.currentAccount;
+  if (wallet.kind != WalletKind.inapp || current?.isExternal == true) {
+    return null;
+  }
+  for (final group in groups) {
+    if (group.accounts.any(
+      (account) => current != null
+          ? account.id == current.id
+          : account.accountId == wallet.libwallet.accountId,
+    )) {
+      return group;
+    }
+  }
+  return null;
 }
 
 /// Group the in-app [accounts] by logical wallet (Solana + EVM created
@@ -53,13 +123,19 @@ List<AccountSwitcherGroup> buildAccountGroups({
         )
         .toList();
     if (walletAccounts.isEmpty) continue;
+    final root = logicalWallet.wallets.firstWhere(
+      (wallet) => !attachedWalletParents.containsKey(wallet.id),
+      orElse: () => logicalWallet.wallets.first,
+    );
     for (final account in walletAccounts) {
       usedIds.add(account.id);
     }
     groups.add(
       AccountSwitcherGroup(
         id: logicalWallet.id,
-        walletName: logicalWallet.displayName(unnamedLabel),
+        walletName: root.name.trim().isEmpty ? unnamedLabel : root.name.trim(),
+        managedType: logicalWallet.managedType(attachedWalletParents),
+        preferenceId: walletGroups[root.id] ?? root.id,
         mainAccounts:
             walletAccounts
                 .where(

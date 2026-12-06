@@ -38,19 +38,21 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
       children: [
         Text(
           l10n.labelWallet,
-          style: const TextStyle(
-            color: TibaneColors.text,
+          style: TextStyle(
+            color: context.tibaneColors.text,
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 10),
         Material(
-          color: TibaneColors.darker,
+          color: context.tibaneColors.inset,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
-              color: _expanded ? TibaneColors.orange : TibaneColors.border,
+              color: _expanded
+                  ? context.tibaneColors.orange
+                  : context.tibaneColors.border,
             ),
           ),
           child: InkWell(
@@ -65,9 +67,9 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.account_balance_wallet_outlined,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                       size: 22,
                     ),
                     const SizedBox(width: 12),
@@ -76,8 +78,8 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
                         selected.displayName(l10n.walletsMgmtUnnamed),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: TibaneColors.text,
+                        style: TextStyle(
+                          color: context.tibaneColors.text,
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
                         ),
@@ -87,7 +89,7 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
                       _expanded
                           ? Icons.keyboard_arrow_up
                           : Icons.keyboard_arrow_down,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ],
                 ),
@@ -100,8 +102,8 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
           DecoratedBox(
             key: const Key('wallet-selector-options'),
             decoration: BoxDecoration(
-              color: TibaneColors.card,
-              border: Border.all(color: TibaneColors.orange),
+              color: context.tibaneColors.card,
+              border: Border.all(color: context.tibaneColors.orange),
               borderRadius: BorderRadius.circular(8),
             ),
             child: ClipRRect(
@@ -116,7 +118,7 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
                     final group = widget.groups[index];
                     final isSelected = group.id == widget.selectedId;
                     return Material(
-                      color: TibaneColors.card,
+                      color: context.tibaneColors.card,
                       child: InkWell(
                         onTap: () {
                           if (!isSelected) widget.onChanged(group.id);
@@ -133,16 +135,16 @@ class _WalletGroupSelectorState extends State<WalletGroupSelector> {
                                     group.displayName(l10n.walletsMgmtUnnamed),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: TibaneColors.text,
+                                    style: TextStyle(
+                                      color: context.tibaneColors.text,
                                       fontSize: 16,
                                     ),
                                   ),
                                 ),
                                 if (isSelected)
-                                  const Icon(
+                                  Icon(
                                     Icons.check,
-                                    color: TibaneColors.orange,
+                                    color: context.tibaneColors.orange,
                                     size: 20,
                                   ),
                               ],

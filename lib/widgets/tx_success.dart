@@ -137,17 +137,17 @@ String? shortenTxHash(String? s) {
 }
 
 /// The glowing green check mark shown at the top of a success screen.
-Widget txSuccessMark({double size = 96}) {
+Widget txSuccessMark(BuildContext context, {double size = 96}) {
   return Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: TibaneColors.cyan.withValues(alpha: 0.10),
-      border: Border.all(color: TibaneColors.cyan, width: 2.5),
+      color: context.tibaneColors.cyan.withValues(alpha: 0.10),
+      border: Border.all(color: context.tibaneColors.cyan, width: 2.5),
       boxShadow: [
         BoxShadow(
-          color: TibaneColors.cyan.withValues(alpha: 0.45),
+          color: context.tibaneColors.cyan.withValues(alpha: 0.45),
           blurRadius: 32,
           spreadRadius: 2,
         ),
@@ -155,7 +155,7 @@ Widget txSuccessMark({double size = 96}) {
     ),
     child: Icon(
       Icons.check_rounded,
-      color: TibaneColors.cyan,
+      color: context.tibaneColors.cyan,
       size: size * 0.54,
     ),
   );
@@ -163,7 +163,8 @@ Widget txSuccessMark({double size = 96}) {
 
 /// A tappable receipt row (optional icon + label + value + [trailing]). [onTap]
 /// is usually a copy action; null renders a non-interactive card.
-Widget txReceiptCard({
+Widget txReceiptCard(
+  BuildContext context, {
   IconData? icon,
   required String label,
   required String value,
@@ -172,7 +173,7 @@ Widget txReceiptCard({
   Widget? trailing,
 }) {
   return Material(
-    color: TibaneColors.darker,
+    color: context.tibaneColors.inset,
     borderRadius: BorderRadius.circular(14),
     child: InkWell(
       onTap: onTap,
@@ -181,12 +182,12 @@ Widget txReceiptCard({
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: TibaneColors.border),
+          border: Border.all(color: context.tibaneColors.border),
         ),
         child: Row(
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 18, color: TibaneColors.textMuted),
+              Icon(icon, size: 18, color: context.tibaneColors.textMuted),
               const SizedBox(width: 12),
             ],
             Expanded(
@@ -196,7 +197,7 @@ Widget txReceiptCard({
                   Text(
                     label,
                     style: TextStyle(
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                       fontSize: labelFontSize,
                     ),
                   ),
@@ -205,7 +206,10 @@ Widget txReceiptCard({
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: monoStyle(fontSize: 13, color: TibaneColors.text),
+                    style: context.tibaneMono(
+                      fontSize: 13,
+                      color: context.tibaneColors.text,
+                    ),
                   ),
                 ],
               ),
@@ -219,7 +223,11 @@ Widget txReceiptCard({
 }
 
 /// The orange "View ... on ..." explorer link with an external-link glyph.
-Widget txExplorerLink({required VoidCallback onTap, required String label}) {
+Widget txExplorerLink(
+  BuildContext context, {
+  required VoidCallback onTap,
+  required String label,
+}) {
   return InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(6),
@@ -230,14 +238,14 @@ Widget txExplorerLink({required VoidCallback onTap, required String label}) {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              color: TibaneColors.orange,
+            style: TextStyle(
+              color: context.tibaneColors.orange,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(Icons.open_in_new, size: 13, color: TibaneColors.orange),
+          Icon(Icons.open_in_new, size: 13, color: context.tibaneColors.orange),
         ],
       ),
     ),
@@ -260,7 +268,7 @@ Widget txBackToHomeButton(
       onPressed:
           onPressed ?? () => Navigator.of(context).popUntil((r) => r.isFirst),
       style: FilledButton.styleFrom(
-        backgroundColor: TibaneColors.orange,
+        backgroundColor: context.tibaneColors.orange,
         foregroundColor: TibaneColors.black,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

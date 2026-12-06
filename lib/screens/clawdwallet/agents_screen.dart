@@ -155,10 +155,10 @@ class _AgentsScreenState extends State<AgentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       body: SafeArea(
         child: RefreshIndicator(
-          color: TibaneColors.orange,
+          color: context.tibaneColors.orange,
           onRefresh: _load,
           child: _buildBody(),
         ),
@@ -173,8 +173,8 @@ class _AgentsScreenState extends State<AgentsScreen> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: TibaneColors.orange),
+      return Center(
+        child: CircularProgressIndicator(color: context.tibaneColors.orange),
       );
     }
     if (_error != null) {
@@ -185,7 +185,10 @@ class _AgentsScreenState extends State<AgentsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.cloud_off_outlined, color: TibaneColors.error),
+                Icon(
+                  Icons.cloud_off_outlined,
+                  color: context.tibaneColors.error,
+                ),
                 const SizedBox(height: 10),
                 Text(
                   context.l10n.clawdAgentsLoadError,
@@ -194,8 +197,8 @@ class _AgentsScreenState extends State<AgentsScreen> {
                 const SizedBox(height: 6),
                 Text(
                   _error!,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.4,
                   ),
                 ),
@@ -209,10 +212,10 @@ class _AgentsScreenState extends State<AgentsScreen> {
       return ListView(
         children: [
           const SizedBox(height: 40),
-          const Icon(
+          Icon(
             Icons.precision_manufacturing_outlined,
             size: 64,
-            color: TibaneColors.textDim,
+            color: context.tibaneColors.textDim,
           ),
           const SizedBox(height: 18),
           Center(
@@ -227,8 +230,8 @@ class _AgentsScreenState extends State<AgentsScreen> {
             child: Text(
               context.l10n.clawdAgentsEmptyHint,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.5,
               ),
             ),
@@ -309,13 +312,18 @@ class _AgentCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: (locked ? TibaneColors.error : TibaneColors.orange)
-                      .withValues(alpha: 0.12),
+                  color:
+                      (locked
+                              ? context.tibaneColors.error
+                              : context.tibaneColors.orange)
+                          .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   locked ? Icons.lock : Icons.precision_manufacturing,
-                  color: locked ? TibaneColors.error : TibaneColors.orange,
+                  color: locked
+                      ? context.tibaneColors.error
+                      : context.tibaneColors.orange,
                   size: 22,
                 ),
               ),
@@ -344,9 +352,9 @@ class _AgentCard extends StatelessWidget {
                       },
                       child: Text(
                         _shortAddr(addr),
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 12,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
                     ),
@@ -360,9 +368,9 @@ class _AgentCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: TibaneColors.darker,
+              color: context.tibaneColors.inset,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: TibaneColors.border),
+              border: Border.all(color: context.tibaneColors.border),
             ),
             child: Row(
               children: [
@@ -372,12 +380,16 @@ class _AgentCard extends StatelessWidget {
                     value: balance == null ? '—' : _formatSol(balance!.sol),
                   ),
                 ),
-                Container(width: 1, height: 28, color: TibaneColors.border),
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: context.tibaneColors.border,
+                ),
                 Expanded(
                   child: _BalanceCell(
                     label: 'USDC',
                     value: balance == null ? '—' : _formatUsdc(balance!.usdc),
-                    valueColor: TibaneColors.gold,
+                    valueColor: context.tibaneColors.warning,
                   ),
                 ),
               ],
@@ -405,13 +417,19 @@ class _BalanceCell extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label, style: monoStyle(fontSize: 9, color: TibaneColors.textDim)),
+        Text(
+          label,
+          style: context.tibaneMono(
+            fontSize: 9,
+            color: context.tibaneColors.textDim,
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: monoStyle(
+          style: context.tibaneMono(
             fontSize: 14,
-            color: valueColor ?? TibaneColors.text,
+            color: valueColor ?? context.tibaneColors.text,
           ),
         ),
       ],
@@ -435,8 +453,8 @@ class _LockToggle extends StatelessWidget {
       child: Switch.adaptive(
         value: value,
         onChanged: onChanged,
-        activeThumbColor: TibaneColors.error,
-        activeTrackColor: TibaneColors.error.withValues(alpha: 0.5),
+        activeThumbColor: context.tibaneColors.error,
+        activeTrackColor: context.tibaneColors.error.withValues(alpha: 0.5),
       ),
     );
   }

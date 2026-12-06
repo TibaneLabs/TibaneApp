@@ -83,7 +83,7 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
     final approved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(single == null ? l10n.web3RevokeAll : l10n.web3RevokeTitle),
         content: Text(
           single == null
@@ -99,7 +99,7 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
             ),
             onPressed: () => Navigator.pop(ctx, true),
@@ -148,7 +148,7 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
     final l10n = context.l10n;
     final busy = _loading || _revoking;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.web3Title, maxLines: 2),
         actions: [
@@ -161,11 +161,13 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
       ),
       body: SafeArea(
         child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+            ? Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               )
             : RefreshIndicator(
-                color: TibaneColors.orange,
+                color: context.tibaneColors.orange,
                 onRefresh: () async {
                   if (!busy) await _load();
                 },
@@ -178,7 +180,7 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: TibaneColors.error),
+                          style: TextStyle(color: context.tibaneColors.error),
                         ),
                       )
                     else if (_connections.isEmpty)
@@ -186,10 +188,10 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
                         padding: const EdgeInsets.all(24),
                         child: Column(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.link_off,
                               size: 48,
-                              color: TibaneColors.textDim,
+                              color: context.tibaneColors.textDim,
                             ),
                             const SizedBox(height: 16),
                             Text(
@@ -224,7 +226,7 @@ class _Web3ConnectionsScreenState extends State<Web3ConnectionsScreen> {
               child: FilledButton(
                 onPressed: busy ? null : () => _revoke(),
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   minimumSize: const Size(0, 48),
                 ),
@@ -270,12 +272,12 @@ class _ConnectionRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: TibaneColors.orange.withValues(alpha: 0.1),
+              color: context.tibaneColors.orange.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(
               connection.isSession ? Icons.link : Icons.public,
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               size: 16,
             ),
           ),
@@ -288,8 +290,8 @@ class _ConnectionRow extends StatelessWidget {
                   connection.name.isEmpty
                       ? l10n.web3UnknownHost
                       : connection.name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                   ),
                 ),
@@ -297,9 +299,9 @@ class _ConnectionRow extends StatelessWidget {
                 if (connection.created case final created?)
                   Text(
                     l10n.web3ConnectedAt(_formatTime(created, l10n)),
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
               ],
@@ -308,7 +310,7 @@ class _ConnectionRow extends StatelessWidget {
           IconButton(
             tooltip: l10n.web3RevokeAction,
             icon: const Icon(Icons.delete_outline, size: 18),
-            color: TibaneColors.error,
+            color: context.tibaneColors.error,
             onPressed: onRevoke,
           ),
         ],

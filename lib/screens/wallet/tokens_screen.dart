@@ -94,8 +94,8 @@ class _TokensScreenState extends State<TokensScreen> {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
-        child: CircularProgressIndicator(color: TibaneColors.orange),
+      builder: (_) => Center(
+        child: CircularProgressIndicator(color: context.tibaneColors.orange),
       ),
     );
     try {
@@ -168,11 +168,11 @@ class _TokensScreenState extends State<TokensScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.tokensRemoveTitle),
         content: Text(
           l10n.tokensRemoveBody(t.symbol.isEmpty ? t.address : t.symbol),
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -183,7 +183,7 @@ class _TokensScreenState extends State<TokensScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.actionRemove,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -208,7 +208,7 @@ class _TokensScreenState extends State<TokensScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.tokensTitle),
         actions: [
@@ -228,8 +228,10 @@ class _TokensScreenState extends State<TokensScreen> {
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
             if (_error != null) {
@@ -238,7 +240,7 @@ class _TokensScreenState extends State<TokensScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -256,7 +258,7 @@ class _TokensScreenState extends State<TokensScreen> {
                 .toList();
 
             return RefreshIndicator(
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
@@ -268,9 +270,9 @@ class _TokensScreenState extends State<TokensScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         l10n.tokensNoneTracked,
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 12,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
                     )
@@ -317,7 +319,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
-    style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+    style: context.tibaneMono(
+      fontSize: 10,
+      color: context.tibaneColors.textDim,
+    ),
   );
 }
 
@@ -345,19 +350,25 @@ class _TokenRow extends StatelessWidget {
               children: [
                 Text(
                   token.symbol.isEmpty ? l10n.tokensNoSymbol : token.symbol,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   token.name,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textMuted,
+                  ),
                 ),
                 Text(
                   preview,
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ],
             ),
@@ -365,7 +376,7 @@ class _TokenRow extends StatelessWidget {
           IconButton(
             tooltip: l10n.actionRemove,
             icon: const Icon(Icons.delete_outline, size: 18),
-            color: TibaneColors.error,
+            color: context.tibaneColors.error,
             onPressed: onDelete,
           ),
         ],
@@ -397,8 +408,8 @@ class _CuratedRow extends StatelessWidget {
                   children: [
                     Text(
                       token.symbol,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -416,16 +427,16 @@ class _CuratedRow extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: TibaneColors.cyan.withValues(
+                                  color: context.tibaneColors.cyan.withValues(
                                     alpha: 0.1,
                                   ),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   t,
-                                  style: monoStyle(
+                                  style: context.tibaneMono(
                                     fontSize: 9,
-                                    color: TibaneColors.cyan,
+                                    color: context.tibaneColors.cyan,
                                   ),
                                 ),
                               ),
@@ -436,7 +447,10 @@ class _CuratedRow extends StatelessWidget {
                 ),
                 Text(
                   token.name,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textMuted,
+                  ),
                 ),
               ],
             ),
@@ -444,8 +458,8 @@ class _CuratedRow extends StatelessWidget {
           OutlinedButton(
             onPressed: onAdd,
             style: OutlinedButton.styleFrom(
-              foregroundColor: TibaneColors.orange,
-              side: const BorderSide(color: TibaneColors.orange),
+              foregroundColor: context.tibaneColors.orange,
+              side: BorderSide(color: context.tibaneColors.orange),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               minimumSize: const Size(0, 0),
             ),
@@ -518,7 +532,7 @@ class _AddressEntryDialogState extends State<_AddressEntryDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text(l10n.tokensAddDialogTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -526,7 +540,7 @@ class _AddressEntryDialogState extends State<_AddressEntryDialog> {
         children: [
           Text(
             l10n.tokensAddDialogBody,
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -534,7 +548,7 @@ class _AddressEntryDialogState extends State<_AddressEntryDialog> {
             autocorrect: false,
             autofocus: true,
             decoration: InputDecoration(labelText: l10n.labelAddress),
-            style: monoStyle(fontSize: 13),
+            style: context.tibaneMono(fontSize: 13),
           ),
         ],
       ),
@@ -547,7 +561,7 @@ class _AddressEntryDialogState extends State<_AddressEntryDialog> {
           onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
           child: Text(
             l10n.tokensDiscover,
-            style: const TextStyle(color: TibaneColors.orange),
+            style: TextStyle(color: context.tibaneColors.orange),
           ),
         ),
       ],
@@ -564,22 +578,25 @@ class _DiscoveredPreviewDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text(l10n.tokensAddThisTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row(l10n.labelName, token.name),
-          _row(l10n.labelSymbol, token.symbol),
-          _row(l10n.labelType, token.type),
-          _row(l10n.labelDecimals, token.decimals.toString()),
+          _row(context, l10n.labelName, token.name),
+          _row(context, l10n.labelSymbol, token.symbol),
+          _row(context, l10n.labelType, token.type),
+          _row(context, l10n.labelDecimals, token.decimals.toString()),
           if (token.totalSupply != null && token.totalSupply!.isNotEmpty)
-            _row(l10n.labelTotalSupply, token.totalSupply!),
+            _row(context, l10n.labelTotalSupply, token.totalSupply!),
           const SizedBox(height: 8),
           Text(
             token.address,
-            style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textMuted,
+            ),
           ),
         ],
       ),
@@ -592,14 +609,14 @@ class _DiscoveredPreviewDialog extends StatelessWidget {
           onPressed: () => Navigator.pop(context, true),
           child: Text(
             l10n.actionAdd,
-            style: const TextStyle(color: TibaneColors.orange),
+            style: TextStyle(color: context.tibaneColors.orange),
           ),
         ),
       ],
     );
   }
 
-  Widget _row(String k, String v) => Padding(
+  Widget _row(BuildContext context, String k, String v) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(
       children: [
@@ -607,13 +624,19 @@ class _DiscoveredPreviewDialog extends StatelessWidget {
           width: 100,
           child: Text(
             k,
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
           ),
         ),
         Expanded(
           child: Text(
             v,
-            style: monoStyle(fontSize: 12, color: TibaneColors.text),
+            style: context.tibaneMono(
+              fontSize: 12,
+              color: context.tibaneColors.text,
+            ),
           ),
         ),
       ],

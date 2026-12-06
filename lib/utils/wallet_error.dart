@@ -28,6 +28,7 @@ enum WalletErrorKey {
   swapQuoteExpired,
   invalidValue,
   signingUnavailable,
+  mpcDeviceStorageUnavailable,
   importedSolanaPromotionUnavailable,
   mnemonicMpcUnavailable,
   promotionIdentityChanged,
@@ -39,6 +40,7 @@ enum WalletErrorKey {
   invalidRpcUrl,
   noInternet,
   serverUnavailable,
+  sendSimulationRpcUnavailable,
   requestTimedOut,
   genericRetry,
 }
@@ -93,6 +95,12 @@ class WalletError {
     this.silent = false,
   });
 
+  const WalletError.sendSimulationRpcUnavailable({required this.raw, this.code})
+    : message =
+          'The Solana RPC is temporarily unavailable. Try again to preview your send.',
+      key = WalletErrorKey.sendSimulationRpcUnavailable,
+      silent = false;
+
   String localizedMessage(AppLocalizations l10n) {
     switch (key) {
       case WalletErrorKey.mnemonicRollbackIncomplete:
@@ -141,6 +149,8 @@ class WalletError {
         return l10n.walletErrorInvalidValue;
       case WalletErrorKey.signingUnavailable:
         return l10n.walletErrorSigningUnavailable;
+      case WalletErrorKey.mpcDeviceStorageUnavailable:
+        return l10n.mpcDeviceStorageUnavailable;
       case WalletErrorKey.importedSolanaPromotionUnavailable:
         return l10n.privateKeySolanaPromotionUnavailable;
       case WalletErrorKey.mnemonicMpcUnavailable:
@@ -163,6 +173,8 @@ class WalletError {
         return l10n.walletErrorNoInternet;
       case WalletErrorKey.serverUnavailable:
         return l10n.walletErrorServerUnavailable;
+      case WalletErrorKey.sendSimulationRpcUnavailable:
+        return l10n.sendSimulationRpcUnavailable;
       case WalletErrorKey.requestTimedOut:
         return l10n.walletErrorRequestTimedOut;
       case WalletErrorKey.genericRetry:
@@ -394,6 +406,14 @@ const List<(String, _FriendlyMessage)> _messageRules = [
     ),
   ),
   (
+    'mpc_device_storage_unavailable',
+    (
+      key: WalletErrorKey.mpcDeviceStorageUnavailable,
+      message:
+          'Secure device storage is unavailable. Check device security settings.',
+    ),
+  ),
+  (
     'password_update_incomplete',
     (
       key: WalletErrorKey.passwordUpdateIncomplete,
@@ -587,6 +607,13 @@ const List<(String, _FriendlyMessage)> _messageRules = [
   ),
   (
     'connection reset',
+    (
+      key: WalletErrorKey.serverUnavailable,
+      message: 'Server unavailable. Please try again later.',
+    ),
+  ),
+  (
+    'unexpected end of response',
     (
       key: WalletErrorKey.serverUnavailable,
       message: 'Server unavailable. Please try again later.',

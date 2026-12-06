@@ -13,21 +13,39 @@ import '../services/rpc_service.dart';
 import '../services/staker_instructions.dart';
 import '../services/uk_compliance_service.dart';
 import '../services/wallet/swap_asset.dart';
+import '../services/wallet/wallet_portfolio.dart';
 import '../services/wallet_service.dart';
 import '../theme/tibane_theme.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/tibane_card.dart';
 import '../widgets/token_icon.dart';
+import '../widgets/token_picker_tile.dart' show VerifiedTokenBadge;
 import '../widgets/tx_success.dart';
 import 'staking/staking_detail_screen.dart';
 import 'swap_screen.dart';
+import 'wallet/activity_screen.dart';
 import 'wallet/receive_screen.dart';
 import 'wallet/send_screen.dart';
 import 'wallet/widgets/wallet_action_button.dart';
 import '../utils/log.dart';
 import '../utils/context_extensions.dart';
+import '../utils/asset_display.dart';
 
 const _sectionTitleSize = 13.75;
+
+TextStyle _tokenCardTitleStyle(BuildContext context) => context.tibaneMono(
+  fontSize: 15,
+  color: context.tibaneColors.textMuted,
+  fontWeight: FontWeight.w600,
+);
+
+String _formatCompactUsd(double value) {
+  final magnitude = value.abs();
+  if (magnitude >= 999995000) return '\$${(value / 1e9).toStringAsFixed(2)}B';
+  if (magnitude >= 999995) return '\$${(value / 1e6).toStringAsFixed(2)}M';
+  if (magnitude >= 999.995) return '\$${(value / 1e3).toStringAsFixed(2)}k';
+  return formatUsdDisplay(value);
+}
 
 /// Read-only analytics view for a single SPL token: metadata, supply,
 /// market cap, top holders and an optional staking-pool entry point.
@@ -38,18 +56,32 @@ const _sectionTitleSize = 13.75;
 class TokenDetailScreen extends StatefulWidget {
   final String mint;
   final TokenHolding? nativeHolding;
+  final TokenHolding? initialHolding;
   final String? nativeAssetPath;
+  final bool snapshotOnly;
 
-  const TokenDetailScreen({super.key, required this.mint})
+  const TokenDetailScreen({super.key, required this.mint, this.initialHolding})
     : nativeHolding = null,
-      nativeAssetPath = null;
+      nativeAssetPath = null,
+      snapshotOnly = false;
 
   TokenDetailScreen.native({
     super.key,
     required TokenHolding holding,
     this.nativeAssetPath,
   }) : mint = holding.mint,
-       nativeHolding = holding;
+       initialHolding = holding,
+       nativeHolding = holding,
+       snapshotOnly = false;
+
+  TokenDetailScreen.snapshot({
+    super.key,
+    required TokenHolding holding,
+    this.nativeAssetPath,
+  }) : mint = holding.mint,
+       initialHolding = holding,
+       nativeHolding = holding,
+       snapshotOnly = true;
 
   @override
   State<TokenDetailScreen> createState() => _TokenDetailScreenState();
@@ -67,11 +99,25 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
   // null until the first lookup completes; the Send button stays
   // disabled until we have a positive value to send.
   BigInt? _userBalance;
+  double? _change24h;
+  late final Future<bool> _verified;
 
   @override
   void initState() {
     super.initState();
+    _userBalance = widget.initialHolding?.balance;
+    _change24h = widget.initialHolding?.priceChange24h;
+    _verified = _loadVerification();
     _loadToken();
+  }
+
+  Future<bool> _loadVerification() async {
+    final backend = context.read<WalletService>().libwallet;
+    final addresses = await backend.verifiedCuratedTokenAddresses(
+      network: widget.nativeHolding == null ? 'solana.mainnet' : null,
+    );
+    return addresses.contains(widget.mint) ||
+        addresses.contains(widget.mint.toLowerCase());
   }
 
   @override
@@ -88,6 +134,7 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
           mint: nativeHolding.mint,
           name: nativeHolding.name,
           symbol: nativeHolding.symbol,
+          imageUrl: nativeHolding.imageUrl,
           decimals: nativeHolding.decimals,
           pricePerToken: nativeHolding.priceUsd,
         );
@@ -111,6 +158,7 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
           name: 'Solana',
           symbol: 'SOL',
           decimals: 9,
+          pricePerToken: widget.initialHolding?.priceUsd,
         );
         _holders = const [];
         _loading = false;
@@ -148,21 +196,23 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
     }
   }
 
-  /// When ModChain's getAsset has no price, ask Jupiter's price API — which
-  /// covers any actively-traded SPL — so the Market Cap stat can
-  /// render for the long tail of tokens too. Idempotent: skips if a
-  /// price is already populated or if the screen has unmounted.
+  /// Preserve the ModChain price when available and fill missing quote data.
   Future<void> _backfillPriceIfMissing() async {
     final token = _token;
-    if (token == null || token.pricePerToken != null) return;
+    if (token == null || (token.pricePerToken != null && _change24h != null)) {
+      return;
+    }
     final jupiter = JupiterService();
     try {
-      final prices = await jupiter.fetchTokenPrices([widget.mint]);
+      final quotes = await jupiter.fetchTokenPriceQuotes([widget.mint]);
       if (!mounted) return;
-      final price = prices[widget.mint];
-      if (price == null || price <= 0) return;
+      final quote = quotes[widget.mint];
+      if (quote == null) return;
       setState(() {
-        _token = _token!.copyWith(pricePerToken: price);
+        _token = _token!.copyWith(
+          pricePerToken: _token!.pricePerToken ?? quote.priceUsd,
+        );
+        _change24h = quote.percentChange24h ?? _change24h;
       });
     } finally {
       jupiter.dispose();
@@ -192,7 +242,7 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
           if (acc.mint == widget.mint) total += acc.amount;
         }
       }
-      if (!mounted) return;
+      if (!mounted || wallet.publicKey != owner) return;
       setState(() => _userBalance = total);
     } catch (e) {
       if (!mounted) return;
@@ -241,26 +291,28 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(context.l10n.tokenDetailTitle)),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: TibaneColors.orange),
+          ? Center(
+              child: CircularProgressIndicator(
+                color: context.tibaneColors.orange,
+              ),
             )
           : _error != null
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.search_off,
                     size: 48,
-                    color: TibaneColors.textDim,
+                    color: context.tibaneColors.textDim,
                   ),
                   const SizedBox(height: 16),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                 ],
               ),
@@ -272,7 +324,10 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
               holders: _holders,
               stakingPool: _stakingPool,
               userBalance: _userBalance,
+              change24h: _change24h,
+              verified: _verified,
               nativeAssetPath: widget.nativeAssetPath,
+              snapshotOnly: widget.snapshotOnly,
               onRefresh: _loadToken,
             ),
     );
@@ -284,23 +339,36 @@ class _TokenDetails extends StatelessWidget {
   final List<TokenHolder> holders;
   final StakingPool? stakingPool;
   final BigInt? userBalance;
+  final double? change24h;
+  final Future<bool> verified;
   final String? nativeAssetPath;
   final Future<void> Function() onRefresh;
+  final bool snapshotOnly;
 
   const _TokenDetails({
     required this.token,
     required this.holders,
     required this.onRefresh,
+    required this.verified,
+    this.change24h,
     this.stakingPool,
     this.userBalance,
     this.nativeAssetPath,
+    this.snapshotOnly = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isNative = _isNativeToken(token);
+    final isNative = snapshotOnly
+        ? token.mint.endsWith('.NATIVE')
+        : _isNativeToken(token);
+    final nativeChain = token.mint == wsolMint
+        ? 'solana'
+        : portfolioChains
+              .where((chain) => portfolioNativeMint(chain) == token.mint)
+              .firstOrNull;
     return RefreshIndicator(
-      color: TibaneColors.orange,
+      color: context.tibaneColors.orange,
       onRefresh: onRefresh,
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -312,19 +380,32 @@ class _TokenDetails extends StatelessWidget {
               token: token,
               nativeAssetPath: nativeAssetPath,
               isNative: isNative,
+              verified: verified,
             ),
             const SizedBox(height: 12),
 
-            _TokenActions(token: token, userBalance: userBalance),
+            _TokenActions(
+              token: token,
+              userBalance: userBalance,
+              isNative: isNative,
+            ),
+            const SizedBox(height: 20),
+            _TokenBalanceCard(
+              token: token,
+              balance: userBalance,
+              change24h: change24h,
+            ),
+            const SizedBox(height: 8),
 
-            if (isNative && token.pricePerToken != null) ...[
-              const SizedBox(height: 20),
+            if ((isNative || snapshotOnly) && token.pricePerToken != null)
               _TokenPriceCard(price: token.pricePerToken),
+
+            if (isNative && nativeChain != null) ...[
+              const SizedBox(height: 20),
+              ActivityScreen(nativeChain: nativeChain),
             ],
 
-            if (!isNative) ...[
-              const SizedBox(height: 20),
-
+            if (!isNative && !snapshotOnly) ...[
               _MarketSection(token: token),
               const SizedBox(height: 20),
 
@@ -350,11 +431,7 @@ class _TokenDetails extends StatelessWidget {
                         Expanded(
                           child: Text(
                             context.l10n.tokenDetailStakingPool,
-                            style: const TextStyle(
-                              color: TibaneColors.text,
-                              fontSize: _sectionTitleSize,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: _tokenCardTitleStyle(context),
                           ),
                         ),
                         Container(
@@ -363,22 +440,24 @@ class _TokenDetails extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: TibaneColors.cyan.withValues(alpha: 0.1),
+                            color: context.tibaneColors.cyan.withValues(
+                              alpha: 0.1,
+                            ),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             context.l10n.tokenDetailStakingPoolActive,
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 10,
-                              color: TibaneColors.cyan,
+                              color: context.tibaneColors.cyan,
                             ),
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right,
                           size: 16,
-                          color: TibaneColors.textDim,
+                          color: context.tibaneColors.textDim,
                         ),
                       ],
                     ),
@@ -401,10 +480,12 @@ class _TokenHeader extends StatelessWidget {
   final TokenMetadata token;
   final String? nativeAssetPath;
   final bool isNative;
+  final Future<bool> verified;
 
   const _TokenHeader({
     required this.token,
     required this.isNative,
+    required this.verified,
     this.nativeAssetPath,
   });
 
@@ -429,22 +510,34 @@ class _TokenHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        token.name ?? context.l10n.tokenDetailUnknownToken,
-                        maxLines: 1,
-                        style: context.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            token.name ?? context.l10n.tokenDetailUnknownToken,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
+                        FutureBuilder<bool>(
+                          future: verified,
+                          builder: (_, snapshot) => snapshot.data == true
+                              ? const Padding(
+                                  padding: EdgeInsets.only(left: 6),
+                                  child: VerifiedTokenBadge(),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                     ),
                     if (token.symbol != null)
                       Text(
                         '\$${token.symbol}',
-                        style: const TextStyle(
-                          color: TibaneColors.textMuted,
+                        style: TextStyle(
+                          color: context.tibaneColors.textMuted,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -472,17 +565,17 @@ class _TokenHeader extends StatelessWidget {
                                   _shortTokenAddress(token.mint),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: monoStyle(
+                                  style: context.tibaneMono(
                                     fontSize: 14,
-                                    color: TibaneColors.orange,
+                                    color: context.tibaneColors.orange,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              const Icon(
+                              Icon(
                                 Icons.copy,
                                 size: 18,
-                                color: TibaneColors.orange,
+                                color: context.tibaneColors.orange,
                               ),
                             ],
                           ),
@@ -504,14 +597,18 @@ class _TokenHeader extends StatelessWidget {
 class _TokenActions extends StatelessWidget {
   final TokenMetadata token;
   final BigInt? userBalance;
+  final bool isNative;
 
-  const _TokenActions({required this.token, this.userBalance});
+  const _TokenActions({
+    required this.token,
+    required this.isNative,
+    this.userBalance,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isUk = context.watch<UkComplianceService>().isUk;
-    final isNative = _isNativeToken(token);
     final isNativeSol = token.mint == wsolMint;
     final network = context.read<WalletService>().libwallet.currentNetwork;
     final nativeMint = nativeSwapMint(network?.type ?? NetworkType.solana);
@@ -526,7 +623,7 @@ class _TokenActions extends StatelessWidget {
       children: [
         WalletActionButton(
           label: l10n.receiveTitle,
-          icon: Icons.arrow_downward,
+          icon: WalletActionIcon.receive,
           onTap: () => Navigator.of(
             context,
           ).push(MaterialPageRoute(builder: (_) => const ReceiveScreen())),
@@ -534,7 +631,7 @@ class _TokenActions extends StatelessWidget {
         const SizedBox(width: 12),
         WalletActionButton(
           label: l10n.dashboardSend,
-          icon: Icons.arrow_upward,
+          icon: WalletActionIcon.send,
           onTap: canSend
               ? () => Navigator.of(context).push(
                   MaterialPageRoute(
@@ -544,20 +641,21 @@ class _TokenActions extends StatelessWidget {
                             mint: token.mint,
                             symbol: token.symbol,
                             decimals: token.decimals,
+                            imageUrl: token.imageUrl,
                           ),
                   ),
                 )
               : null,
         ),
-        if (!isUk) ...[
+        if (!isUk && network?.type != NetworkType.bitcoin) ...[
           const SizedBox(width: 12),
           WalletActionButton(
             label: l10n.swapButton,
-            icon: Icons.swap_horiz,
+            icon: WalletActionIcon.swap,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => Scaffold(
-                  backgroundColor: TibaneColors.black,
+                  backgroundColor: context.tibaneColors.background,
                   appBar: AppBar(title: Text(l10n.swapButton)),
                   body: isNative
                       ? SwapScreen(
@@ -614,8 +712,14 @@ class _MarketSection extends StatelessWidget {
           const SizedBox(height: 8),
           StatCard(
             label: l10n.tokenDetailBurned,
-            value: formatTokenAmount(token.burned, token.decimals),
-            valueColor: TibaneColors.orange,
+            value:
+                formatSpecialAssetAmount(
+                  token.burned,
+                  token.decimals,
+                  token.mint,
+                ) ??
+                formatTokenAmount(token.burned, token.decimals),
+            valueColor: context.tibaneColors.orange,
             icon: Icons.local_fire_department,
           ),
         ],
@@ -634,9 +738,44 @@ class _TokenPriceCard extends StatelessWidget {
     final price = this.price;
     return _TokenStatCard(
       label: context.l10n.tokenDetailPrice,
-      value: price == null
+      value: price == null || !price.isFinite
           ? 'N/A'
-          : '\$${price.toStringAsFixed(price < 0.01 ? 8 : 4)}',
+          : price > 0 && price < 0.005
+          ? r'<$0.01'
+          : formatUsdDisplay(price),
+    );
+  }
+}
+
+class _TokenBalanceCard extends StatelessWidget {
+  const _TokenBalanceCard({
+    required this.token,
+    required this.balance,
+    required this.change24h,
+  });
+
+  final TokenMetadata token;
+  final BigInt? balance;
+  final double? change24h;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = balance;
+    final price = token.pricePerToken;
+    final quantity = amount == null
+        ? null
+        : amount.toDouble() / BigInt.from(10).pow(token.decimals).toDouble();
+    final usd = quantity == null || price == null ? null : quantity * price;
+    final change = change24h;
+    return _TokenStatCard(
+      label: context.l10n.tokenDetailBalance,
+      value: amount == null
+          ? '—'
+          : formatWalletAssetBalance(amount, token.decimals, token.mint),
+      trailing: usd == null || !usd.isFinite ? '—' : _formatCompactUsd(usd),
+      change: amount != null && amount > BigInt.zero && change?.isFinite == true
+          ? change
+          : null,
     );
   }
 }
@@ -644,23 +783,51 @@ class _TokenPriceCard extends StatelessWidget {
 class _TokenStatCard extends StatelessWidget {
   final String label;
   final String value;
-  const _TokenStatCard({required this.label, required this.value});
+  final String? trailing;
+  final double? change;
+  const _TokenStatCard({
+    required this.label,
+    required this.value,
+    this.trailing,
+    this.change,
+  });
 
   @override
   Widget build(BuildContext context) {
     final style = context.textTheme.titleLarge;
     final valueSize = (style?.fontSize ?? 22) * 1.15;
     const valueLineHeight = 1.3;
+    final valueStyle = (style ?? const TextStyle()).copyWith(
+      color: context.tibaneColors.text,
+      fontWeight: FontWeight.w700,
+      fontSize: trailing == null ? valueSize : valueSize * 0.82,
+      height: valueLineHeight,
+    );
+    final percent = change;
+    final changeColor = percent == null || percent == 0
+        ? context.tibaneColors.textMuted
+        : percent > 0
+        ? context.tibaneColors.cyan
+        : context.tibaneColors.error;
+    Widget amount(String text, AlignmentDirectional alignment) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(text, maxLines: 1, style: valueStyle),
+    );
     return TibaneCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: monoStyle(
-              fontSize: _sectionTitleSize,
-              color: TibaneColors.textMuted,
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(15) * 1.4,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label.toUpperCase(),
+                style: _tokenCardTitleStyle(context),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -669,19 +836,46 @@ class _TokenStatCard extends StatelessWidget {
                 (MediaQuery.textScalerOf(context).scale(valueSize) *
                         valueLineHeight)
                     .ceilToDouble(),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                value,
-                maxLines: 1,
-                style: (style ?? const TextStyle()).copyWith(
-                  color: TibaneColors.text,
-                  fontWeight: FontWeight.w700,
-                  fontSize: valueSize,
-                  height: valueLineHeight,
+            child: Row(
+              children: [
+                Expanded(
+                  child: amount(value, AlignmentDirectional.centerStart),
                 ),
-              ),
+                if (trailing case final right?) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: amount(right, AlignmentDirectional.centerEnd),
+                  ),
+                ],
+                if (percent != null) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Container(
+                        key: const Key('token-balance-change-24h'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: changeColor.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${percent > 0 ? '+' : ''}${percent.toStringAsFixed(2)}%',
+                          style: TextStyle(
+                            color: changeColor,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -703,10 +897,11 @@ String _formatMarketCap(TokenMetadata token) {
   final supplyDouble =
       token.supply.toDouble() / BigInt.from(10).pow(token.decimals).toDouble();
   final mcap = supplyDouble * token.pricePerToken!;
+  if (!mcap.isFinite) return 'N/A';
   if (mcap >= 1e9) return '\$${(mcap / 1e9).toStringAsFixed(2)}B';
   if (mcap >= 1e6) return '\$${(mcap / 1e6).toStringAsFixed(2)}M';
-  if (mcap >= 1e3) return '\$${(mcap / 1e3).toStringAsFixed(1)}K';
-  return '\$${mcap.toStringAsFixed(2)}';
+  if (mcap >= 1e3) return '\$${(mcap / 1e3).toStringAsFixed(2)}K';
+  return formatUsdDisplay(mcap);
 }
 
 class _HoldersSection extends StatelessWidget {
@@ -726,15 +921,15 @@ class _HoldersSection extends StatelessWidget {
           actions: [
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: TibaneColors.textDim,
-                foregroundColor: TibaneColors.text,
+                backgroundColor: context.tibaneColors.textDim,
+                foregroundColor: context.tibaneColors.text,
               ),
               onPressed: () => Navigator.pop(dialogContext, false),
               child: Text(l10n.actionCancel),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: TibaneColors.orange,
+                backgroundColor: context.tibaneColors.orange,
                 foregroundColor: TibaneColors.black,
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
@@ -755,9 +950,9 @@ class _HoldersSection extends StatelessWidget {
       children: [
         Text(
           context.l10n.tokenDetailTopHolders,
-          style: monoStyle(
+          style: context.tibaneMono(
             fontSize: _sectionTitleSize,
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
           ),
         ),
         const SizedBox(height: 12),
@@ -765,7 +960,8 @@ class _HoldersSection extends StatelessWidget {
           child: Column(
             children: [
               for (var i = 0; i < holders.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: TibaneColors.border),
+                if (i > 0)
+                  Divider(height: 1, color: context.tibaneColors.border),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(
@@ -776,11 +972,11 @@ class _HoldersSection extends StatelessWidget {
                           '#${i + 1}',
                           maxLines: 1,
                           softWrap: false,
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 13.2,
                             color: i < 3
-                                ? TibaneColors.gold
-                                : TibaneColors.textDim,
+                                ? context.tibaneColors.warning
+                                : context.tibaneColors.textDim,
                           ),
                         ),
                       ),
@@ -805,17 +1001,17 @@ class _HoldersSection extends StatelessWidget {
                                     maxLines: 1,
                                     softWrap: false,
                                     overflow: TextOverflow.ellipsis,
-                                    style: monoStyle(
+                                    style: context.tibaneMono(
                                       fontSize: 14.4,
-                                      color: TibaneColors.orange,
+                                      color: context.tibaneColors.orange,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(
+                                Icon(
                                   Icons.open_in_new,
                                   size: 12,
-                                  color: TibaneColors.orange,
+                                  color: context.tibaneColors.orange,
                                 ),
                               ],
                             ),
@@ -824,12 +1020,12 @@ class _HoldersSection extends StatelessWidget {
                       ),
                       Text(
                         '${holders[i].percentage.toStringAsFixed(2)}%',
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 14.4,
                           fontWeight: FontWeight.w500,
                           color: holders[i].percentage > 5
-                              ? TibaneColors.orange
-                              : TibaneColors.text,
+                              ? context.tibaneColors.orange
+                              : context.tibaneColors.text,
                         ),
                       ),
                     ],

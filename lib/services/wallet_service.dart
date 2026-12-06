@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libwallet/libwallet.dart'
-    show Asset, NetworkType, Transaction, SigningKey;
+    show Asset, Network, NetworkType, Transaction, SigningKey;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/solana_constants.dart';
@@ -14,6 +14,7 @@ import 'ethereum_rpc_service.dart';
 import 'hardware/hardware_wallet_service.dart';
 import 'relay_service.dart';
 import 'rpc_service.dart';
+import 'swap_receipt_journal.dart';
 import 'tx_confirmation.dart';
 import 'wallet/accounts_service.dart';
 import 'wallet/asset_network.dart';
@@ -100,7 +101,7 @@ class WalletService extends ChangeNotifier {
   final LibwalletBackend _libwallet;
   final EthereumRpcService _ethereumRpc;
   final EthUsdPriceService _ethPriceService;
-  final Map<String, CoinbaseSpotPriceService> _bitcoinPriceServices = {};
+  final Map<String, CoinbaseSpotPriceService> _nativeSpotPrices = {};
 
   /// Single source of truth for the account list + current account (Phase
   /// "accounts cubit"). WalletService delegates its account API to this.
@@ -115,6 +116,13 @@ class WalletService extends ChangeNotifier {
   final _auth = AuthService();
 
   WalletKind _kind = WalletKind.mwa;
+  String? _focusedWalletAccountId;
+
+  /// The account deliberately opened in Wallet, not just the current signer.
+  String? get focusedWalletAccountId =>
+      _focusedWalletAccountId == currentAccount?.id
+      ? _focusedWalletAccountId
+      : null;
 
   // RPC balances for MWA mode and the dashboard's direct Solana scan.
   // The direct scan can correct a missing or stale native SOL Asset.
@@ -160,6 +168,27 @@ class WalletService extends ChangeNotifier {
   /// The account that signs right now, as a [UnifiedAccount]. Reflects the
   /// active backend; null when no account is resolved yet.
   UnifiedAccount? get currentAccount => _accountsService.current;
+
+  Network? get swapReceiptNetwork =>
+      _kind == WalletKind.inapp ? _libwallet.currentNetwork : null;
+
+  Future<SwapProviderStatus> swapOrderStatus(String orderId) async {
+    final client = await _libwallet.ensureClient();
+    final status = await client.swap.orderStatus(orderId);
+    return (
+      txHash: status.txHash,
+      isSuccess: status.isSuccess,
+      isFailed: status.isFailed,
+    );
+  }
+
+  String? get swapReceiptScope {
+    final address = publicKey;
+    if (!isConnected || address == null || address.isEmpty) return null;
+    final network = swapReceiptNetwork?.id;
+    if (_kind == WalletKind.inapp && network == null) return null;
+    return '${_kind.name}:${network ?? 'solana-mainnet'}:$address';
+  }
 
   /// Whether to show Solana-only features (Staking, Incinerator) for the
   /// current account. False only when the current account is a known
@@ -231,6 +260,27 @@ class WalletService extends ChangeNotifier {
           _bitcoinFamilyPriceContext == _balanceContextKey()
       ? _bitcoinFamilyPriceUsd
       : null;
+
+  /// Spot price only; this read never needs a wallet address or balance.
+  Future<double?> getNativeSpotPriceUsd(Network network) async {
+    if (network.testNet) return null;
+    final symbol = switch ((network.type, network.chainId)) {
+      (NetworkType.solana, 'mainnet') => 'SOL',
+      (NetworkType.evm, '1') => 'ETH',
+      (NetworkType.bitcoin, 'bitcoin') => 'BTC',
+      (NetworkType.bitcoin, 'bitcoin-cash') => 'BCH',
+      (NetworkType.bitcoin, 'dogecoin') => 'DOGE',
+      (NetworkType.bitcoin, 'litecoin') => 'LTC',
+      _ => null,
+    };
+    if (symbol == null) return null;
+    return symbol == 'ETH'
+        ? _ethPriceService.getPriceUsd()
+        : _spotPriceService(symbol).getPriceUsd();
+  }
+
+  CoinbaseSpotPriceService _spotPriceService(String symbol) => _nativeSpotPrices
+      .putIfAbsent(symbol, () => CoinbaseSpotPriceService(symbol: symbol));
 
   String? get _bitcoinFamilySymbol {
     final network = _libwallet.currentNetwork;
@@ -416,6 +466,7 @@ class WalletService extends ChangeNotifier {
       await _mwa.disconnect();
       await _accountsService.clearLocalWalletState();
       await ActivityHistoryCache().clear();
+      await SwapReceiptJournal.instance.clear();
       await _auth.logout();
       _authedAddress = null;
       _lastAddress = null;
@@ -487,9 +538,54 @@ class WalletService extends ChangeNotifier {
     for (final a in _accountsService.accounts) {
       if (a.accountId == acct.id &&
           (preferredChain == null || a.chain == preferredChain)) {
-        await setCurrentAccount(a);
+        await selectWalletView(
+          a,
+          accountOnly: a.chain == 'solana' || a.chain == 'ethereum',
+        );
         break;
       }
+    }
+    return true;
+  }
+
+  /// Open an account on its portfolio network, or return to wallet overview.
+  Future<bool> selectWalletView(
+    UnifiedAccount account, {
+    bool accountOnly = false,
+  }) async {
+    String? networkId;
+    if (accountOnly) {
+      if (!account.isInApp ||
+          account.isVirtual ||
+          (account.chain != 'solana' && account.chain != 'ethereum')) {
+        return false;
+      }
+      try {
+        final backend = libwallet;
+        final current = backend.currentNetwork;
+        final network = isPortfolioNetworkForAccount(account, current)
+            ? current
+            : (await backend.listNetworks())
+                  .where(
+                    (network) => isPortfolioNetworkForAccount(account, network),
+                  )
+                  .firstOrNull;
+        if (network == null) return false;
+        networkId = network.id;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (!await setCurrentAccount(account, networkId: networkId)) return false;
+    if (accountOnly &&
+        (currentAccount?.id != account.id ||
+            !isPortfolioNetworkForAccount(account, libwallet.currentNetwork))) {
+      return false;
+    }
+    final next = accountOnly ? account.id : null;
+    if (_focusedWalletAccountId != next) {
+      _focusedWalletAccountId = next;
+      notifyListeners();
     }
     return true;
   }
@@ -505,6 +601,7 @@ class WalletService extends ChangeNotifier {
     if (acct.isMwa) await _setKind(WalletKind.mwa);
     final ok = await _accountsService.setCurrent(acct, networkId: networkId);
     if (!ok) return false;
+    if (_focusedWalletAccountId != acct.id) _focusedWalletAccountId = null;
     if (acct.isInApp) {
       await _setKind(WalletKind.inapp);
       // Rebuild the selected account after libwallet has switched network /
@@ -894,11 +991,9 @@ class WalletService extends ChangeNotifier {
               native.amount.value > BigInt.zero &&
               !hasLibwalletPrice) {
             try {
-              final service = _bitcoinPriceServices.putIfAbsent(
+              final price = await _spotPriceService(
                 bitcoinSymbol,
-                () => CoinbaseSpotPriceService(symbol: bitcoinSymbol),
-              );
-              final price = await service.getPriceUsd();
+              ).getPriceUsd();
               if (contextKey != _balanceContextKey()) return;
               _bitcoinFamilyPriceUsd = price;
               _bitcoinFamilyPriceContext = contextKey;
@@ -1068,7 +1163,7 @@ class WalletService extends ChangeNotifier {
   void dispose() {
     _ethereumRpc.dispose();
     _ethPriceService.dispose();
-    for (final service in _bitcoinPriceServices.values) {
+    for (final service in _nativeSpotPrices.values) {
       service.dispose();
     }
     _accountsService.removeListener(notifyListeners);

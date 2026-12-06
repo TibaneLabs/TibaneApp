@@ -19,7 +19,7 @@ class WalletsAccountsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.settingsWalletsAccountsTitle)),
       body: SafeArea(
         child: SingleChildScrollView(

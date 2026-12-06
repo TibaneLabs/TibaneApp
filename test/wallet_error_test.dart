@@ -11,6 +11,22 @@ import 'package:flutter/widgets.dart';
 /// libwallet / chain / aggregator errors to friendly messages while keeping
 /// the raw text for debugging. See ERROR_DISPLAY_AUDIT.md.
 void main() {
+  test(
+    'incomplete RPC response is localized and retains its technical detail',
+    () async {
+      const message =
+          'env error: rpc getLatestBlockhash request failed: unexpected end of response';
+      final error = WalletError.from(
+        const LibwalletException(code: '500', message: message),
+      );
+      expect(error.key, WalletErrorKey.serverUnavailable);
+      expect(error.raw, message);
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = await AppLocalizations.delegate.load(locale);
+        expect(error.localizedMessage(l10n), l10n.walletErrorServerUnavailable);
+      }
+    },
+  );
   group('SwapError (stable code — swap quote failures)', () {
     test('maps no_liquidity to a friendly message and keeps the code', () {
       final we = WalletError.from(

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:libwallet/libwallet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
+import 'package:tibaneapp/services/wallet/mnemonic_import_failure.dart';
 import 'package:tibaneapp/services/wallet/logical_wallet.dart';
 import 'package:tibaneapp/services/wallet/unified_account.dart';
 import 'package:tibaneapp/services/wallet/wallet_group_store.dart';
@@ -74,7 +75,8 @@ class _Client implements LibwalletClient {
     : wallets = WalletApi(transport),
       accounts = AccountApi(transport),
       networks = NetworkApi(transport),
-      walletKeys = WalletKeyApi(transport);
+      walletKeys = WalletKeyApi(transport),
+      storeKeys = StoreKeyApi(transport);
   @override
   final WalletApi wallets;
   @override
@@ -83,6 +85,8 @@ class _Client implements LibwalletClient {
   final NetworkApi networks;
   @override
   final WalletKeyApi walletKeys;
+  @override
+  final StoreKeyApi storeKeys;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -360,6 +364,50 @@ void main() {
     },
   );
 
+  test(
+    'native word and checksum failures preserve only safe diagnostics',
+    () async {
+      var words = _publicPhrase.split(' ');
+      words[3] = 'private-fixture-not-in-word-list';
+      await expectLater(
+        import(mnemonic: words.join(' ')),
+        throwsA(
+          isA<MnemonicImportFailure>()
+              .having(
+                (error) => error.issue,
+                'reason',
+                MnemonicImportIssue.invalidWord,
+              )
+              .having((error) => error.wordPosition, 'position', 4)
+              .having(
+                (error) => error.diagnostic,
+                'safe detail',
+                isNot(contains(words[3])),
+              ),
+        ),
+      );
+      final sameWords = List.filled(12, 'abandon').join(' ');
+      await expectLater(
+        import(mnemonic: sameWords),
+        throwsA(
+          isA<MnemonicImportFailure>()
+              .having(
+                (error) => error.issue,
+                'reason',
+                MnemonicImportIssue.invalidChecksum,
+              )
+              .having(
+                (error) => error.stage,
+                'stage',
+                MnemonicImportStage.saveWallet,
+              ),
+        ),
+      );
+      expect(await client.wallets.list(), isEmpty);
+      expect(await client.accounts.list(), isEmpty);
+    },
+  );
+
   for (final failAt in ['second curve', 'bitcoin account']) {
     test(
       '$failAt failure rolls back only owned wallets and preserves current account',
@@ -388,7 +436,26 @@ void main() {
             keys: [KeyDescription.password(_password)],
           );
         };
-        await expectLater(import(), throwsStateError);
+        await expectLater(
+          import(),
+          throwsA(
+            isA<MnemonicImportFailure>()
+                .having(
+                  (error) => error.stage,
+                  'stage',
+                  failAt == 'bitcoin account'
+                      ? MnemonicImportStage.createAccount
+                      : MnemonicImportStage.saveWallet,
+                )
+                .having(
+                  (error) => error.network,
+                  'network',
+                  failAt == 'bitcoin account'
+                      ? MnemonicImportNetwork.bitcoin
+                      : MnemonicImportNetwork.ethereumBitcoin,
+                ),
+          ),
+        );
         expect((await client.wallets.list()).map((w) => w.id).toSet(), {
           old.id,
           concurrent!.id,
