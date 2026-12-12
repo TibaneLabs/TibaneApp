@@ -150,7 +150,7 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
         if (!didPop && !_busy) setState(() => _kind = null);
       },
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(title: Text(l10n.hwAddTitle)),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -177,7 +177,7 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
       children: [
         Text(
           l10n.hwAddBody,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 20),
         _KindTile(
@@ -219,8 +219,8 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
         FilledButton(
           onPressed: _busy ? null : onAction,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
-            foregroundColor: TibaneColors.black,
+            backgroundColor: context.tibaneColors.orange,
+            foregroundColor: context.tibaneColors.background,
             minimumSize: const Size.fromHeight(52),
           ),
           child: _busy
@@ -235,7 +235,7 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
           Text(
             _progress!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
         ],
         if (_error != null) ...[
@@ -243,7 +243,7 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
           Text(
             _error!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TibaneColors.orange, height: 1.4),
+            style: TextStyle(color: context.tibaneColors.orange, height: 1.4),
           ),
         ],
       ],
@@ -252,7 +252,7 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
 
   Widget _muted(String text) => Text(
     text,
-    style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+    style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
   );
 
   Widget _catcardPage(BuildContext context) {
@@ -265,9 +265,9 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
+            Icon(
               Icons.warning_amber_rounded,
-              color: TibaneColors.gold,
+              color: context.tibaneColors.warning,
               size: 20,
             ),
             const SizedBox(width: 8),
@@ -354,15 +354,15 @@ class _KindTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: TibaneColors.card,
+      color: context.tibaneColors.card,
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: Icon(icon, color: TibaneColors.orange),
+        leading: Icon(icon, color: context.tibaneColors.orange),
         title: Text(title),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,

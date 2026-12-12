@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/wallet/initial_backup_pending.dart';
 import '../../theme/tibane_theme.dart';
 import '../../widgets/gradient_button.dart';
 import 'inapp_export_screen.dart';
@@ -27,7 +28,9 @@ class PostCreateBackupScreen extends StatelessWidget {
         builder: (_) => InAppExportScreen(initialBackupWalletId: walletId),
       ),
     );
-    if (completed == true && context.mounted) onDone();
+    if (completed != true) return;
+    await InitialBackupPending.clear(walletId);
+    if (context.mounted) onDone();
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:phone_form_field/phone_form_field.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/wallet/initial_backup_pending.dart';
 import '../../services/wallet/biometric.dart';
 import '../../services/wallet/creation.dart';
 import '../../services/wallet_service.dart';
@@ -207,6 +208,9 @@ class _InAppCreateScreenState extends State<InAppCreateScreen> {
       }
       final createdWalletId = wallet.libwallet.walletId;
       if (createdWalletId == null) throw StateError('No wallet to export');
+      // Owed until saved: the app asks again at startup if it is killed on
+      // the backup screen.
+      await InitialBackupPending.set(createdWalletId);
       await wallet.useLibwallet();
       if (!mounted) return;
       setState(() {

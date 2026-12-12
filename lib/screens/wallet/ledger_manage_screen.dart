@@ -277,7 +277,7 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
     return PopScope(
       canPop: _busy == null,
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(title: Text(l10n.hwLedgerManageTitle)),
         body: SafeArea(
           child: ValueListenableBuilder<LedgerConnectionState>(
@@ -294,14 +294,14 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
                   const SizedBox(height: 12),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.orange),
+                    style: TextStyle(color: context.tibaneColors.orange),
                   ),
                 ],
                 if (_notice != null) ...[
                   const SizedBox(height: 12),
                   Text(
                     _notice!,
-                    style: const TextStyle(color: TibaneColors.success),
+                    style: TextStyle(color: context.tibaneColors.cyan),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -329,7 +329,7 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
         const SizedBox(height: 8),
         Text(
           p == null ? _busy! : ledgerProgressText(context, p),
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
       ],
     );
@@ -341,7 +341,10 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
       children: [
         Text(
           title,
-          style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 11,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 10),
         ...children,
@@ -356,7 +359,7 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
         ),
         Text(value),
@@ -366,7 +369,7 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
 
   Widget _muted(String text) => Text(
     text,
-    style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+    style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
   );
 
   Widget _connectionCard(LedgerConnectionState conn) {
@@ -378,7 +381,9 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
         children: [
           Icon(
             device?.kind == 'usb' ? Icons.usb : Icons.bluetooth,
-            color: connected ? TibaneColors.success : TibaneColors.textDim,
+            color: connected
+                ? context.tibaneColors.cyan
+                : context.tibaneColors.textDim,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -463,7 +468,9 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
           children: [
             Icon(
               genuine ? Icons.verified : Icons.gpp_bad,
-              color: genuine ? TibaneColors.success : TibaneColors.error,
+              color: genuine
+                  ? context.tibaneColors.cyan
+                  : context.tibaneColors.error,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -553,8 +560,8 @@ class _LedgerManageScreenState extends State<LedgerManageScreen> {
             if (state.isNotEmpty)
               Text(
                 state,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   fontSize: 12,
                 ),
               ),

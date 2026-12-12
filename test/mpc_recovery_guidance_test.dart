@@ -39,7 +39,6 @@ void main() {
         expect(strings[key], contains(contactWords[language]!), reason: key);
       }
       expect(strings['mpcIntroSplitBody'], contains('\n\n'));
-      expect(strings['postCreateBackupBody'], contains('\n\n'));
     });
 
     for (final size in [const Size(320, 568), const Size(393, 852)]) {

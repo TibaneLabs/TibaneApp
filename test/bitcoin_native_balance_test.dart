@@ -11,10 +11,18 @@ import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
 const _xpub = 'example-hd-account-public-key';
 
 class _WalletTransport implements Transport {
-  _WalletTransport(this.chain, {this.watchOnly = false, this.testNet = false});
+  _WalletTransport(
+    this.chain, {
+    this.watchOnly = false,
+    this.testNet = false,
+    this.singleKey = false,
+  });
 
   final String chain;
   final bool watchOnly;
+
+  /// A signing account with no chaincode (an imported single key).
+  final bool singleKey;
   final bool testNet;
   final requests = <String>[];
   static const _date = '2026-12-02T00:00:00Z';
@@ -43,10 +51,13 @@ class _WalletTransport implements Transport {
         'Address': watchOnly
             ? 'watched-address'
             : 'stale-other-network-address',
-        'Chaincode': watchOnly ? '' : 'example-chain-code',
+        'Chaincode': watchOnly || singleKey ? '' : 'example-chain-code',
         'Created': _date,
         'Updated': _date,
       },
+      'Account/test-account:xpub' when singleKey => throw StateError(
+        'account has no chaincode',
+      ),
       'Account/test-account:xpub' => {'xpub': _xpub},
       'Asset' => <Object>[],
       _ => throw StateError('Unexpected request: $path'),
@@ -157,6 +168,18 @@ void main() {
       },
     );
     expect((await backend.getAssets()).single.amount.value, BigInt.zero);
+  });
+
+  test('a single-key account queries its address, not an xpub', () async {
+    final transport = _WalletTransport('bitcoin', singleKey: true);
+    final backend = await backendFor(transport, (request) async {
+      expect((jsonDecode(request.body) as Map)['params'], [
+        'stale-other-network-address',
+      ]);
+      return _balanceResponse('42');
+    });
+    expect((await backend.getAssets()).single.amount.value, BigInt.from(42));
+    expect(transport.requests, isNot(contains('Account/test-account:xpub')));
   });
 
   test('a bad response does not become a zero balance', () async {

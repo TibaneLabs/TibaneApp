@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../constants/solana_constants.dart';
 import '../models/token_account.dart';
 import 'rpc_service.dart';
+import 'spl_instructions.dart' show deriveATA;
 
 const _jupiterApi = 'https://api.jup.ag';
 const _jupiterApiKey = '88a07ce3-0f5d-44b3-a8d5-8cd2beab86fc';
@@ -194,9 +195,23 @@ class JupiterService {
           <({String mint, BigInt balance, int decimals, double uiBalance})>[];
 
       final byMint = <String, ({BigInt balance, int decimals})>{};
+      // The portfolio shows everything the wallet holds of a mint, across
+      // token accounts. Swaps and bulk sells spend from the associated token
+      // account only, so there a balance elsewhere must not count: it would
+      // quote more than the swap can take.
+      final spendable = nativeMint == null;
       for (final acc in [...splAccounts, ...t22Accounts]) {
         if (acc.amount <= BigInt.zero) continue;
         if (acc.mint == excludeMint) continue;
+        if (spendable &&
+            acc.pubkey !=
+                deriveATA(
+                  walletAddress,
+                  acc.mint,
+                  acc.isToken2022 ? token2022ProgramId : splTokenProgramId,
+                )) {
+          continue;
+        }
         final previous = byMint[acc.mint];
         if (previous != null && previous.decimals != acc.decimals) continue;
         byMint[acc.mint] = (

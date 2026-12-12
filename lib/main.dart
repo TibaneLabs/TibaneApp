@@ -16,6 +16,7 @@ import 'screens/clawdwallet/pairing_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/swap_screen.dart';
 import 'screens/wallet/biometric_migration_screen.dart';
+import 'screens/wallet/post_create_backup_screen.dart';
 import 'screens/wallet/wallet_screen.dart';
 import 'screens/wallet/widgets/hardware_status.dart';
 import 'services/balances_store.dart';
@@ -27,6 +28,7 @@ import 'services/token_icon_cache.dart';
 import 'services/token_meta_store.dart';
 import 'services/uk_compliance_service.dart';
 import 'services/wallet/biometric_migration_reminder.dart';
+import 'services/wallet/initial_backup_pending.dart';
 import 'services/wallet_service.dart';
 import 'theme/tibane_theme.dart';
 import 'widgets/cat_logo.dart';
@@ -254,6 +256,30 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
     });
     _initDeepLinks();
     _checkBiometricMigration();
+    _checkInitialBackup();
+  }
+
+  /// A new MPC wallet whose required first backup was never saved (the app
+  /// was closed on the backup screen) gets that screen again.
+  String? _pendingBackupWalletId;
+
+  Future<void> _checkInitialBackup() async {
+    try {
+      final id = await InitialBackupPending.walletId();
+      if (id == null || !mounted) return;
+      final client = await context
+          .read<WalletService>()
+          .libwallet
+          .ensureClient();
+      final exists = (await client.wallets.list()).any((w) => w.id == id);
+      if (!exists) {
+        await InitialBackupPending.clear(id);
+        return;
+      }
+      if (mounted) setState(() => _pendingBackupWalletId = id);
+    } catch (e) {
+      debugPrint('Initial backup check failed: $e');
+    }
   }
 
   Future<void> _checkBiometricMigration() async {
@@ -355,6 +381,13 @@ class TibaneShellState extends State<TibaneShell> with WidgetsBindingObserver {
       return const _StartupSplash();
     }
 
+    final pendingBackup = _pendingBackupWalletId;
+    if (pendingBackup != null) {
+      return PostCreateBackupScreen(
+        walletId: pendingBackup,
+        onDone: () => setState(() => _pendingBackupWalletId = null),
+      );
+    }
     if (_needsMigration == true) {
       return BiometricMigrationScreen(
         onDone: () => setState(() => _needsMigration = false),

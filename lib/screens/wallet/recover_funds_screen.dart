@@ -233,7 +233,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
     final target = await showModalBottomSheet<_Destination>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       builder: (_) => _DestinationSheet(
         chain: address.chain,
         symbol: asset.symbol.isEmpty ? address.symbol : asset.symbol,
@@ -314,11 +314,11 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.recoverExportTitle),
         content: Text(
           l10n.recoverExportWarning,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -329,7 +329,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.recoverExportReveal,
-              style: const TextStyle(color: TibaneColors.orange),
+              style: TextStyle(color: context.tibaneColors.orange),
             ),
           ),
         ],
@@ -359,7 +359,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.recoverTitle)),
       body: SafeArea(
         child: _session == null
@@ -397,7 +397,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
       children: [
         Text(
           l10n.recoverIntro,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 18),
         Wrap(
@@ -437,10 +437,10 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
           autocorrect: false,
           enableSuggestions: false,
           enableIMEPersonalizedLearning: false,
-          style: const TextStyle(color: TibaneColors.text, fontSize: 15),
+          style: TextStyle(color: context.tibaneColors.text, fontSize: 15),
           decoration: InputDecoration(
             hintText: secretHint,
-            hintStyle: const TextStyle(color: TibaneColors.textMuted),
+            hintStyle: TextStyle(color: context.tibaneColors.textMuted),
             suffixIcon: _kind == RecoverySourceKind.keystore
                 ? IconButton(
                     tooltip: l10n.recoverPickFile,
@@ -471,28 +471,31 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
           const SizedBox(height: 8),
           Text(
             l10n.recoverBitfiHint,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 13),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 13,
+            ),
           ),
         ],
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         FilledButton(
           key: const ValueKey('recover-open'),
           onPressed: _busy ? null : _open,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
-            foregroundColor: TibaneColors.black,
+            backgroundColor: context.tibaneColors.orange,
+            foregroundColor: context.tibaneColors.background,
             minimumSize: const Size.fromHeight(52),
           ),
           child: _busy
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TibaneColors.black,
+                    color: context.tibaneColors.background,
                   ),
                 )
               : Text(
@@ -503,7 +506,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
         const SizedBox(height: 16),
         Text(
           l10n.recoverPrivacyNote,
-          style: const TextStyle(color: TibaneColors.textDim, fontSize: 12),
+          style: TextStyle(color: context.tibaneColors.textDim, fontSize: 12),
         ),
       ],
     );
@@ -520,7 +523,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
     autocorrect: false,
     enableSuggestions: false,
     enableIMEPersonalizedLearning: false,
-    style: const TextStyle(color: TibaneColors.text, fontSize: 15),
+    style: TextStyle(color: context.tibaneColors.text, fontSize: 15),
     decoration: InputDecoration(
       labelText: label,
       helperText: helper,
@@ -567,11 +570,14 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
           children: [
             Text(
               l10n.recoverScanSummary(rows.length, funded.length),
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: context.tibaneColors.error),
+              ),
             ],
             if (failed.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -582,8 +588,8 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
                   children: [
                     Text(
                       l10n.recoverFailedTitle(failed.length),
-                      style: const TextStyle(
-                        color: TibaneColors.error,
+                      style: TextStyle(
+                        color: context.tibaneColors.error,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -593,8 +599,8 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           '${a.symbol} · ${a.label}: ${a.error}',
-                          style: const TextStyle(
-                            color: TibaneColors.textMuted,
+                          style: TextStyle(
+                            color: context.tibaneColors.textMuted,
                             fontSize: 12,
                           ),
                         ),
@@ -620,14 +626,14 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
               const SizedBox(height: 16),
               Text(
                 l10n.recoverNothingFound,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ],
             const SizedBox(height: 20),
             if (further)
               Text(
                 l10n.recoverScanFurtherHint,
-                style: const TextStyle(color: TibaneColors.orange),
+                style: TextStyle(color: context.tibaneColors.orange),
               ),
             OutlinedButton(
               onPressed: _busy ? null : () => _scan(start: _scannedUpTo),
@@ -648,7 +654,10 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
             const SizedBox(height: 8),
             Text(
               l10n.recoverEmptyCount(empty),
-              style: const TextStyle(color: TibaneColors.textDim, fontSize: 12),
+              style: TextStyle(
+                color: context.tibaneColors.textDim,
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 20),
             TextButton(
@@ -658,11 +667,11 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
           ],
         ),
         if (_busy)
-          const Positioned(
+          Positioned(
             left: 0,
             right: 0,
             top: 0,
-            child: LinearProgressIndicator(color: TibaneColors.orange),
+            child: LinearProgressIndicator(color: context.tibaneColors.orange),
           ),
       ],
     );
@@ -680,8 +689,8 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
               Expanded(
                 child: Text(
                   '${address.symbol} · ${address.label}',
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -700,12 +709,18 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
           ),
           SelectableText(
             address.address,
-            style: monoStyle(fontSize: 12, color: TibaneColors.textMuted),
+            style: context.tibaneMono(
+              fontSize: 12,
+              color: context.tibaneColors.textMuted,
+            ),
           ),
           if (address.path != null)
             Text(
               address.path!,
-              style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+              style: context.tibaneMono(
+                fontSize: 11,
+                color: context.tibaneColors.textDim,
+              ),
             ),
           const SizedBox(height: 10),
           // Tokens first: the native coin pays for moving them.
@@ -728,13 +743,19 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
           Expanded(
             child: Text(
               '${formatExactTokenAmount(asset.balance, asset.decimals)} $symbol',
-              style: monoStyle(fontSize: 14, color: TibaneColors.text),
+              style: context.tibaneMono(
+                fontSize: 14,
+                color: context.tibaneColors.text,
+              ),
             ),
           ),
           if (txid != null)
             IconButton(
               tooltip: l10n.recoverCopyTxid,
-              icon: const Icon(Icons.check_circle, color: TibaneColors.orange),
+              icon: Icon(
+                Icons.check_circle,
+                color: context.tibaneColors.orange,
+              ),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: txid));
                 context.showSnackBar(
@@ -747,7 +768,7 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
               onPressed: _busy ? null : () => _sweep(address, asset),
               child: Text(
                 l10n.recoverMove,
-                style: const TextStyle(color: TibaneColors.orange),
+                style: TextStyle(color: context.tibaneColors.orange),
               ),
             ),
         ],
@@ -764,15 +785,18 @@ class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
         children: [
           Text(
             'XMR · ${address.label}',
-            style: const TextStyle(
-              color: TibaneColors.text,
+            style: TextStyle(
+              color: context.tibaneColors.text,
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             l10n.recoverMoneroNote,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 13),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 13,
+            ),
           ),
           TextButton(
             onPressed: () => _export(address),
@@ -864,7 +888,7 @@ class _DestinationSheetState extends State<_DestinationSheet> {
                     ? null
                     : Text(
                         _shorten(a.address!),
-                        style: monoStyle(fontSize: 12),
+                        style: context.tibaneMono(fontSize: 12),
                       ),
                 onTap: () => Navigator.pop(context, _Destination.account(a.id)),
               ),
@@ -876,14 +900,14 @@ class _DestinationSheetState extends State<_DestinationSheet> {
             if (widget.accounts.isEmpty)
               Text(
                 l10n.recoverNoAccount(widget.symbol),
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             const SizedBox(height: 8),
             TextField(
               controller: _addressCtrl,
               autocorrect: false,
               enableSuggestions: false,
-              style: monoStyle(fontSize: 14),
+              style: context.tibaneMono(fontSize: 14),
               decoration: InputDecoration(
                 labelText: l10n.recoverAddressLabel(widget.symbol),
               ),
@@ -922,14 +946,17 @@ class _SweepConfirmDialog extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 12),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 12,
+            ),
           ),
-          SelectableText(value, style: monoStyle(fontSize: 14)),
+          SelectableText(value, style: context.tibaneMono(fontSize: 14)),
         ],
       ),
     );
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text(l10n.recoverConfirmTitle),
       content: SingleChildScrollView(
         child: Column(
@@ -959,7 +986,7 @@ class _SweepConfirmDialog extends StatelessWidget {
           onPressed: () => Navigator.pop(context, true),
           child: Text(
             l10n.recoverConfirmSend,
-            style: const TextStyle(color: TibaneColors.orange),
+            style: TextStyle(color: context.tibaneColors.orange),
           ),
         ),
       ],
@@ -982,7 +1009,7 @@ class _ExportedKeysDialog extends StatelessWidget {
       if (keys.viewKey != null) (l10n.recoverKeyView, keys.viewKey!),
     ];
     return AlertDialog(
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       title: Text('${address.symbol} · ${address.label}'),
       content: SingleChildScrollView(
         child: Column(
@@ -991,14 +1018,14 @@ class _ExportedKeysDialog extends StatelessWidget {
           children: [
             Text(
               l10n.recoverExportWarning,
-              style: const TextStyle(color: TibaneColors.error, fontSize: 12),
+              style: TextStyle(color: context.tibaneColors.error, fontSize: 12),
             ),
             for (final (label, value) in entries) ...[
               const SizedBox(height: 12),
               Text(
                 label,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   fontSize: 12,
                 ),
               ),
@@ -1007,7 +1034,7 @@ class _ExportedKeysDialog extends StatelessWidget {
                   Expanded(
                     child: SelectableText(
                       value,
-                      style: monoStyle(fontSize: 12),
+                      style: context.tibaneMono(fontSize: 12),
                     ),
                   ),
                   IconButton(

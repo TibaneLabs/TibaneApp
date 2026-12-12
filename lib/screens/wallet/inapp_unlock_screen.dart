@@ -484,17 +484,17 @@ class _InAppUnlockScreenState extends State<InAppUnlockScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline,
-                        color: TibaneColors.amber,
+                        color: context.tibaneColors.warning,
                         size: 16,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           l10n.inappUnlockSingleDeviceWarning,
-                          style: const TextStyle(
-                            color: TibaneColors.amber,
+                          style: TextStyle(
+                            color: context.tibaneColors.warning,
                             fontSize: 12.5,
                             height: 1.35,
                           ),

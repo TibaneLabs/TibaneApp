@@ -1506,6 +1506,8 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         currentAccount.pubkey != account.pubkey) {
       throw StateError('private_key_export_unavailable');
     }
+    // After the identity checks above: a re-seal changes the share's `key`.
+    unawaited(upgradePasswordKdfInBackground(password, forWalletId: wallet.id));
     return exported;
   }
 
@@ -2016,6 +2018,15 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
           ),
         );
         changed.add(plan.wallet.id);
+        // The committee changed: adopt its key ids before any check below can
+        // throw, so the active pointers never name the old generation.
+        if (_walletId == after.id) {
+          final ids = _extractKeyIdsByType(after);
+          _storeKeyId = ids['StoreKey'];
+          _passwordKeyId = ids['Password'];
+          _remoteKeyId = ids['RemoteKey'];
+          await _persistActivePointer();
+        }
         verifyMpcIdentity(plan.wallet, after);
         final remote = after.keys.singleWhere((key) => key.isRemoteKey);
         if (remote.key != validation.remoteKey) {
@@ -2028,21 +2039,19 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
           password: password,
         );
         verified++;
-        if (_walletId == after.id) {
-          final ids = _extractKeyIdsByType(after);
-          _storeKeyId = ids['StoreKey'];
-          _passwordKeyId = ids['Password'];
-          _remoteKeyId = ids['RemoteKey'];
-          await _persistActivePointer();
-        }
       }
     } catch (error) {
       _error = 'Change recovery contact failed: $error';
     }
     notifyListeners();
-    if (changed.isNotEmpty && _error == null && _walletId == expectedWalletId) {
+    // Any committed reshare makes older backups of that group stale, even if
+    // a later wallet was cancelled or failed, or the selection moved on.
+    if (changed.isNotEmpty) {
       unawaited(
-        _maybeAutoBackup(password: password).catchError((Object error) {
+        _maybeAutoBackup(
+          password: password,
+          forWalletId: changed.first,
+        ).catchError((Object error) {
           debugPrint(
             'Recovery contact backup refresh failed: ${error.runtimeType}',
           );
@@ -2137,13 +2146,14 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         password: password,
         freshRemoteKeyResource: validation.remoteKey,
       );
+      // The reshare is committed and persisted: older backups are stale
+      // whatever happens next.
+      unawaited(_maybeAutoBackup(password: password, forWalletId: targetId));
       if (_walletId != targetId) throw StateError('wallet_operation_changed');
       _storeKeyPriv = priv;
       _password = password;
       notifyListeners();
       unawaited(ensureSolanaDefault());
-      // The reshare replaced every share: older backups can't restore it.
-      unawaited(_maybeAutoBackup(password: password));
       return true;
     } catch (e) {
       _error = '2FA recovery failed: $e';
@@ -2881,6 +2891,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     final client = await ensureClient();
     final wallet = await client.wallets.get(walletId);
     await _verifyWalletPassword(client, wallet: wallet, password: password);
+    unawaited(upgradePasswordKdfInBackground(password, forWalletId: walletId));
     if (canSignWithoutDeviceShare(wallet)) return true; // Legacy D5 / seed.
     final device = wallet.keys.where((key) => key.isStoreKey).firstOrNull;
     if (device == null) return false;
@@ -3186,6 +3197,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     if (network != null &&
         BitcoinNativeBalance.supports(network) &&
         accountId != null) {
+      // A failed lookup throws: it must never read as a zero balance.
       final lookup = await bitcoinBalanceLookup(accountId);
       if (lookup == null) return const [];
       return [await _bitcoinNativeBalance.load(network, lookup)];
@@ -3199,8 +3211,10 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     final account = await client.accounts.get(accountId);
     if (account.type != 'bitcoin') return null;
     // The stored address may belong to another Bitcoin-family network.
-    // The xpub covers receive and change; a plain view account has no xpub.
-    return account.isViewOnly && account.chaincode.isEmpty
+    // The xpub covers receive and change. An account without a chaincode (a
+    // plain view account, or an imported single key) has no xpub: libwallet
+    // refuses `xpub` there, so look its one address up instead.
+    return account.chaincode.isEmpty
         ? account.address
         : await client.accounts.xpub(accountId);
   }
@@ -3508,26 +3522,37 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
   /// "iCloud Backup" enabled for the device. On Android it's included in
   /// Google Auto Backup if the app's allowBackup flag is set. No extra
   /// entitlements are needed — only the device-level backup setting.
-  Future<DateTime?> writeAutoBackup(String password) async {
+  ///
+  /// [forWalletId] backs up that wallet's group instead of the active one,
+  /// for a key change that finished after the user switched wallets.
+  Future<DateTime?> writeAutoBackup(
+    String password, {
+    String? forWalletId,
+  }) async {
     try {
-      final groupId = await _activeBackupGroupId();
-      if (groupId == null) throw StateError('No wallet to export');
       final groups = await WalletGroupStore.read();
+      final anchor = forWalletId ?? walletId;
+      if (anchor == null) throw StateError('No wallet to export');
+      final groupId = groups[anchor] ?? anchor;
       final client = await ensureClient();
-      final targets = (await client.wallets.list())
+      final all = await client.wallets.list();
+      final targets = all
           .where(
             (w) =>
-                (w.id == walletId || groups[w.id] == groupId) &&
+                (w.id == anchor || groups[w.id] == groupId) &&
                 w.keys.any((k) => k.isPassword),
           )
           .map((w) => w.id)
           .toSet();
       final json = await exportBackupJson(password, walletIds: targets);
       final now = DateTime.now();
+      final name = forWalletId == null
+          ? walletName
+          : all.where((w) => w.id == anchor).firstOrNull?.name;
       await (await _autoBackupStore()).put(
         AutoBackupEntry(
           id: groupId,
-          name: walletName ?? groupId,
+          name: (name == null || name.isEmpty) ? groupId : name,
           updated: now,
           bundle: json,
         ),
@@ -3576,11 +3601,17 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
   /// already enabled (the user has backed up at least once) — it never
   /// auto-enrolls a wallet. No-op when locked; never throws (writeAutoBackup
   /// swallows its own errors).
-  Future<void> _maybeAutoBackup({String? password}) async {
+  Future<void> _maybeAutoBackup({String? password, String? forWalletId}) async {
     final pw = password ?? _password;
     if (pw == null) return; // locked — can't export
-    if (await lastAutoBackup() == null) return; // auto-backup not enabled
-    await writeAutoBackup(pw);
+    String? backupId;
+    if (forWalletId != null) {
+      final groups = await WalletGroupStore.read();
+      backupId = groups[forWalletId] ?? forWalletId;
+    }
+    // Auto-backup not enabled for that group.
+    if (await lastAutoBackup(backupId: backupId) == null) return;
+    await writeAutoBackup(pw, forWalletId: forWalletId);
   }
 
   /// Export the connected wallet's backup bundle as a pretty-printed JSON
@@ -5000,8 +5031,11 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
   /// [password] (sign sheet, unlock, restore). One check per wallet per run;
   /// refreshes the auto-backup when anything was re-sealed, since the stored
   /// backup still holds the PBKDF2 copy.
-  Future<void> upgradePasswordKdfInBackground(String password) {
-    final id = walletId;
+  Future<void> upgradePasswordKdfInBackground(
+    String password, {
+    String? forWalletId,
+  }) {
+    final id = forWalletId ?? walletId;
     if (id == null || password.length < 8) return Future.value();
     return _kdfQueue = _kdfQueue.then((_) async {
       try {
@@ -5019,7 +5053,9 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
           upgraded += await _upgradePasswordKdf(client, wallet, password);
           _kdfChecked.add(wallet.id);
         }
-        if (upgraded > 0) await _maybeAutoBackup(password: password);
+        if (upgraded > 0) {
+          await _maybeAutoBackup(password: password, forWalletId: id);
+        }
       } catch (e) {
         debugPrint('[kdf] background upgrade failed: $e');
       }
