@@ -16,6 +16,7 @@ import '../../l10n/l10n.dart';
 import '../../services/balances_store.dart';
 import '../../services/jupiter_service.dart';
 import '../../services/rpc_service.dart';
+import '../../services/transaction_receipt_lookup.dart';
 import '../../services/solana_common.dart';
 import '../../services/wallet/asset_network.dart';
 import '../../services/wallet/send_asset.dart';
@@ -27,10 +28,13 @@ import '../../widgets/keyboard_safe_form.dart';
 import '../../widgets/network_logos.dart';
 import '../../widgets/tibane_card.dart';
 import '../../widgets/token_icon.dart';
+import '../../widgets/token_picker_tile.dart';
 import '../../widgets/tx_success.dart';
+import '../../widgets/wallet_error_display.dart';
 import 'widgets/authorize_and_sign.dart';
 import 'widgets/send_account_picker.dart';
 import '../../utils/amount.dart';
+import '../../utils/asset_display.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../utils/context_extensions.dart';
@@ -59,6 +63,9 @@ String formatSendUsd(double v) {
   if (v >= 1e3) return '\$${(v / 1e3).toStringAsFixed(2)}K';
   return '\$${v.toStringAsFixed(2)}';
 }
+
+double? _positivePrice(double? price) =>
+    price != null && price.isFinite && price > 0 ? price : null;
 
 /// Formats a send amount for the review sheet with the entered token's exact
 /// [decimals] as the precision cap. Thin wrapper over the shared grouped
@@ -214,10 +221,33 @@ class SendScreen extends StatefulWidget {
   /// — the scale of the amount input depends on it.
   final int? decimals;
 
-  const SendScreen({super.key, this.mint, this.symbol, this.decimals});
+  final String? imageUrl;
+
+  const SendScreen({
+    super.key,
+    this.mint,
+    this.symbol,
+    this.decimals,
+    this.imageUrl,
+  });
 
   @override
   State<SendScreen> createState() => _SendScreenState();
+}
+
+bool _verifiedNative(Network? net) {
+  if (net == null || net.testNet) return false;
+  return switch (net.type) {
+    NetworkType.solana => net.chainId == 'mainnet',
+    NetworkType.evm => net.chainId == '1',
+    NetworkType.bitcoin => const {
+      'BTC',
+      'BCH',
+      'DOGE',
+      'LTC',
+    }.contains(net.currencySymbol),
+    _ => false,
+  };
 }
 
 class _SendScreenState extends State<SendScreen> {
@@ -227,7 +257,7 @@ class _SendScreenState extends State<SendScreen> {
   bool _reviewingSend = false;
   bool _loadingMax = false;
   int _maxRequest = 0;
-  String? _error;
+  Object? _error;
 
   // ENS / SNS resolution state for the recipient field.
   Timer? _resolveDebounce;
@@ -263,6 +293,17 @@ class _SendScreenState extends State<SendScreen> {
   // from libwallet getAssets (chain-aware) into [_holdings], with [_assets]
   // also kept for the native balance.
   List<TokenHolding> _holdings = [];
+  Map<String, String> _tokenLogos = const {};
+  Set<String> _verifiedTokens = const {};
+
+  bool _isVerified(String? mint) => mint == null
+      ? _verifiedNative(_net)
+      : _verifiedTokens.contains(
+          _net?.type == NetworkType.evm ? mint.toLowerCase() : mint,
+        );
+
+  String? get _nativeLogo => _net == null ? null : networkLogoAsset(_net!);
+  String? get _selectedImage => _imageUrl ?? _tokenLogos[_mint?.toLowerCase()];
   List<Asset> _assets = const [];
   bool _loadingHoldings = true;
   WalletService? _observedWallet;
@@ -290,8 +331,11 @@ class _SendScreenState extends State<SendScreen> {
     setState(() {
       _mint = null;
       _imageUrl = null;
+      _tokenLogos = const {};
+      _verifiedTokens = const {};
       _holdings = [];
       _assets = [];
+      _nativePriceUsd = null;
       _loadingHoldings = true;
       _net = _observedWallet?.libwallet.currentNetwork;
       _error = null;
@@ -316,6 +360,7 @@ class _SendScreenState extends State<SendScreen> {
     _observedContext = _sendContext;
     _observedWallet!.addListener(_onWalletContextChanged);
     _mint = widget.mint;
+    _imageUrl = widget.imageUrl;
     // Safe Solana-first defaults. _loadHoldings resolves the real network and
     // corrects native symbol/decimals per chain before the user can send — the
     // cached network here can be a stale default (Ethereum/18) and must NOT be
@@ -463,9 +508,14 @@ class _SendScreenState extends State<SendScreen> {
         // Per-unit native price from the native asset's fiat total ÷ balance.
         final nativeUi = nativeAsset?.amount.toDouble() ?? 0;
         final nativeFiat = nativeAsset?.fiatAmount?.toDouble();
-        final nativePrice = (nativeFiat != null && nativeUi > 0)
-            ? nativeFiat / nativeUi
-            : (isEthereumMainnet ? wallet.ethPriceUsd : null);
+        final nativePrice =
+            _positivePrice(nativeAsset?.fiatQuote?.price) ??
+            _positivePrice(
+              nativeFiat != null && nativeUi > 0 ? nativeFiat / nativeUi : null,
+            ) ??
+            (isEthereumMainnet
+                ? wallet.ethPriceUsd
+                : wallet.bitcoinFamilyPriceUsd);
         applyNative(dec, sym, () {
           _assets = assets;
           _nativePriceUsd = nativePrice;
@@ -484,6 +534,27 @@ class _SendScreenState extends State<SendScreen> {
           ];
           _loadingHoldings = false;
         });
+        if (net?.type == NetworkType.evm) {
+          final logos = await wallet.libwallet.curatedTokenLogos(
+            network: '${net!.type.name}.${net.chainId}',
+          );
+          if (isCurrent()) setState(() => _tokenLogos = logos);
+        }
+      }
+      if (net != null &&
+          !net.testNet &&
+          isCurrent() &&
+          (net.type == NetworkType.evm || net.type == NetworkType.solana)) {
+        final verified = await wallet.libwallet.verifiedCuratedTokenAddresses(
+          network: '${net.type.name}.${net.chainId}',
+        );
+        if (isCurrent()) {
+          setState(
+            () => _verifiedTokens = net.type == NetworkType.evm
+                ? verified.map((mint) => mint.toLowerCase()).toSet()
+                : verified,
+          );
+        }
       }
     } catch (e) {
       if (!isCurrent()) return;
@@ -514,6 +585,24 @@ class _SendScreenState extends State<SendScreen> {
     return 0;
   }
 
+  String? get _nativeBitcoinDisplayBalance {
+    final net = _net;
+    if (net == null ||
+        net.type != NetworkType.bitcoin ||
+        _nativeSymbol != 'BTC') {
+      return null;
+    }
+    final balance = _assets
+        .where((asset) => asset.isNative && assetBelongsToNetwork(asset, net))
+        .firstOrNull
+        ?.amount;
+    return formatSpecialAssetAmount(
+      balance?.value ?? BigInt.zero,
+      balance?.exp ?? 8,
+      bitcoinNativeAssetId,
+    );
+  }
+
   void _selectToken({
     required String? mint,
     required String symbol,
@@ -539,7 +628,7 @@ class _SendScreenState extends State<SendScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -550,7 +639,11 @@ class _SendScreenState extends State<SendScreen> {
         nativeName: isSolana ? 'Solana' : (_net?.name ?? _nativeSymbol),
         nativeDecimals: _nativeDecimals,
         nativeUiBalance: _nativeUiBalance(wallet),
+        formattedNativeBalance: _nativeBitcoinDisplayBalance,
         nativeIconMint: isSolana ? wsolMint : '',
+        nativeIconAsset: _nativeLogo,
+        tokenLogos: _tokenLogos,
+        isVerified: _isVerified,
         selectedMint: _mint,
         onSelect: (mint, symbol, decimals, imageUrl) {
           Navigator.pop(ctx);
@@ -776,12 +869,19 @@ class _SendScreenState extends State<SendScreen> {
     final wallet = context.read<WalletService>();
     if (_sending || _loadingHoldings) return;
     final sourceContext = _sendContext;
+    final formContext = _planContext;
+    final typedAmount = _amountCtrl.text;
+    final asset = _assetKey;
     final sourceId = wallet.libwallet.accountId;
     final sourceAddress = wallet.currentAccount?.address ?? wallet.publicKey;
     final receiptNetwork = _net;
     final receiptSymbol = _symbol;
     final networkId = _net?.id;
-    bool isCurrent() => mounted && sourceContext == _sendContext;
+    bool isCurrent() =>
+        mounted &&
+        sourceContext == _sendContext &&
+        formContext == _planContext &&
+        typedAmount == _amountCtrl.text;
     final activeFamily = _activeFamily(wallet);
     final networkWarning = _recipientNetworkWarning(context.l10n, activeFamily);
     if (networkWarning != null) {
@@ -822,7 +922,7 @@ class _SendScreenState extends State<SendScreen> {
       sim = await wallet.libwallet.simulateSend(
         to: addr,
         amount: amount,
-        asset: _assetKey,
+        asset: asset,
         maxPlan: maxPlan,
       );
     } catch (e) {
@@ -830,7 +930,7 @@ class _SendScreenState extends State<SendScreen> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _error = walletErrorMessageForContext(context, e);
+        if (isCurrent()) _error = WalletError.from(e);
       });
       return;
     }
@@ -862,7 +962,7 @@ class _SendScreenState extends State<SendScreen> {
       final tx = await wallet.libwallet.sendWithKeys(
         to: addr,
         amount: amount,
-        asset: _assetKey,
+        asset: asset,
         keys: keys,
         maxPlan: maxPlan,
         expectedAccountId: sourceId,
@@ -886,7 +986,7 @@ class _SendScreenState extends State<SendScreen> {
     } catch (e) {
       logError('[Send._send] send error: $e');
       if (!mounted) return;
-      setState(() => _error = walletErrorMessageForContext(context, e));
+      setState(() => _error = WalletError.from(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -922,12 +1022,32 @@ class _SendScreenState extends State<SendScreen> {
     TransactionSimulation sim,
     String? recipientName,
   ) {
-    final activeFamily = _activeFamily(context.read<WalletService>());
+    final wallet = context.read<WalletService>();
+    final activeFamily = _activeFamily(wallet);
     final isSolana = activeFamily == SendAddressFamily.solana;
+    final network = _net;
+    final price = network?.testNet == true
+        ? null
+        : _positivePrice(_nativePriceUsd) ??
+              _positivePrice(switch (network?.type) {
+                NetworkType.evm => wallet.ethPriceUsd,
+                NetworkType.bitcoin => wallet.bitcoinFamilyPriceUsd,
+                _ => null,
+              });
+    final fee = sim.fee;
+    final spotQuote =
+        price == null &&
+            network != null &&
+            !network.testNet &&
+            fee != null &&
+            !fee.isMax &&
+            fee.value > BigInt.zero
+        ? wallet.getNativeSpotPriceUsd(network).catchError((Object _) => null)
+        : null;
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -938,23 +1058,28 @@ class _SendScreenState extends State<SendScreen> {
         exactAmount: formatExactTokenAmount(amount.value, amount.exp),
         symbol: _symbol,
         decimals: _decimals,
-        imageUrl: _imageUrl,
-        // Native SOL resolves its bundled logo via wsolMint; other chains'
-        // natives fall back to the symbol placeholder. Mirrors _TokenSelector.
+        imageUrl: _selectedImage,
+        verified: _isVerified(_mint),
         iconMint: _mint ?? (isSolana ? wsolMint : ''),
-        net: _net,
+        net: network,
         sim: sim,
+        nativePriceUsd: price,
+        nativeSpotQuote: spotQuote,
       ),
     );
   }
 
-  /// UI balance of the currently-selected token: native SOL from the
-  /// (reactive) wallet balance, an SPL token from the loaded holdings.
-  /// Null while SPL holdings are still loading / not found.
-  double? _selectedBalance(WalletService wallet, List<TokenHolding> holdings) {
-    if (_mint == null) return _nativeUiBalance(wallet);
+  /// Display balance for the native asset or the selected token's holding.
+  String? _selectedBalance(WalletService wallet, List<TokenHolding> holdings) {
+    if (_mint == null) {
+      return _nativeBitcoinDisplayBalance ??
+          _fmtBalance(_nativeUiBalance(wallet));
+    }
     for (final h in holdings) {
-      if (h.mint == _mint) return h.uiBalance;
+      if (h.mint == _mint) {
+        return formatSpecialAssetAmount(h.balance, h.decimals, h.mint) ??
+            _fmtBalance(h.uiBalance);
+      }
     }
     return null;
   }
@@ -1005,7 +1130,7 @@ class _SendScreenState extends State<SendScreen> {
         ? amountUi * price
         : null;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.sendTitle(_symbol))),
       body: SafeArea(
         child: KeyboardSafeForm(
@@ -1015,7 +1140,9 @@ class _SendScreenState extends State<SendScreen> {
               _TokenSelector(
                 iconMint: _mint ?? (isSolana ? wsolMint : ''),
                 symbol: _symbol,
-                imageUrl: _imageUrl,
+                imageUrl: _selectedImage,
+                assetPath: _mint == null ? _nativeLogo : null,
+                verified: _isVerified(_mint),
                 loading: _loadingHoldings,
                 onTap: _sending ? null : () => _openTokenPicker(holdings),
               ),
@@ -1028,7 +1155,7 @@ class _SendScreenState extends State<SendScreen> {
                 onTapOutside: (_) => context.unfocus(),
                 decoration: InputDecoration(
                   labelText: l10n.sendRecipientLabel,
-                  labelStyle: const TextStyle(color: TibaneColors.textMuted),
+                  labelStyle: TextStyle(color: context.tibaneColors.textMuted),
                   helperText: _recipientHelper(l10n, activeFamily),
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.paste, size: 18),
@@ -1043,19 +1170,19 @@ class _SendScreenState extends State<SendScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 12,
                       height: 12,
                       child: CircularProgressIndicator(
                         strokeWidth: 1.5,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       l10n.sendResolvingName(_resolvingName!),
-                      style: const TextStyle(
-                        color: TibaneColors.textMuted,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
                         fontSize: 12,
                       ),
                     ),
@@ -1066,17 +1193,17 @@ class _SendScreenState extends State<SendScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.warning_amber_rounded,
-                      color: TibaneColors.warning,
+                      color: context.tibaneColors.warning,
                       size: 15,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         recipientNetworkWarning,
-                        style: const TextStyle(
-                          color: TibaneColors.warning,
+                        style: TextStyle(
+                          color: context.tibaneColors.warning,
                           fontSize: 12,
                         ),
                       ),
@@ -1087,9 +1214,9 @@ class _SendScreenState extends State<SendScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle,
-                      color: TibaneColors.cyan,
+                      color: context.tibaneColors.cyan,
                       size: 14,
                     ),
                     const SizedBox(width: 6),
@@ -1097,9 +1224,9 @@ class _SendScreenState extends State<SendScreen> {
                       child: Text(
                         _resolvedAddress!,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 12,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
                     ),
@@ -1109,8 +1236,8 @@ class _SendScreenState extends State<SendScreen> {
                 const SizedBox(height: 6),
                 Text(
                   _resolveError!,
-                  style: const TextStyle(
-                    color: TibaneColors.error,
+                  style: TextStyle(
+                    color: context.tibaneColors.error,
                     fontSize: 12,
                   ),
                 ),
@@ -1126,7 +1253,7 @@ class _SendScreenState extends State<SendScreen> {
                 ),
                 decoration: InputDecoration(
                   labelText: l10n.sendAmountLabel(_symbol),
-                  labelStyle: const TextStyle(color: TibaneColors.textMuted),
+                  labelStyle: TextStyle(color: context.tibaneColors.textMuted),
                   suffixIconConstraints: const BoxConstraints.tightFor(
                     width: 64,
                     height: 48,
@@ -1151,12 +1278,9 @@ class _SendScreenState extends State<SendScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text(
-                    l10n.sendBalanceLabel(
-                      _fmtBalance(selectedBalance),
-                      _symbol,
-                    ),
-                    style: const TextStyle(
-                      color: TibaneColors.textMuted,
+                    l10n.sendBalanceLabel(selectedBalance, _symbol),
+                    style: TextStyle(
+                      color: context.tibaneColors.textMuted,
                       fontSize: 12,
                     ),
                   ),
@@ -1168,8 +1292,8 @@ class _SendScreenState extends State<SendScreen> {
                   alignment: Alignment.centerRight,
                   child: Text(
                     '≈ ${formatSendUsd(usdValue)}',
-                    style: const TextStyle(
-                      color: TibaneColors.textDim,
+                    style: TextStyle(
+                      color: context.tibaneColors.textDim,
                       fontSize: 12,
                     ),
                   ),
@@ -1177,13 +1301,22 @@ class _SendScreenState extends State<SendScreen> {
               ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    color: TibaneColors.error,
-                    fontSize: 13,
+                if (_error case final WalletError error)
+                  walletErrorCard(
+                    error,
+                    onRetry:
+                        error.key == WalletErrorKey.sendSimulationRpcUnavailable
+                        ? _send
+                        : null,
+                  )
+                else
+                  Text(
+                    _error.toString(),
+                    style: TextStyle(
+                      color: context.tibaneColors.error,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
               ],
               const Spacer(),
               FilledButton(
@@ -1191,7 +1324,7 @@ class _SendScreenState extends State<SendScreen> {
                     ? null
                     : _send,
                 style: FilledButton.styleFrom(
-                  backgroundColor: TibaneColors.orange,
+                  backgroundColor: context.tibaneColors.orange,
                   foregroundColor: TibaneColors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -1230,6 +1363,12 @@ class SendReviewSheet extends StatelessWidget {
   /// Active network — drives the "Network" card name + chain badge.
   final Network? net;
   final TransactionSimulation sim;
+  final double? nativePriceUsd;
+  final Future<double?>? nativeSpotQuote;
+  final bool? verified;
+
+  String? get _nativeIconAsset =>
+      iconMint.isEmpty && net != null ? networkLogoAsset(net!) : null;
 
   const SendReviewSheet({
     super.key,
@@ -1243,6 +1382,9 @@ class SendReviewSheet extends StatelessWidget {
     required this.iconMint,
     required this.net,
     required this.sim,
+    this.nativePriceUsd,
+    this.nativeSpotQuote,
+    this.verified,
   });
 
   @override
@@ -1268,7 +1410,7 @@ class SendReviewSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: TibaneColors.borderHover,
+                color: context.tibaneColors.borderHover,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1278,8 +1420,8 @@ class SendReviewSheet extends StatelessWidget {
             Text(
               l10n.sendReviewSubtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 13 * 1.15,
               ),
             ),
@@ -1290,13 +1432,14 @@ class SendReviewSheet extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: TibaneColors.orange.withValues(alpha: 0.28),
+                    color: context.tibaneColors.orange.withValues(alpha: 0.28),
                     blurRadius: 44,
                     spreadRadius: 2,
                   ),
                 ],
               ),
               child: TokenIcon(
+                assetPath: _nativeIconAsset,
                 imageUrl: imageUrl,
                 mint: iconMint,
                 symbol: symbol,
@@ -1304,21 +1447,34 @@ class SendReviewSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            Text(
-              amountText,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.text,
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    amountText,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: context.tibaneColors.text,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+                if (verified ??
+                    ((iconMint.isEmpty || iconMint == wsolMint) &&
+                        _verifiedNative(net))) ...[
+                  const SizedBox(width: 5),
+                  const VerifiedTokenBadge(),
+                ],
+              ],
             ),
             const SizedBox(height: 24),
             Text(
               l10n.labelTo,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 13 * 1.3,
               ),
             ),
@@ -1327,8 +1483,8 @@ class SendReviewSheet extends StatelessWidget {
               Text(
                 recipientName!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1337,13 +1493,15 @@ class SendReviewSheet extends StatelessWidget {
             Text(
               to,
               textAlign: TextAlign.center,
-              style: monoStyle(
-                fontSize: 13 * 1.25 * 1.15,
-                color: TibaneColors.text,
-              ).copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
+              style: context
+                  .tibaneMono(
+                    fontSize: 13 * 1.25 * 1.15,
+                    color: context.tibaneColors.text,
+                  )
+                  .copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
             ),
             const SizedBox(height: 22),
-            if (net != null) _networkCard(net!, l10n),
+            if (net != null) _networkCard(context, net!, l10n),
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1353,19 +1511,32 @@ class SendReviewSheet extends StatelessWidget {
                   Expanded(
                     child: Text(
                       l10n.sendEstimatedNetworkFee,
-                      style: const TextStyle(
-                        color: TibaneColors.textMuted,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
                         fontSize: 13,
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Flexible(
-                    child: Text(
-                      _networkFeeText(l10n),
-                      key: const Key('send-review-network-fee'),
-                      textAlign: TextAlign.right,
-                      style: monoStyle(fontSize: 13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _networkFeeText(l10n),
+                          key: const Key('send-review-network-fee'),
+                          textAlign: TextAlign.right,
+                          style: context.tibaneMono(fontSize: 13),
+                        ),
+                        if (nativeSpotQuote case final quote?)
+                          FutureBuilder<double?>(
+                            future: quote,
+                            builder: (context, snapshot) =>
+                                _feeUsd(context, snapshot.data),
+                          )
+                        else
+                          _feeUsd(context, nativePriceUsd),
+                      ],
                     ),
                   ),
                 ],
@@ -1374,7 +1545,7 @@ class SendReviewSheet extends StatelessWidget {
             if (sim.willRevert) ...[
               const SizedBox(height: 14),
               _warning(
-                TibaneColors.error,
+                context.tibaneColors.error,
                 Icons.error_outline,
                 l10n.sendSimWillFail(sim.revertReason ?? l10n.sendUnknownError),
               ),
@@ -1385,10 +1556,10 @@ class SendReviewSheet extends StatelessWidget {
               const SizedBox(height: 10),
               _warning(
                 w.severity == 'block'
-                    ? TibaneColors.error
+                    ? context.tibaneColors.error
                     : (w.severity == 'info'
-                          ? TibaneColors.textMuted
-                          : TibaneColors.gold),
+                          ? context.tibaneColors.textMuted
+                          : context.tibaneColors.warning),
                 w.severity == 'block'
                     ? Icons.error_outline
                     : Icons.warning_amber_rounded,
@@ -1402,8 +1573,8 @@ class SendReviewSheet extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context, false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: TibaneColors.textMuted,
-                      side: const BorderSide(color: TibaneColors.borderHover),
+                      foregroundColor: context.tibaneColors.textMuted,
+                      side: BorderSide(color: context.tibaneColors.borderHover),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -1419,7 +1590,7 @@ class SendReviewSheet extends StatelessWidget {
                         ? null
                         : () => Navigator.pop(context, true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: TibaneColors.orange,
+                      backgroundColor: context.tibaneColors.orange,
                       foregroundColor: TibaneColors.black,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -1441,36 +1612,64 @@ class SendReviewSheet extends StatelessWidget {
   }
 
   String _networkFeeText(AppLocalizations l10n) {
-    final fee =
-        sim.fee ??
-        (sim.chain == 'bitcoin' && sim.bitcoinFee != null
-            ? Amount(BigInt.from(sim.bitcoinFee!), 8)
-            : null);
-    final raw = fee?.value;
+    final estimated = sim.fee;
     final currency =
         net?.currencySymbol ?? (sim.chain == 'solana' ? 'SOL' : '');
-    if (fee == null ||
-        fee.isMax ||
-        raw == null ||
-        raw.isNegative ||
+    if (estimated == null ||
+        estimated.isMax ||
+        estimated.value.isNegative ||
         currency.isEmpty) {
       return l10n.sendFeeUnavailable;
     }
-    return '${formatExactTokenAmount(raw, fee.exp)} $currency';
+    return '${formatExactTokenAmount(estimated.value, estimated.exp)} $currency';
   }
 
-  Widget _networkCard(Network net, AppLocalizations l10n) {
+  Widget _feeUsd(BuildContext context, double? price) {
+    final fee = sim.fee;
+    final spot = _positivePrice(price);
+    if (net?.testNet == true ||
+        fee == null ||
+        fee.isMax ||
+        fee.value <= BigInt.zero ||
+        spot == null) {
+      return nativeSpotQuote == null
+          ? const SizedBox.shrink()
+          : const SizedBox(height: 18);
+    }
+    final usd = fee.toDouble() * spot;
+    if (!usd.isFinite || usd <= 0) return const SizedBox.shrink();
+    final formatted = formatSendUsd(usd);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        usd < 0.01 ? formatted : '≈ $formatted',
+        key: const Key('send-review-network-fee-usd'),
+        textAlign: TextAlign.right,
+        style: context.tibaneMono(
+          fontSize: 12,
+          color: context.tibaneColors.textMuted,
+        ),
+      ),
+    );
+  }
+
+  Widget _networkCard(
+    BuildContext context,
+    Network net,
+    AppLocalizations l10n,
+  ) {
     final logoAsset = networkLogoAsset(net);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: TibaneColors.darker,
+        color: context.tibaneColors.inset,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TibaneColors.border),
+        border: Border.all(color: context.tibaneColors.border),
       ),
       child: Row(
         children: [
           TokenIcon(
+            assetPath: _nativeIconAsset,
             imageUrl: imageUrl,
             mint: iconMint,
             symbol: symbol,
@@ -1483,13 +1682,16 @@ class SendReviewSheet extends StatelessWidget {
               children: [
                 Text(
                   l10n.labelNetwork,
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   net.name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
                   ),
@@ -1498,12 +1700,11 @@ class SendReviewSheet extends StatelessWidget {
             ),
           ),
           if (logoAsset != null)
-            Image.asset(
-              logoAsset,
-              width: 22,
-              height: 22,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            TokenIcon(
+              key: const Key('send-review-network-logo'),
+              assetPath: logoAsset,
+              symbol: net.currencySymbol,
+              size: 22,
             ),
         ],
       ),
@@ -1524,8 +1725,7 @@ class SendReviewSheet extends StatelessWidget {
   }
 }
 
-/// Transfer receipt. For Solana mainnet it updates as the network confirms
-/// the transaction or reports an execution failure.
+/// Transfer receipt. Pending is kept distinct from on-chain success or failure.
 class SendSuccessScreen extends StatefulWidget {
   final String symbol;
 
@@ -1550,42 +1750,59 @@ class SendSuccessScreen extends StatefulWidget {
 class _SendSuccessScreenState extends State<SendSuccessScreen> {
   SolanaSignatureStatus _status = SolanaSignatureStatus.pending;
   RpcService? _rpc;
+  TransactionReceiptLookup? _otherRpc;
+  bool _watching = false;
   Timer? _retry;
   Timer? _deadline;
 
   @override
   void initState() {
     super.initState();
-    final net = widget.net;
-    final hash = widget.txHash;
-    if (net == null ||
-        net.type != NetworkType.solana ||
-        net.chainId != 'mainnet' ||
-        net.testNet ||
-        hash == null ||
-        hash.isEmpty) {
-      return;
-    }
-    final rpc = _rpc = RpcService();
-    _deadline = Timer(const Duration(seconds: 25), _stopConfirmation);
-    unawaited(_checkConfirmation(rpc, hash));
+    _startConfirmation();
   }
 
-  Future<void> _checkConfirmation(RpcService rpc, String hash) async {
+  void _startConfirmation() {
+    final net = widget.net;
+    final hash = widget.txHash;
+    if (net == null || hash == null || hash.isEmpty) return;
+    final isSolana = net.type == NetworkType.solana;
+    if (isSolana) {
+      if (net.chainId != 'mainnet' || net.testNet) return;
+      _rpc = RpcService();
+    } else {
+      if (TransactionReceiptLookup.endpointFor(net) == null) return;
+      _otherRpc = TransactionReceiptLookup();
+    }
+    _watching = true;
+    _deadline = Timer(Duration(seconds: isSolana ? 25 : 90), () {
+      if (!isSolana && mounted) {
+        setState(_stopConfirmation);
+      } else {
+        _stopConfirmation();
+      }
+    });
+    unawaited(_checkConfirmation(net, hash));
+  }
+
+  Future<void> _checkConfirmation(Network network, String hash) async {
     var status = SolanaSignatureStatus.pending;
     try {
-      final statuses = await rpc
-          .getSignatureStatuses([hash])
-          .timeout(const Duration(seconds: 4));
-      status = statuses.single;
+      final rpc = _rpc;
+      status =
+          await (rpc != null
+                  ? rpc
+                        .getSignatureStatuses([hash])
+                        .then((statuses) => statuses.single)
+                  : _otherRpc!.check(network, hash))
+              .timeout(const Duration(seconds: 4));
     } catch (_) {
       // An unavailable RPC response does not mean the send failed.
     }
-    if (!mounted || !identical(_rpc, rpc)) return;
+    if (!mounted || !_watching) return;
     if (status == SolanaSignatureStatus.pending) {
       _retry = Timer(
-        const Duration(milliseconds: 500),
-        () => unawaited(_checkConfirmation(rpc, hash)),
+        Duration(milliseconds: _rpc != null ? 500 : 3000),
+        () => unawaited(_checkConfirmation(network, hash)),
       );
     } else {
       _stopConfirmation();
@@ -1594,10 +1811,13 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
   }
 
   void _stopConfirmation() {
+    _watching = false;
     _retry?.cancel();
     _deadline?.cancel();
     _rpc?.dispose();
     _rpc = null;
+    _otherRpc?.dispose();
+    _otherRpc = null;
   }
 
   @override
@@ -1615,23 +1835,23 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
     final exName = net == null ? null : explorerNameFor(net.type, net.chainId);
     final (mark, title, subtitle) = switch (_status) {
       SolanaSignatureStatus.pending => (
-        const Icon(Icons.schedule, size: 88, color: TibaneColors.orange),
+        Icon(Icons.schedule, size: 88, color: context.tibaneColors.orange),
         l10n.transactionSubmittedTitle,
         l10n.transactionSubmittedBody,
       ),
       SolanaSignatureStatus.confirmed => (
-        txSuccessMark(size: 88),
+        txSuccessMark(context, size: 88),
         l10n.sendSuccessTitle,
         l10n.sendSuccessSubtitle(symbol),
       ),
       SolanaSignatureStatus.failed => (
-        const Icon(Icons.error_outline, size: 88, color: TibaneColors.error),
+        Icon(Icons.error_outline, size: 88, color: context.tibaneColors.error),
         l10n.sendReceiptFailedTitle,
         l10n.sendReceiptFailedBody,
       ),
     };
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.sendTitle(symbol))),
       body: SafeArea(
         child: Column(
@@ -1647,8 +1867,8 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
                     Text(
                       title,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontSize: 26 * 1.1,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0,
@@ -1658,13 +1878,14 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
                     Text(
                       subtitle,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: TibaneColors.textMuted,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
                         fontSize: 14,
                       ),
                     ),
                     const SizedBox(height: 32),
                     txReceiptCard(
+                      context,
                       label: l10n.labelFrom,
                       labelFontSize: 11 * 1.2,
                       value: fromAddress == null
@@ -1680,6 +1901,7 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
                     ),
                     const SizedBox(height: 12),
                     txReceiptCard(
+                      context,
                       label: l10n.labelTo,
                       labelFontSize: 11 * 1.2,
                       value: abbreviateAccountAddress(toAddress),
@@ -1688,6 +1910,7 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
                     ),
                     const SizedBox(height: 12),
                     txReceiptCard(
+                      context,
                       icon: Icons.receipt_long_outlined,
                       label: l10n.labelTransaction,
                       value: shortenTxHash(txHash) ?? l10n.sendTxUnavailable,
@@ -1701,12 +1924,24 @@ class _SendSuccessScreenState extends State<SendSuccessScreen> {
                       trailing: url == null
                           ? null
                           : txExplorerLink(
+                              context,
                               onTap: () => openExplorerUrl(context, url),
                               label: exName != null
                                   ? l10n.viewOnExplorerNamed(exName)
                                   : l10n.viewOnExplorer,
                             ),
                     ),
+                    if (_status == SolanaSignatureStatus.pending &&
+                        !_watching &&
+                        net != null &&
+                        txHash != null &&
+                        txHash.isNotEmpty &&
+                        TransactionReceiptLookup.endpointFor(net) != null)
+                      TextButton.icon(
+                        onPressed: () => setState(_startConfirmation),
+                        icon: const Icon(Icons.refresh),
+                        label: Text(l10n.transactionCheckStatus),
+                      ),
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -1729,6 +1964,8 @@ class _TokenSelector extends StatelessWidget {
   final String iconMint;
   final String symbol;
   final String? imageUrl;
+  final String? assetPath;
+  final bool verified;
   final bool loading;
   final VoidCallback? onTap;
 
@@ -1736,6 +1973,8 @@ class _TokenSelector extends StatelessWidget {
     required this.iconMint,
     required this.symbol,
     required this.imageUrl,
+    required this.assetPath,
+    required this.verified,
     required this.loading,
     required this.onTap,
   });
@@ -1743,14 +1982,13 @@ class _TokenSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // Solana native uses wsolMint so the bundled sol.png logo wins; other
-    // chains pass '' and fall back to the symbol placeholder.
     return TibaneCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: onTap,
       child: Row(
         children: [
           TokenIcon(
+            assetPath: assetPath,
             imageUrl: imageUrl,
             mint: iconMint,
             symbol: symbol,
@@ -1763,34 +2001,48 @@ class _TokenSelector extends StatelessWidget {
               children: [
                 Text(
                   l10n.sendTokenSectionLabel,
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  symbol,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        symbol,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.tibaneColors.text,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    if (verified) ...[
+                      const SizedBox(width: 4),
+                      const VerifiedTokenBadge(),
+                    ],
+                  ],
                 ),
               ],
             ),
           ),
           if (loading)
-            const SizedBox(
+            SizedBox(
               width: 14,
               height: 14,
               child: CircularProgressIndicator(
                 strokeWidth: 1.5,
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
               ),
             )
           else
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down,
               size: 22,
-              color: TibaneColors.textMuted,
+              color: context.tibaneColors.textMuted,
             ),
         ],
       ),
@@ -1809,7 +2061,11 @@ class _SendTokenPicker extends StatelessWidget {
   final String nativeName;
   final int nativeDecimals;
   final double nativeUiBalance;
+  final String? formattedNativeBalance;
   final String nativeIconMint;
+  final String? nativeIconAsset;
+  final Map<String, String> tokenLogos;
+  final bool Function(String?) isVerified;
   final String? selectedMint;
 
   /// `mint` is null for the native row, the token mint/contract otherwise.
@@ -1828,7 +2084,11 @@ class _SendTokenPicker extends StatelessWidget {
     required this.nativeName,
     required this.nativeDecimals,
     required this.nativeUiBalance,
+    required this.formattedNativeBalance,
     required this.nativeIconMint,
+    required this.nativeIconAsset,
+    required this.tokenLogos,
+    required this.isVerified,
     required this.selectedMint,
     required this.onSelect,
   });
@@ -1866,6 +2126,7 @@ class _SendTokenPicker extends StatelessWidget {
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return _row(
+                    context,
                     mint: null,
                     symbol: nativeSymbol,
                     name: nativeName,
@@ -1873,19 +2134,26 @@ class _SendTokenPicker extends StatelessWidget {
                     iconMint: nativeIconMint,
                     decimals: nativeDecimals,
                     uiBalance: nativeUiBalance,
+                    formattedBalance: formattedNativeBalance,
                     valueUsd: null,
                     selected: selectedMint == null,
                   );
                 }
                 final h = holdings[index - 1];
                 return _row(
+                  context,
                   mint: h.mint,
                   symbol: h.symbol.isNotEmpty ? h.symbol : h.name,
                   name: h.name,
-                  imageUrl: h.imageUrl,
+                  imageUrl: h.imageUrl ?? tokenLogos[h.mint.toLowerCase()],
                   iconMint: h.mint,
                   decimals: h.decimals,
                   uiBalance: h.uiBalance,
+                  formattedBalance: formatSpecialAssetAmount(
+                    h.balance,
+                    h.decimals,
+                    h.mint,
+                  ),
                   valueUsd: h.valueUsd,
                   selected: selectedMint == h.mint,
                 );
@@ -1893,7 +2161,7 @@ class _SendTokenPicker extends StatelessWidget {
             ),
           ),
           if (loading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Center(
                 child: SizedBox(
@@ -1901,7 +2169,7 @@ class _SendTokenPicker extends StatelessWidget {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                   ),
                 ),
               ),
@@ -1911,7 +2179,8 @@ class _SendTokenPicker extends StatelessWidget {
     );
   }
 
-  Widget _row({
+  Widget _row(
+    BuildContext context, {
     required String? mint,
     required String symbol,
     required String name,
@@ -1919,11 +2188,13 @@ class _SendTokenPicker extends StatelessWidget {
     required String iconMint,
     required int decimals,
     required double uiBalance,
+    required String? formattedBalance,
     required double? valueUsd,
     required bool selected,
   }) {
     return ListTile(
       leading: TokenIcon(
+        assetPath: mint == null ? nativeIconAsset : null,
         imageUrl: imageUrl,
         mint: iconMint,
         symbol: symbol,
@@ -1931,18 +2202,28 @@ class _SendTokenPicker extends StatelessWidget {
       ),
       title: Row(
         children: [
-          Text(symbol, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(
+              symbol,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (isVerified(mint)) ...[
+            const SizedBox(width: 4),
+            const VerifiedTokenBadge(),
+          ],
           if (selected) ...[
             const SizedBox(width: 6),
-            const Icon(Icons.check, size: 14, color: TibaneColors.cyan),
+            Icon(Icons.check, size: 14, color: context.tibaneColors.cyan),
           ],
         ],
       ),
       subtitle: name.isNotEmpty && name != symbol
           ? Text(
               name,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 12,
               ),
             )
@@ -1951,11 +2232,17 @@ class _SendTokenPicker extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(_formatBalance(uiBalance), style: monoStyle(fontSize: 12)),
+          Text(
+            formattedBalance ?? _formatBalance(uiBalance),
+            style: context.tibaneMono(fontSize: 12),
+          ),
           if (valueUsd != null)
             Text(
               '\$${valueUsd.toStringAsFixed(2)}',
-              style: monoStyle(fontSize: 10, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 10,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
         ],
       ),

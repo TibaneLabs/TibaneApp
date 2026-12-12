@@ -127,9 +127,9 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
     final wallet = context.watch<WalletService>();
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back),
@@ -171,7 +171,7 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => Scaffold(
-                      backgroundColor: TibaneColors.black,
+                      backgroundColor: context.tibaneColors.background,
                       appBar: AppBar(title: Text(l10n.swapButton)),
                       body: SwapScreen(
                         initialInputMint: wsolMint,
@@ -199,7 +199,7 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
         ],
       ),
       body: RefreshIndicator(
-        color: TibaneColors.orange,
+        color: context.tibaneColors.orange,
         onRefresh: _loadUserStake,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -212,16 +212,16 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: TibaneColors.error.withValues(alpha: 0.08),
+                    color: context.tibaneColors.error.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: TibaneColors.error.withValues(alpha: 0.2),
+                      color: context.tibaneColors.error.withValues(alpha: 0.2),
                     ),
                   ),
                   child: Text(
                     _error!,
-                    style: const TextStyle(
-                      color: TibaneColors.error,
+                    style: TextStyle(
+                      color: context.tibaneColors.error,
                       fontSize: 13,
                     ),
                   ),
@@ -308,16 +308,16 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
                 TibaneCard(
                   child: Column(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.account_balance_wallet_outlined,
                         size: 40,
-                        color: TibaneColors.textDim,
+                        color: context.tibaneColors.textDim,
                       ),
                       const SizedBox(height: 12),
                       Text(
                         l10n.stakingConnectToStake,
                         style: context.textTheme.bodyMedium?.copyWith(
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
                     ],
@@ -681,7 +681,10 @@ class _PoolStatsSection extends StatelessWidget {
       children: [
         Text(
           l10n.stakingPoolStatsSection,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         Row(
@@ -699,7 +702,7 @@ class _PoolStatsSection extends StatelessWidget {
               child: StatCard(
                 label: l10n.stakingRewards,
                 value: '${formatSol(pool.rewardBalance, decimals: 3)} SOL',
-                valueColor: TibaneColors.gold,
+                valueColor: context.tibaneColors.warning,
                 icon: Icons.diamond,
                 tooltip: l10n.stakingRewardsTooltip,
               ),
@@ -763,11 +766,13 @@ class _UserStakeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const TibaneCard(
+      return TibaneCard(
         child: Center(
           child: Padding(
             padding: EdgeInsets.all(20),
-            child: CircularProgressIndicator(color: TibaneColors.orange),
+            child: CircularProgressIndicator(
+              color: context.tibaneColors.orange,
+            ),
           ),
         ),
       );
@@ -777,16 +782,16 @@ class _UserStakeSection extends StatelessWidget {
       return TibaneCard(
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.account_balance,
               size: 32,
-              color: TibaneColors.textDim,
+              color: context.tibaneColors.textDim,
             ),
             const SizedBox(height: 8),
             Text(
               context.l10n.stakingNoStakeInPool,
               style: context.textTheme.bodyMedium?.copyWith(
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
               ),
             ),
           ],
@@ -800,7 +805,10 @@ class _UserStakeSection extends StatelessWidget {
       children: [
         Text(
           l10n.stakingYourStakeSection,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         TibaneCard(
@@ -812,12 +820,12 @@ class _UserStakeSection extends StatelessWidget {
                 children: [
                   Text(
                     l10n.stakingStaked,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                   Text(
                     '${formatTokenAmount(userStake!.amount, pool.tokenDecimals)} ${pool.tokenSymbol ?? ''}',
-                    style: const TextStyle(
-                      color: TibaneColors.text,
+                    style: TextStyle(
+                      color: context.tibaneColors.text,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -830,16 +838,16 @@ class _UserStakeSection extends StatelessWidget {
                 children: [
                   Text(
                     l10n.stakingWeight,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                   Text(
                     '${weightPercent.toStringAsFixed(1)}%',
                     style: TextStyle(
                       color: weightPercent > 90
-                          ? TibaneColors.cyan
+                          ? context.tibaneColors.cyan
                           : weightPercent > 50
-                          ? TibaneColors.gold
-                          : TibaneColors.orange,
+                          ? context.tibaneColors.warning
+                          : context.tibaneColors.orange,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -851,12 +859,12 @@ class _UserStakeSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: weightPercent / 100,
-                  backgroundColor: TibaneColors.darker,
+                  backgroundColor: context.tibaneColors.inset,
                   color: weightPercent > 90
-                      ? TibaneColors.cyan
+                      ? context.tibaneColors.cyan
                       : weightPercent > 50
-                      ? TibaneColors.gold
-                      : TibaneColors.orange,
+                      ? context.tibaneColors.warning
+                      : context.tibaneColors.orange,
                   minHeight: 6,
                 ),
               ),
@@ -867,12 +875,12 @@ class _UserStakeSection extends StatelessWidget {
                 children: [
                   Text(
                     l10n.stakingPendingRewards,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                   Text(
                     '${formatSol(pendingRewards)} SOL',
-                    style: const TextStyle(
-                      color: TibaneColors.gold,
+                    style: TextStyle(
+                      color: context.tibaneColors.warning,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -894,13 +902,13 @@ class _UserStakeSection extends StatelessWidget {
 
                     final badgeColor = cooldownDone
                         ? const Color(0xFF4CAF50)
-                        : TibaneColors.orange;
+                        : context.tibaneColors.orange;
                     final bgColor = cooldownDone
                         ? const Color(0xFF4CAF50).withValues(alpha: 0.08)
-                        : TibaneColors.orange.withValues(alpha: 0.08);
+                        : context.tibaneColors.orange.withValues(alpha: 0.08);
                     final borderColor = cooldownDone
                         ? const Color(0xFF4CAF50).withValues(alpha: 0.2)
-                        : TibaneColors.orange.withValues(alpha: 0.2);
+                        : context.tibaneColors.orange.withValues(alpha: 0.2);
 
                     return Container(
                       padding: const EdgeInsets.all(12),
@@ -964,8 +972,8 @@ class _UserStakeSection extends StatelessWidget {
                               borderRadius: BorderRadius.circular(3),
                               child: LinearProgressIndicator(
                                 value: progress,
-                                backgroundColor: TibaneColors.darker,
-                                color: TibaneColors.gold,
+                                backgroundColor: context.tibaneColors.inset,
+                                color: context.tibaneColors.warning,
                                 minHeight: 4,
                               ),
                             ),
@@ -1035,11 +1043,11 @@ class _ActionsSection extends StatelessWidget {
       builder: (ctx) {
         final l10n = ctx.l10n;
         return AlertDialog(
-          backgroundColor: TibaneColors.card,
+          backgroundColor: context.tibaneColors.card,
           title: Text(title),
           content: Text(
             body,
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
           actions: [
             TextButton(
@@ -1050,7 +1058,7 @@ class _ActionsSection extends StatelessWidget {
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
                 confirmLabel,
-                style: const TextStyle(color: TibaneColors.error),
+                style: TextStyle(color: context.tibaneColors.error),
               ),
             ),
           ],
@@ -1070,7 +1078,10 @@ class _ActionsSection extends StatelessWidget {
       children: [
         Text(
           l10n.stakingActionsSection,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         // Claim rewards
@@ -1161,8 +1172,8 @@ class _ActionsSection extends StatelessWidget {
                   children: [
                     Text(
                       l10n.stakingUnstakeTitle,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1172,9 +1183,9 @@ class _ActionsSection extends StatelessWidget {
                         formatTokenAmount(userStake.amount, pool.tokenDecimals),
                         pool.tokenSymbol ?? '',
                       ),
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 11,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                     // Lock notice
@@ -1225,20 +1236,20 @@ class _ActionsSection extends StatelessWidget {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: TibaneColors.darker,
+                                    color: context.tibaneColors.inset,
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: TibaneColors.border,
+                                      color: context.tibaneColors.border,
                                     ),
                                   ),
                                   alignment: Alignment.center,
                                   child: Text(
                                     '$pct%',
-                                    style: monoStyle(
+                                    style: context.tibaneMono(
                                       fontSize: 11,
                                       color: isLocked
-                                          ? TibaneColors.textDim
-                                          : TibaneColors.orange,
+                                          ? context.tibaneColors.textDim
+                                          : context.tibaneColors.orange,
                                     ),
                                   ),
                                 ),
@@ -1255,15 +1266,15 @@ class _ActionsSection extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               decoration: BoxDecoration(
                                 color: isLocked
-                                    ? TibaneColors.darker
-                                    : TibaneColors.orange.withValues(
+                                    ? context.tibaneColors.inset
+                                    : context.tibaneColors.orange.withValues(
                                         alpha: 0.1,
                                       ),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
                                   color: isLocked
-                                      ? TibaneColors.border
-                                      : TibaneColors.orange.withValues(
+                                      ? context.tibaneColors.border
+                                      : context.tibaneColors.orange.withValues(
                                           alpha: 0.3,
                                         ),
                                 ),
@@ -1271,11 +1282,11 @@ class _ActionsSection extends StatelessWidget {
                               alignment: Alignment.center,
                               child: Text(
                                 l10n.sendMax,
-                                style: monoStyle(
+                                style: context.tibaneMono(
                                   fontSize: 11,
                                   color: isLocked
-                                      ? TibaneColors.textDim
-                                      : TibaneColors.orange,
+                                      ? context.tibaneColors.textDim
+                                      : context.tibaneColors.orange,
                                 ),
                               ),
                             ),
@@ -1398,7 +1409,10 @@ class _WeightMilestonesSection extends StatelessWidget {
       children: [
         Text(
           l10n.stakingWeightMilestonesSection,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         TibaneCard(
@@ -1414,19 +1428,19 @@ class _WeightMilestonesSection extends StatelessWidget {
                         children: [
                           Text(
                             '${milestones[i].pct}%',
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 11,
                               color: weightPercent >= milestones[i].pct
-                                  ? TibaneColors.cyan
-                                  : TibaneColors.textDim,
+                                  ? context.tibaneColors.cyan
+                                  : context.tibaneColors.textDim,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             milestones[i].label,
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 9,
-                              color: TibaneColors.textDim,
+                              color: context.tibaneColors.textDim,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1434,8 +1448,8 @@ class _WeightMilestonesSection extends StatelessWidget {
                             height: 4,
                             decoration: BoxDecoration(
                               color: weightPercent >= milestones[i].pct
-                                  ? TibaneColors.cyan
-                                  : TibaneColors.darker,
+                                  ? context.tibaneColors.cyan
+                                  : context.tibaneColors.inset,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -1456,16 +1470,16 @@ class _WeightMilestonesSection extends StatelessWidget {
                       children: [
                         Text(
                           l10n.stakingWeightPercent(u.pct.toString()),
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 11,
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                           ),
                         ),
                         Text(
                           l10n.stakingDaysRemaining(u.daysLeft.toString()),
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 11,
-                            color: TibaneColors.gold,
+                            color: context.tibaneColors.warning,
                           ),
                         ),
                       ],
@@ -1517,7 +1531,10 @@ class _StakeInputSection extends StatelessWidget {
       children: [
         Text(
           l10n.stakingStakeTokensSection,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         TibaneCard(
@@ -1529,8 +1546,8 @@ class _StakeInputSection extends StatelessWidget {
                 children: [
                   Text(
                     l10n.stakingAvailable,
-                    style: const TextStyle(
-                      color: TibaneColors.textMuted,
+                    style: TextStyle(
+                      color: context.tibaneColors.textMuted,
                       fontSize: 13,
                     ),
                   ),
@@ -1538,9 +1555,9 @@ class _StakeInputSection extends StatelessWidget {
                     children: [
                       Text(
                         '${formatTokenAmount(walletBalance, pool.tokenDecimals)} ${pool.tokenSymbol ?? ''}',
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 13,
-                          color: TibaneColors.text,
+                          color: context.tibaneColors.text,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1555,17 +1572,21 @@ class _StakeInputSection extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: TibaneColors.orange.withValues(alpha: 0.1),
+                            color: context.tibaneColors.orange.withValues(
+                              alpha: 0.1,
+                            ),
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(
-                              color: TibaneColors.orange.withValues(alpha: 0.3),
+                              color: context.tibaneColors.orange.withValues(
+                                alpha: 0.3,
+                              ),
                             ),
                           ),
                           child: Text(
                             l10n.sendMax,
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 10,
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                             ),
                           ),
                         ),
@@ -1591,7 +1612,10 @@ class _StakeInputSection extends StatelessWidget {
                   l10n.stakingMinStake(
                     formatTokenAmount(pool.minStakeAmount, pool.tokenDecimals),
                   ),
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ],
               const SizedBox(height: 8),
@@ -1602,7 +1626,7 @@ class _StakeInputSection extends StatelessWidget {
                   hintText: l10n.stakingStakeForAnotherWallet,
                   isDense: true,
                 ),
-                style: monoStyle(fontSize: 11),
+                style: context.tibaneMono(fontSize: 11),
               ),
               const SizedBox(height: 16),
               ListenableBuilder(
@@ -1688,7 +1712,10 @@ class _AdminSectionState extends State<_AdminSection> {
       children: [
         Text(
           l10n.sectionAdmin,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         // Deposit rewards
@@ -1698,8 +1725,8 @@ class _AdminSectionState extends State<_AdminSection> {
             children: [
               Text(
                 l10n.stakingDepositRewards,
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1708,7 +1735,10 @@ class _AdminSectionState extends State<_AdminSection> {
                 l10n.stakingCurrentRewards(
                   formatSol(widget.pool.rewardBalance),
                 ),
-                style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textMuted,
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -1752,8 +1782,8 @@ class _AdminSectionState extends State<_AdminSection> {
             children: [
               Text(
                 l10n.stakingPoolSettings,
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1767,8 +1797,8 @@ class _AdminSectionState extends State<_AdminSection> {
                   hintText: l10n.stakingMinStakeAmount,
                   suffixText: widget.pool.tokenSymbol,
                   labelText: l10n.stakingMinStakeLabel,
-                  labelStyle: const TextStyle(
-                    color: TibaneColors.textDim,
+                  labelStyle: TextStyle(
+                    color: context.tibaneColors.textDim,
                     fontSize: 12,
                   ),
                 ),
@@ -1781,8 +1811,8 @@ class _AdminSectionState extends State<_AdminSection> {
                   hintText: l10n.stakingLockDurationHours,
                   suffixText: 'hours',
                   labelText: l10n.stakingLockDurationLabel,
-                  labelStyle: const TextStyle(
-                    color: TibaneColors.textDim,
+                  labelStyle: TextStyle(
+                    color: context.tibaneColors.textDim,
                     fontSize: 12,
                   ),
                 ),
@@ -1795,8 +1825,8 @@ class _AdminSectionState extends State<_AdminSection> {
                   hintText: l10n.stakingUnstakeCooldownHours,
                   suffixText: 'hours',
                   labelText: l10n.stakingUnstakeCooldownLabel,
-                  labelStyle: const TextStyle(
-                    color: TibaneColors.textDim,
+                  labelStyle: TextStyle(
+                    color: context.tibaneColors.textDim,
                     fontSize: 12,
                   ),
                 ),
@@ -1860,7 +1890,10 @@ class _PoolInfoSection extends StatelessWidget {
       children: [
         Text(
           l10n.stakingPoolInfoSection,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         TibaneCard(
@@ -1924,7 +1957,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final valueWidget = Text(value, style: monoStyle(fontSize: 12));
+    final valueWidget = Text(value, style: context.tibaneMono(fontSize: 12));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -1935,8 +1968,8 @@ class _InfoRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   fontSize: 13,
                 ),
               ),
@@ -1965,10 +1998,10 @@ class _InfoRow extends StatelessWidget {
                   children: [
                     valueWidget,
                     const SizedBox(width: 6),
-                    const Icon(
+                    Icon(
                       Icons.copy,
                       size: 12,
-                      color: TibaneColors.textDim,
+                      color: context.tibaneColors.textDim,
                     ),
                   ],
                 ),

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../screens/wallet/wallet_welcome_screen.dart';
 import '../screens/wallet/widgets/account_switcher_sheet.dart';
+import '../screens/wallet/widgets/account_switcher_view_model.dart';
 import '../services/wallet/unified_account.dart';
 import '../services/wallet_service.dart';
 import '../theme/tibane_theme.dart';
@@ -13,7 +14,9 @@ import '../utils/context_extensions.dart';
 
 /// Wallet connect/disconnect button for the app bar
 class WalletButton extends StatelessWidget {
-  const WalletButton({super.key});
+  const WalletButton({super.key, this.onOpenWallet});
+
+  final VoidCallback? onOpenWallet;
 
   @override
   Widget build(BuildContext context) {
@@ -24,26 +27,26 @@ class WalletButton extends StatelessWidget {
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: TibaneColors.card,
+              color: context.tibaneColors.card,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: TibaneColors.border),
+              border: Border.all(color: context.tibaneColors.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: TibaneColors.orange,
+                    color: context.tibaneColors.orange,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   l10n.walletButtonConnecting,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     fontSize: 13,
                   ),
                 ),
@@ -53,7 +56,7 @@ class WalletButton extends StatelessWidget {
         }
 
         if (wallet.isConnected) {
-          return _ConnectedButton(wallet: wallet);
+          return _ConnectedButton(wallet: wallet, onOpenWallet: onOpenWallet);
         }
 
         if (!wallet.libwallet.hasWallet &&
@@ -76,7 +79,7 @@ class _ConnectButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Material(
-      color: TibaneColors.orange,
+      color: context.tibaneColors.orange,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: () => _showConnectDialog(context),
@@ -153,7 +156,7 @@ class _ConnectButton extends StatelessWidget {
   void _showConnectDialog(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -168,7 +171,7 @@ class _ConnectButton extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: TibaneColors.textDim,
+                  color: context.tibaneColors.textDim,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -181,7 +184,7 @@ class _ConnectButton extends StatelessWidget {
               Text(
                 l10n.walletButtonConnectSubtitle,
                 style: context.textTheme.bodyMedium?.copyWith(
-                  color: TibaneColors.textMuted,
+                  color: context.tibaneColors.textMuted,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -240,7 +243,7 @@ class _WalletOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: TibaneColors.darker,
+      color: context.tibaneColors.inset,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -252,10 +255,10 @@ class _WalletOption extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: TibaneColors.orange.withValues(alpha: 0.1),
+                  color: context.tibaneColors.orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: TibaneColors.orange, size: 20),
+                child: Icon(icon, color: context.tibaneColors.orange, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -264,23 +267,23 @@ class _WalletOption extends StatelessWidget {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: TibaneColors.textMuted,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
                         fontSize: 12,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: TibaneColors.textDim),
+              Icon(Icons.chevron_right, color: context.tibaneColors.textDim),
             ],
           ),
         ),
@@ -291,48 +294,50 @@ class _WalletOption extends StatelessWidget {
 
 class _ConnectedButton extends StatelessWidget {
   final WalletService wallet;
+  final VoidCallback? onOpenWallet;
 
-  const _ConnectedButton({required this.wallet});
-
-  String _shortAddress(String addr) {
-    if (addr.length <= 8) return addr;
-    return '${addr.substring(0, 4)}...${addr.substring(addr.length - 4)}';
-  }
+  const _ConnectedButton({required this.wallet, this.onOpenWallet});
 
   @override
   Widget build(BuildContext context) {
+    final unnamed = context.l10n.walletsMgmtUnnamed;
+    final groups = walletAccountGroups(wallet, unnamed);
+    final group = activeWalletGroup(wallet, groups);
+    final focused = focusedAdditionalWalletAccount(wallet, group);
     final account = wallet.currentAccount;
-    final activeAddress =
-        isBitcoinFamilyChain(account?.chain) &&
-            (account?.address.isNotEmpty ?? false)
-        ? account!.address
-        : wallet.publicKey ?? account?.address ?? '';
-    final addressLabel = activeAddress.isEmpty
-        ? ''
-        : _shortAddress(activeAddress);
-    final label = addressLabel.isEmpty ? '...' : addressLabel;
+    final accountWalletName = account?.walletName.trim() ?? '';
+    final label = account?.isExternal == true
+        ? account!.label
+        : focused != null
+        ? additionalAccountDisplayName(wallet, focused)
+        : group?.walletName ??
+              (accountWalletName.isEmpty
+                  ? wallet.walletName ?? unnamed
+                  : accountWalletName);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => showAccountSwitcher(context),
+        onTap: () => showAccountSwitcher(context, onOpenWallet: onOpenWallet),
         borderRadius: BorderRadius.circular(8),
         child: Container(
+          constraints: const BoxConstraints(maxWidth: 156),
           margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
-            color: TibaneColors.orange.withValues(alpha: 0.08),
+            color: context.tibaneColors.orange.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: TibaneColors.orange.withValues(alpha: 0.36),
+              color: context.tibaneColors.orange.withValues(alpha: 0.36),
             ),
           ),
           child: Text(
             label,
-            style: monoStyle(
-              fontSize: 13.2,
-              color: TibaneColors.text,
-            ).copyWith(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context
+                .tibaneMono(fontSize: 13.2, color: context.tibaneColors.text)
+                .copyWith(fontWeight: FontWeight.w600),
           ),
         ),
       ),

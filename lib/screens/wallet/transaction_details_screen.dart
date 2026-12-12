@@ -75,7 +75,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
     final recipient = activity?.recipient ?? tx.to;
     final created = (activity?.created ?? tx.created)?.toLocal();
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.activityDetailsTitle)),
       body: SafeArea(
         child: ListView(
@@ -84,12 +84,12 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             if (activity != null)
               Center(
                 child: activity.failed
-                    ? const Icon(
+                    ? Icon(
                         Icons.error_outline,
-                        color: TibaneColors.error,
+                        color: context.tibaneColors.error,
                         size: 64,
                       )
-                    : txSuccessMark(size: 72),
+                    : txSuccessMark(context, size: 72),
               ),
             const SizedBox(height: 20),
             Text(
@@ -104,20 +104,25 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: activity.failed
-                      ? TibaneColors.error
-                      : TibaneColors.cyan,
+                      ? context.tibaneColors.error
+                      : context.tibaneColors.cyan,
                 ),
               ),
             ],
             const SizedBox(height: 24),
             if (_loading && activity == null)
-              const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               ),
             if (activity != null && activity.changes.isNotEmpty) ...[
               Text(
                 l10n.activityAmount,
-                style: monoStyle(color: TibaneColors.textMuted, fontSize: 12),
+                style: context.tibaneMono(
+                  color: context.tibaneColors.textMuted,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 12),
               for (final change in [
@@ -131,7 +136,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             ] else if (!_loading && isSolana && activity == null) ...[
               Text(
                 l10n.activityUnavailable,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
               Align(
                 alignment: Alignment.centerLeft,
@@ -175,6 +180,7 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             if (url != null)
               Center(
                 child: txExplorerLink(
+                  context,
                   onTap: () => openExplorerUrl(context, url),
                   label: isSolana
                       ? l10n.viewOnExplorerNamed('Solscan')
@@ -194,7 +200,10 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
       children: [
         Text(
           label,
-          style: monoStyle(fontSize: 12, color: TibaneColors.textMuted),
+          style: context.tibaneMono(
+            fontSize: 12,
+            color: context.tibaneColors.textMuted,
+          ),
         ),
         const SizedBox(height: 6),
         Row(
@@ -203,7 +212,10 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
             Expanded(
               child: SelectableText(
                 value,
-                style: monoStyle(fontSize: 13, color: TibaneColors.text),
+                style: context.tibaneMono(
+                  fontSize: 13,
+                  color: context.tibaneColors.text,
+                ),
               ),
             ),
             if (copy)

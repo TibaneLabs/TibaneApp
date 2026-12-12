@@ -61,7 +61,6 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
     super.initState();
     _webview = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(TibaneColors.black)
       ..addJavaScriptChannel(_kBridge, onMessageReceived: _onRpc)
       ..setOnConsoleMessage((m) {
         // Surfaces both page console output and any errors thrown by the
@@ -98,6 +97,12 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
         ),
       );
     _bootstrap();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    unawaited(_webview.setBackgroundColor(context.tibaneColors.background));
   }
 
   Future<void> _bootstrap() async {
@@ -218,13 +223,13 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
       if (connections.isEmpty) return;
       dynamic data;
       if (event.jsEventName == 'accountsChanged') {
+        final addresses = document.accountsChangedAddresses(event.data);
+        if (addresses == null) return;
         final allowed = <String>{};
         for (final connection in connections) {
           allowed.add((await client.accounts.get(connection.account)).address);
         }
-        if (event.data is! List) return;
-        data = (event.data as List)
-            .whereType<String>()
+        data = addresses
             .where(
               (address) => allowed.any(
                 (a) => a.startsWith('0x')
@@ -339,7 +344,7 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
     return Column(
       children: [
         Container(
-          color: TibaneColors.dark,
+          color: context.tibaneColors.navigation,
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
           child: Row(
             children: [
@@ -347,14 +352,14 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
                 tooltip: context.l10n.actionBack,
                 icon: const Icon(Icons.arrow_back, size: 20),
                 onPressed: _canGoBack ? () => _webview.goBack() : null,
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
                 visualDensity: VisualDensity.compact,
               ),
               IconButton(
                 tooltip: context.l10n.browserForward,
                 icon: const Icon(Icons.arrow_forward, size: 20),
                 onPressed: _canGoForward ? () => _webview.goForward() : null,
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
                 visualDensity: VisualDensity.compact,
               ),
               Expanded(
@@ -365,11 +370,11 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
                   autocorrect: false,
                   enableSuggestions: false,
                   onSubmitted: (_) => _go(),
-                  style: monoStyle(fontSize: 12),
+                  style: context.tibaneMono(fontSize: 12),
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
-                    fillColor: TibaneColors.darker,
+                    fillColor: context.tibaneColors.inset,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
@@ -383,7 +388,7 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
                           ? Icons.lock_outline
                           : Icons.lock_open_outlined,
                       size: 14,
-                      color: TibaneColors.textDim,
+                      color: context.tibaneColors.textDim,
                     ),
                     prefixIconConstraints: const BoxConstraints(
                       minWidth: 28,
@@ -397,8 +402,8 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
                         isFav ? Icons.star : Icons.star_border,
                         size: 18,
                         color: isFav
-                            ? TibaneColors.orange
-                            : TibaneColors.textDim,
+                            ? context.tibaneColors.orange
+                            : context.tibaneColors.textDim,
                       ),
                       onPressed: _currentUrl.isEmpty
                           ? null
@@ -424,7 +429,7 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
                 tooltip: context.l10n.browserFavorites,
                 icon: const Icon(Icons.bookmarks_outlined, size: 20),
                 onPressed: _openFavorites,
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
                 visualDensity: VisualDensity.compact,
               ),
               IconButton(
@@ -433,7 +438,7 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
                     : context.l10n.actionRefresh,
                 icon: Icon(_loading ? Icons.close : Icons.refresh, size: 20),
                 onPressed: () => _loading ? null : _webview.reload(),
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
                 visualDensity: VisualDensity.compact,
               ),
             ],
@@ -448,7 +453,7 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
               // Off-screen: drop the platform view so the native webview's
               // RenderThread stops compositing. The controller + page state
               // are retained, so switching back re-attaches the live page.
-              : const ColoredBox(color: TibaneColors.black),
+              : ColoredBox(color: context.tibaneColors.background),
         ),
       ],
     );
@@ -457,7 +462,7 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
   Future<void> _openFavorites() async {
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: TibaneColors.dark,
+      backgroundColor: context.tibaneColors.navigation,
       isScrollControlled: true,
       builder: (ctx) => _FavoritesSheet(startPage: _resolveStartPage()),
     );
@@ -492,7 +497,7 @@ class _FavoritesSheet extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -515,7 +520,7 @@ class _FavoritesSheet extends StatelessWidget {
               onTap: () => Navigator.of(context).pop(startPage),
             ),
             if (favs.isNotEmpty) ...[
-              const Divider(color: TibaneColors.dark, height: 16),
+              Divider(color: context.tibaneColors.navigation, height: 16),
               Flexible(
                 child: ListView.builder(
                   shrinkWrap: true,
@@ -524,7 +529,7 @@ class _FavoritesSheet extends StatelessWidget {
                     final f = favs[i];
                     return _FavoriteTile(
                       icon: Icons.star,
-                      iconColor: TibaneColors.orange,
+                      iconColor: context.tibaneColors.orange,
                       title: f.title.isEmpty ? f.url : f.title,
                       subtitle: f.url,
                       onTap: () => Navigator.of(context).pop(f.url),
@@ -567,7 +572,11 @@ class _FavoriteTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: iconColor ?? TibaneColors.textMuted),
+            Icon(
+              icon,
+              size: 20,
+              color: iconColor ?? context.tibaneColors.textMuted,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -588,8 +597,8 @@ class _FavoriteTile extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: TibaneColors.textMuted,
+                    style: TextStyle(
+                      color: context.tibaneColors.textMuted,
                       fontSize: 12,
                     ),
                   ),
@@ -601,7 +610,7 @@ class _FavoriteTile extends StatelessWidget {
                 tooltip: context.l10n.actionRemove,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: onDelete,
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
                 visualDensity: VisualDensity.compact,
               ),
           ],

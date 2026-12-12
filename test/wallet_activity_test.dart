@@ -280,7 +280,9 @@ void main() {
     expect(store.transactions, isEmpty);
   });
 
-  testWidgets('opening Activity fetches and renders history', (tester) async {
+  testWidgets('Activity keeps history but hides refresh errors', (
+    tester,
+  ) async {
     final wallet = _Wallet();
     final store = BalancesStore(
       wallet,
@@ -319,6 +321,18 @@ void main() {
       tester.getRect(find.text('+0.01 SOL')).right,
       closeTo(tester.getRect(content).right, 0.01),
     );
+    wallet.backend.transport.fail = true;
+    unawaited(store.refreshHistory());
+    await tester.pumpAndSettle();
+    expect(store.historyFailed, isTrue);
+    expect(row, findsOneWidget);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(row)).activityRefreshFailed,
+      ),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

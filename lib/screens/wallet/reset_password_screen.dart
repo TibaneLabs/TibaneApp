@@ -143,7 +143,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.resetPassword)),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -164,13 +164,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         ? '"${widget.walletName}"'
         : l10n.commonThisWallet;
     return [
-      const Icon(Icons.lock_reset, color: TibaneColors.orange, size: 48),
+      Icon(Icons.lock_reset, color: context.tibaneColors.orange, size: 48),
       const SizedBox(height: 16),
       Text(
         l10n.resetPwIntroHeading(name),
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: TibaneColors.text,
+        style: TextStyle(
+          color: context.tibaneColors.text,
           fontSize: 18,
           fontWeight: FontWeight.w600,
         ),
@@ -179,17 +179,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       Text(
         l10n.resetPwIntroBody,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+        style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
-        Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+        Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
       ],
       const SizedBox(height: 24),
       FilledButton(
         onPressed: _busy ? null : _sendCode,
         style: FilledButton.styleFrom(
-          backgroundColor: TibaneColors.orange,
+          backgroundColor: context.tibaneColors.orange,
           foregroundColor: TibaneColors.black,
           padding: const EdgeInsets.symmetric(vertical: 14),
         ),
@@ -206,7 +206,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       Text(
         l10n.resetPwCodeIntro,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+        style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
       ),
       const SizedBox(height: 20),
       TextField(
@@ -233,13 +233,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
-        Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+        Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
       ],
       const SizedBox(height: 24),
       FilledButton(
         onPressed: _busy ? null : _reset,
         style: FilledButton.styleFrom(
-          backgroundColor: TibaneColors.orange,
+          backgroundColor: context.tibaneColors.orange,
           foregroundColor: TibaneColors.black,
           padding: const EdgeInsets.symmetric(vertical: 14),
         ),
@@ -258,7 +258,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               }),
         child: Text(
           l10n.actionBack,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
       ),
     ];

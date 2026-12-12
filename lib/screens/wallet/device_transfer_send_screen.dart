@@ -219,7 +219,7 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(
           route == DeviceTransferSendRoute.switchFirst
               ? l10n.deviceSendPrepareSwitchTitle
@@ -231,13 +231,13 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               l10n.deviceSendNo,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
             ),
             child: Text(l10n.deviceSendYes),
@@ -255,7 +255,7 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.deviceSendConfirmTitle),
         content: Text(
           '${l10n.deviceSendConfirmBody}'
@@ -267,13 +267,13 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               l10n.actionCancel,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
             ),
             child: Text(l10n.actionApprove),
@@ -307,12 +307,12 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.deviceSendTitle)),
       body: SafeArea(
         child: switch (_phase) {
           _Phase.starting => _centered(
-            const CircularProgressIndicator(color: TibaneColors.orange),
+            CircularProgressIndicator(color: context.tibaneColors.orange),
             l10n.deviceSendPreparing,
           ),
           _Phase.showing => _buildShowing(),
@@ -322,7 +322,7 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
             showRetry: true,
           ),
           _Phase.confirming => _centered(
-            const CircularProgressIndicator(color: TibaneColors.orange),
+            CircularProgressIndicator(color: context.tibaneColors.orange),
             l10n.deviceSendSending,
           ),
           _Phase.done => _buildDone(),
@@ -352,7 +352,10 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
           Text(
             l10n.deviceSendInstruction,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 20),
           Center(
@@ -374,8 +377,8 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
           Text(
             l10n.deviceSendExpiresIn(_countdownText),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TibaneColors.text,
+            style: TextStyle(
+              color: context.tibaneColors.text,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -383,8 +386,8 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
           Text(
             l10n.deviceSendKeepOpen,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TibaneColors.textDim,
+            style: TextStyle(
+              color: context.tibaneColors.textDim,
               fontSize: 12,
               height: 1.4,
             ),
@@ -402,17 +405,17 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(
+          Icon(
             Icons.check_circle_outline,
-            color: TibaneColors.orange,
+            color: context.tibaneColors.orange,
             size: 56,
           ),
           const SizedBox(height: 16),
           Text(
             l10n.deviceSendDoneTitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TibaneColors.text,
+            style: TextStyle(
+              color: context.tibaneColors.text,
               fontSize: 18,
               fontWeight: FontWeight.w600,
             ),
@@ -421,13 +424,16 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
           Text(
             l10n.deviceSendDoneBody,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 28),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
@@ -449,19 +455,19 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, color: TibaneColors.orange, size: 48),
+          Icon(icon, color: context.tibaneColors.orange, size: 48),
           const SizedBox(height: 16),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TibaneColors.text, height: 1.4),
+            style: TextStyle(color: context.tibaneColors.text, height: 1.4),
           ),
           const SizedBox(height: 28),
           if (showRetry)
             FilledButton(
               onPressed: _restart,
               style: FilledButton.styleFrom(
-                backgroundColor: TibaneColors.orange,
+                backgroundColor: context.tibaneColors.orange,
                 foregroundColor: TibaneColors.black,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
@@ -475,7 +481,7 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               l10n.actionClose,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
           ),
         ],
@@ -495,8 +501,8 @@ class _DeviceTransferSendScreenState extends State<DeviceTransferSendScreen> {
             Text(
               text,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TibaneColors.text,
+              style: TextStyle(
+                color: context.tibaneColors.text,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),

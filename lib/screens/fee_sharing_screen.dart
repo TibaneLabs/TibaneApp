@@ -145,16 +145,19 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         instructions: [ix],
       );
       if (!mounted) return;
-      final sigs = await authorizeAndSignAndSend(
-        context,
-        [Uint8List.fromList(tx)],
-      );
+      final sigs = await authorizeAndSignAndSend(context, [
+        Uint8List.fromList(tx),
+      ]);
       if (!mounted) return;
       if (sigs == null) return; // cancelled / not authorized
       final sig = sigs.first;
       if (sig != null) {
         context.showSnackBar(
-          SnackBar(content: Text(context.l10n.feeShareConfigCreated(sig.substring(0, 8)))),
+          SnackBar(
+            content: Text(
+              context.l10n.feeShareConfigCreated(sig.substring(0, 8)),
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -194,17 +197,18 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         instructions: instructions,
       );
       if (!mounted) return;
-      final sigs = await authorizeAndSignAndSend(
-        context,
-        [Uint8List.fromList(tx)],
-      );
+      final sigs = await authorizeAndSignAndSend(context, [
+        Uint8List.fromList(tx),
+      ]);
       if (!mounted) return;
       if (sigs == null) return; // cancelled / not authorized
       final sig = sigs.first;
       if (sig != null) {
         context.showSnackBar(
           SnackBar(
-            content: Text(context.l10n.feeShareFeesDistributed(sig.substring(0, 8))),
+            content: Text(
+              context.l10n.feeShareFeesDistributed(sig.substring(0, 8)),
+            ),
           ),
         );
       }
@@ -238,16 +242,19 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         instructions: [ix],
       );
       if (!mounted) return;
-      final sigs = await authorizeAndSignAndSend(
-        context,
-        [Uint8List.fromList(tx)],
-      );
+      final sigs = await authorizeAndSignAndSend(context, [
+        Uint8List.fromList(tx),
+      ]);
       if (!mounted) return;
       if (sigs == null) return; // cancelled / not authorized
       final sig = sigs.first;
       if (sig != null) {
         context.showSnackBar(
-          SnackBar(content: Text(context.l10n.feeShareSharesUpdated(sig.substring(0, 8)))),
+          SnackBar(
+            content: Text(
+              context.l10n.feeShareSharesUpdated(sig.substring(0, 8)),
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -283,17 +290,18 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         instructions: [ix],
       );
       if (!mounted) return;
-      final sigs = await authorizeAndSignAndSend(
-        context,
-        [Uint8List.fromList(tx)],
-      );
+      final sigs = await authorizeAndSignAndSend(context, [
+        Uint8List.fromList(tx),
+      ]);
       if (!mounted) return;
       if (sigs == null) return; // cancelled / not authorized
       final sig = sigs.first;
       if (sig != null) {
         context.showSnackBar(
           SnackBar(
-            content: Text(context.l10n.feeShareAuthorityTransferred(sig.substring(0, 8))),
+            content: Text(
+              context.l10n.feeShareAuthorityTransferred(sig.substring(0, 8)),
+            ),
           ),
         );
         _newAdminController.clear();
@@ -317,11 +325,11 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.feeShareRevokeTitle),
         content: Text(
           l10n.feeShareRevokeBody,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -332,7 +340,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.feeShareRevokeButton,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -356,17 +364,18 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         instructions: [ix],
       );
       if (!mounted) return;
-      final sigs = await authorizeAndSignAndSend(
-        context,
-        [Uint8List.fromList(tx)],
-      );
+      final sigs = await authorizeAndSignAndSend(context, [
+        Uint8List.fromList(tx),
+      ]);
       if (!mounted) return;
       if (sigs == null) return; // cancelled / not authorized
       final sig = sigs.first;
       if (sig != null) {
         context.showSnackBar(
           SnackBar(
-            content: Text(context.l10n.feeShareAuthorityRevoked(sig.substring(0, 8))),
+            content: Text(
+              context.l10n.feeShareAuthorityRevoked(sig.substring(0, 8)),
+            ),
           ),
         );
       }
@@ -402,9 +411,9 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
     final wallet = context.watch<WalletService>();
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back),
@@ -418,28 +427,30 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
           IconButton(
             onPressed: _loading ? null : _loadConfig,
             icon: const Icon(Icons.refresh, size: 20),
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
           ),
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: TibaneColors.orange),
+          ? Center(
+              child: CircularProgressIndicator(
+                color: context.tibaneColors.orange,
+              ),
             )
           : _error != null
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline,
                     size: 48,
-                    color: TibaneColors.error,
+                    color: context.tibaneColors.error,
                   ),
                   const SizedBox(height: 16),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                   const SizedBox(height: 16),
                   OutlinedButton(
@@ -450,7 +461,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
               ),
             )
           : RefreshIndicator(
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               onRefresh: _loadConfig,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
@@ -470,17 +481,26 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         TibaneCard(
           child: Column(
             children: [
-              const Icon(Icons.settings, size: 40, color: TibaneColors.textDim),
+              Icon(
+                Icons.settings,
+                size: 40,
+                color: context.tibaneColors.textDim,
+              ),
               const SizedBox(height: 12),
               Text(
                 l10n.feeShareNoConfig,
-                style: context.textTheme.bodyMedium?.copyWith(color: TibaneColors.textMuted),
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: context.tibaneColors.textMuted,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
                 l10n.feeShareNoConfigHint,
-                style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textDim,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -498,7 +518,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         else
           Text(
             l10n.feeShareConnectWallet,
-            style: const TextStyle(color: TibaneColors.textMuted),
+            style: TextStyle(color: context.tibaneColors.textMuted),
           ),
       ],
     );
@@ -514,13 +534,19 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         // Config info
         Text(
           l10n.feeShareSectionConfig,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         TibaneCard(
           child: Column(
             children: [
-              _InfoRow(label: l10n.labelMint, value: shortenAddress(config.mint)),
+              _InfoRow(
+                label: l10n.labelMint,
+                value: shortenAddress(config.mint),
+              ),
               _InfoRow(
                 label: l10n.feeShareLabelAdmin,
                 value: config.adminRevoked
@@ -533,7 +559,10 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                     ? l10n.feeShareStatusActive
                     : l10n.feeShareStatusOther('${config.status}'),
               ),
-              _InfoRow(label: l10n.feeShareLabelVersion, value: '${config.version}'),
+              _InfoRow(
+                label: l10n.feeShareLabelVersion,
+                value: '${config.version}',
+              ),
             ],
           ),
         ),
@@ -550,7 +579,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                     child: StatCard(
                       label: l10n.feeShareCreatorVault,
                       value: '${formatSol(_creatorVaultBalance)} SOL',
-                      valueColor: TibaneColors.gold,
+                      valueColor: context.tibaneColors.warning,
                       icon: Icons.account_balance,
                     ),
                   ),
@@ -562,7 +591,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                     child: StatCard(
                       label: l10n.feeSharePumpSwapVault,
                       value: '${formatSol(_pumpswapVaultBalance)} SOL',
-                      valueColor: TibaneColors.gold,
+                      valueColor: context.tibaneColors.warning,
                       icon: Icons.swap_horiz,
                     ),
                   ),
@@ -573,14 +602,19 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         // Shareholders
         Text(
           l10n.feeShareSectionShareholders,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         if (config.shareholders.isEmpty)
           TibaneCard(
             child: Text(
               l10n.feeShareNoShareholders,
-              style: context.textTheme.bodyMedium?.copyWith(color: TibaneColors.textMuted),
+              style: context.textTheme.bodyMedium?.copyWith(
+                color: context.tibaneColors.textMuted,
+              ),
             ),
           )
         else
@@ -589,7 +623,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
               children: [
                 for (var i = 0; i < config.shareholders.length; i++) ...[
                   if (i > 0)
-                    const Divider(height: 1, color: TibaneColors.border),
+                    Divider(height: 1, color: context.tibaneColors.border),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Row(
@@ -598,9 +632,9 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                           width: 24,
                           child: Text(
                             '#${i + 1}',
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 11,
-                              color: TibaneColors.textDim,
+                              color: context.tibaneColors.textDim,
                             ),
                           ),
                         ),
@@ -622,25 +656,25 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                                 config.shareholders[i].address,
                                 chars: 6,
                               ),
-                              style: monoStyle(
+                              style: context.tibaneMono(
                                 fontSize: 12,
-                                color: TibaneColors.textMuted,
+                                color: context.tibaneColors.textMuted,
                               ),
                             ),
                           ),
                         ),
                         Text(
                           '${config.shareholders[i].percent.toStringAsFixed(1)}%',
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 12,
-                            color: TibaneColors.gold,
+                            color: context.tibaneColors.warning,
                           ),
                         ),
                         Text(
                           ' (${config.shareholders[i].bps} bps)',
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 10,
-                            color: TibaneColors.textDim,
+                            color: context.tibaneColors.textDim,
                           ),
                         ),
                       ],
@@ -655,7 +689,10 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         // Permissionless actions (anyone can do these)
         Text(
           l10n.feeShareSectionActions,
-          style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+          style: context.tibaneMono(
+            fontSize: 10,
+            color: context.tibaneColors.textDim,
+          ),
         ),
         const SizedBox(height: 12),
         if (wallet.isConnected && config.shareholders.isNotEmpty)
@@ -672,7 +709,10 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
         if (_isAdmin) ...[
           Text(
             l10n.sectionAdmin,
-            style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 10,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -683,8 +723,8 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
               children: [
                 Text(
                   l10n.feeShareUpdateShares,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -701,26 +741,26 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                               _editedShareholders[i].address,
                               chars: 6,
                             ),
-                            style: monoStyle(
+                            style: context.tibaneMono(
                               fontSize: 11,
-                              color: TibaneColors.textMuted,
+                              color: context.tibaneColors.textMuted,
                             ),
                           ),
                         ),
                         Text(
                           '${_editedShareholders[i].bps} bps',
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 11,
-                            color: TibaneColors.gold,
+                            color: context.tibaneColors.warning,
                           ),
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
                           onTap: () => _removeShareholder(i),
-                          child: const Icon(
+                          child: Icon(
                             Icons.close,
                             size: 16,
-                            color: TibaneColors.error,
+                            color: context.tibaneColors.error,
                           ),
                         ),
                       ],
@@ -738,7 +778,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                           hintText: l10n.labelAddress,
                           isDense: true,
                         ),
-                        style: monoStyle(fontSize: 12),
+                        style: context.tibaneMono(fontSize: 12),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -750,15 +790,15 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                           hintText: 'BPS',
                           isDense: true,
                         ),
-                        style: monoStyle(fontSize: 12),
+                        style: context.tibaneMono(fontSize: 12),
                       ),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
                       onPressed: _addShareholder,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.add_circle,
-                        color: TibaneColors.orange,
+                        color: context.tibaneColors.orange,
                       ),
                       constraints: const BoxConstraints(
                         minWidth: 32,
@@ -787,8 +827,8 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
               children: [
                 Text(
                   l10n.feeShareTransferAuthority,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -798,7 +838,7 @@ class _FeeSharingScreenState extends State<FeeSharingScreen> {
                   decoration: InputDecoration(
                     hintText: l10n.feeShareNewAdminHint,
                   ),
-                  style: monoStyle(fontSize: 12),
+                  style: context.tibaneMono(fontSize: 12),
                 ),
                 const SizedBox(height: 12),
                 SecondaryButton(
@@ -840,9 +880,12 @@ class _InfoRow extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 13),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 13,
+            ),
           ),
-          Text(value, style: monoStyle(fontSize: 12)),
+          Text(value, style: context.tibaneMono(fontSize: 12)),
         ],
       ),
     );

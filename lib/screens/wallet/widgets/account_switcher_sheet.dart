@@ -3,31 +3,40 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:libwallet/libwallet.dart' show SigningKey;
 import 'package:provider/provider.dart';
 
 import '../../../l10n/l10n.dart';
 import '../add_hardware_wallet_screen.dart';
+import '../../../services/wallet/hardware_wallet.dart';
 import '../../../services/wallet/logical_wallet.dart';
 import '../../../services/wallet/unified_account.dart';
 import '../../../services/wallet_service.dart';
 import '../../../theme/tibane_theme.dart';
-import '../../../widgets/network_logos.dart';
 import '../../../widgets/wallet_error_display.dart';
 import '../../../utils/context_extensions.dart';
 import '../create_account_screen.dart';
+import '../inapp_import_screen.dart';
 import '../inapp_import_private_key_screen.dart';
 import '../wallet_create_options_screen.dart';
 import 'account_switcher_view_model.dart';
+import 'orange_network_mark.dart';
 import 'sign_sheet.dart';
 
-enum _AddAccountChoice { create, createWallet, importPrivateKey }
+enum _AddAccountChoice {
+  createAccount,
+  importAccount,
+  createWallet,
+  importWallet,
+}
 
 /// Open the account switcher (Atonline-parity §4.1/§4.2, Phase 4b-2): the unified
 /// list of in-app accounts (across all wallets) + the connected MWA account,
 /// with tap-to-switch, add-account (D10), and connect-external (D11).
-Future<void> showAccountSwitcher(BuildContext context) {
+Future<void> showAccountSwitcher(
+  BuildContext context, {
+  VoidCallback? onOpenWallet,
+}) {
   unawaited(context.read<WalletService>().refreshAccounts());
   return showGeneralDialog<void>(
     context: context,
@@ -41,11 +50,11 @@ Future<void> showAccountSwitcher(BuildContext context) {
       return Align(
         alignment: Alignment.centerRight,
         child: Material(
-          color: TibaneColors.card,
+          color: context.tibaneColors.card,
           child: SizedBox(
             width: width,
             height: double.infinity,
-            child: const AccountSwitcherSheet(),
+            child: AccountSwitcherSheet(onOpenWallet: onOpenWallet),
           ),
         ),
       );
@@ -67,107 +76,48 @@ Future<void> showAccountSwitcher(BuildContext context) {
   );
 }
 
-String? _shortDisplayAddress(UnifiedAccount account) {
-  if (account.address.isEmpty) return null;
-  return abbreviateAccountAddress(account.address);
-}
-
-// Cached tile colors — Color.lerp allocates, and these are constant per theme,
-// so compute once instead of on every tile build.
-final Color _accountTileBase = Color.lerp(
-  TibaneColors.darker,
-  Colors.black,
-  0.15,
-)!;
-
-final Color _accountMutedText = Color.lerp(
-  TibaneColors.textMuted,
-  TibaneColors.text,
-  0.50,
-)!;
-
-Color _accountTileColor(bool isCurrent) => isCurrent
-    ? Color.alphaBlend(
-        TibaneColors.orange.withValues(alpha: 0.10),
-        _accountTileBase,
-      )
-    : _accountTileBase;
-
-BorderSide _accountTileBorder(bool isCurrent) => isCurrent
-    ? BorderSide(color: TibaneColors.orange.withValues(alpha: 0.74), width: 1.1)
-    : BorderSide.none;
-
-Future<void> _copyAccountAddress(
-  BuildContext context,
-  UnifiedAccount account,
-) async {
-  if (account.address.isEmpty) return;
-  final messenger = context.messenger;
-  final copiedLabel = context.l10n.addressCopied;
-  await Clipboard.setData(ClipboardData(text: account.address));
-  if (!context.mounted) return;
-  messenger.showSnackBar(
-    SnackBar(content: Text(copiedLabel), duration: const Duration(seconds: 1)),
-  );
-}
-
-/// Switch the active account. WalletService moves libwallet onto a compatible
-/// default network for that account, so users do not need a separate network
-/// selection prompt for address families that share the same receiving address.
-Future<void> _switchAccount(
-  BuildContext context,
-  WalletService wallet,
-  UnifiedAccount account,
-) async {
-  final nav = Navigator.of(context);
-  final ok = await wallet.setCurrentAccount(account);
-  if (!context.mounted) return;
-  if (ok) {
-    nav.pop();
-  } else {
-    showWalletError(
-      context,
-      wallet.libwallet.error ?? context.l10n.accountSwitcherSwitchFailed,
-    );
-  }
-}
-
 class AccountSwitcherSheet extends StatefulWidget {
-  const AccountSwitcherSheet({super.key});
+  const AccountSwitcherSheet({super.key, this.onOpenWallet});
+
+  final VoidCallback? onOpenWallet;
 
   @override
   State<AccountSwitcherSheet> createState() => _AccountSwitcherSheetState();
 }
 
 class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
-  final Set<String> _expandedGroupIds = {};
-  bool _initializedExpansion = false;
+  bool _switching = false;
 
-  void _initializeExpansion(
-    List<AccountSwitcherGroup> groups,
-    UnifiedAccount? current,
-  ) {
-    if (_initializedExpansion || groups.isEmpty) return;
-    _initializedExpansion = true;
-    AccountSwitcherGroup? selected;
-    if (current != null) {
-      for (final group in groups) {
-        if ([
-          ...group.mainAccounts,
-          ...group.additionalAccounts,
-        ].any((account) => account.id == current.id)) {
-          selected = group;
-          break;
-        }
+  Future<void> _select(
+    WalletService wallet,
+    UnifiedAccount account, {
+    bool accountOnly = false,
+  }) async {
+    if (_switching) return;
+    setState(() => _switching = true);
+    final route = ModalRoute.of(context);
+    try {
+      final ok = await wallet.selectWalletView(
+        account,
+        accountOnly: accountOnly,
+      );
+      if (!mounted || route?.isCurrent != true) return;
+      if (ok) {
+        Navigator.of(context).pop();
+        if (accountOnly) widget.onOpenWallet?.call();
+      } else {
+        showWalletError(
+          context,
+          wallet.libwallet.error ?? context.l10n.accountSwitcherSwitchFailed,
+        );
       }
+    } catch (_) {
+      if (mounted && route?.isCurrent == true) {
+        showWalletError(context, context.l10n.accountSwitcherSwitchFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _switching = false);
     }
-    _expandedGroupIds.add((selected ?? groups.first).id);
-  }
-
-  void _toggleGroup(String id) {
-    setState(() {
-      if (!_expandedGroupIds.remove(id)) _expandedGroupIds.add(id);
-    });
   }
 
   @override
@@ -176,25 +126,29 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
     return Consumer<WalletService>(
       builder: (context, wallet, _) {
         final accounts = wallet.accounts;
-        final visibleAccounts = accounts
-            .where(
-              (account) => !wallet.accountsService.isHiddenInSidebar(account),
-            )
-            .toList();
         final current = wallet.currentAccount;
+        final groups = walletAccountGroups(wallet, l10n.walletsMgmtUnnamed);
+        final selected = activeWalletGroup(wallet, groups);
+        final focused = focusedAdditionalWalletAccount(wallet, selected);
         final target = addAccountTarget(accounts, current);
-        final showMwaConnect = Platform.isAndroid && !wallet.mwa.isConnected;
-        final groups = buildAccountGroups(
-          accounts: visibleAccounts,
-          wallets: wallet.accountsService.walletsById.values,
-          unnamedLabel: l10n.walletsMgmtUnnamed,
-          attachedWalletParents: wallet.accountsService.attachedWalletParents,
-          walletGroups: wallet.accountsService.walletGroups,
+        final external = accounts.where(
+          (account) =>
+              account.isExternal &&
+              !wallet.accountsService.isHiddenInSidebar(account),
         );
-        _initializeExpansion(groups, current);
-        // Hardware accounts are libwallet wallets: they list in their wallet
-        // group, not here.
-        final mwaAccounts = accounts.where((account) => account.isMwa).toList();
+        final showMwaConnect = Platform.isAndroid && !wallet.mwa.isConnected;
+        void openHardware([HardwareKind? kind]) {
+          final navigator = Navigator.of(context);
+          navigator.pop();
+          unawaited(
+            navigator.push(
+              MaterialPageRoute(
+                builder: (_) => AddHardwareWalletScreen(initialKind: kind),
+              ),
+            ),
+          );
+        }
+
         return SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,7 +172,7 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
                       tooltip: l10n.actionClose,
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ],
                 ),
@@ -229,85 +183,50 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final group in groups) ...[
-                        _WalletSectionHeader(
-                          text: group.walletName,
-                          expanded: _expandedGroupIds.contains(group.id),
-                          onTap: () => _toggleGroup(group.id),
+                      for (final group in groups)
+                        ..._groupRows(
+                          wallet,
+                          group,
+                          selected: group.id == selected?.id,
+                          focused: focused,
                         ),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment.topCenter,
-                          child: !_expandedGroupIds.contains(group.id)
-                              ? const SizedBox.shrink()
-                              : Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    const SizedBox(height: 8),
-                                    Material(
-                                      key: ValueKey(
-                                        'account-switcher-group-${group.id}',
-                                      ),
-                                      color: _accountTileBase,
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          4,
-                                          4,
-                                          4,
-                                          2,
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            for (final account in [
-                                              ...group.mainAccounts,
-                                              ...group.additionalAccounts,
-                                            ])
-                                              _AccountTile(
-                                                account: account,
-                                                grouped: true,
-                                                isCurrent:
-                                                    account.id == current?.id,
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (mwaAccounts.isNotEmpty) ...[
-                        _SectionTitle(l10n.accountSwitcherExternalAccounts),
-                        const SizedBox(height: 8),
-                        for (final account in mwaAccounts)
-                          _AccountTile(
-                            account: account,
-                            isCurrent: account.id == current?.id,
-                          ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (visibleAccounts.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text(
-                            l10n.accountSwitcherEmpty,
-                            style: const TextStyle(
-                              color: TibaneColors.textMuted,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
+                      for (final account in external)
+                        _WalletTile(
+                          id: account.id,
+                          name: account.label,
+                          selected: account.id == current?.id,
+                          onTap: _switching
+                              ? null
+                              : () => _select(wallet, account),
                         ),
                       const SizedBox(height: 8),
-                      if (target != null)
-                        _PrimaryActionTile(
-                          icon: Icons.add_circle_outline,
-                          label: l10n.accountSwitcherAddAccount,
-                          onTap: () => _showAddAccount(context, wallet, target),
+                      _PrimaryActionTile(
+                        icon: Icons.add_circle_outline,
+                        label: l10n.accountSwitcherAddAccount,
+                        onTap: () => _showAddAccount(context, wallet, target),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: context.tibaneColors.orange,
+                          side: BorderSide(color: context.tibaneColors.orange),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          minimumSize: const Size(0, 48),
                         ),
+                        onPressed: () => openHardware(HardwareKind.catcard),
+                        child: Text(
+                          l10n.accountSwitcherConnectCatCard,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      _ActionTile(
+                        icon: Icons.usb,
+                        label: l10n.hwAddTitle,
+                        onTap: openHardware,
+                      ),
                       if (showMwaConnect)
                         _ActionTile(
                           icon: Icons.usb,
@@ -315,8 +234,7 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
                           onTap: () async {
                             final messenger = context.messenger;
                             Navigator.pop(context);
-                            final ok = await wallet.connectMwa();
-                            if (!ok) {
+                            if (!await wallet.connectMwa()) {
                               messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -328,21 +246,6 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
                             }
                           },
                         ),
-                      _ActionTile(
-                        icon: Icons.usb,
-                        label: l10n.hwAddTitle,
-                        onTap: () {
-                          final navigator = Navigator.of(context);
-                          navigator.pop();
-                          unawaited(
-                            navigator.push(
-                              MaterialPageRoute(
-                                builder: (_) => const AddHardwareWalletScreen(),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
                       if (current?.isMwa ?? false)
                         _ActionTile(
                           icon: Icons.logout,
@@ -364,10 +267,51 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
     );
   }
 
+  List<Widget> _groupRows(
+    WalletService wallet,
+    AccountSwitcherGroup group, {
+    required bool selected,
+    required UnifiedAccount? focused,
+  }) {
+    final selectedAccount = selected ? focused : null;
+    return [
+      _WalletTile(
+        id: group.id,
+        name: group.walletName,
+        chains: group.mainAccounts.map((account) => account.chain).toSet(),
+        selected: selected && selectedAccount == null,
+        onTap: _switching
+            ? null
+            : () => _select(
+                wallet,
+                group.mainAccounts.firstOrNull ?? group.accounts.first,
+              ),
+      ),
+      for (final account in group.focusableAccounts.where(
+        (account) => !wallet.accountsService.isHiddenInSidebar(account),
+      ))
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12),
+          child: _WalletTile(
+            id: account.id,
+            rowKey: ValueKey('account-switcher-account-${account.id}'),
+            name: additionalAccountDisplayName(wallet, account),
+            address: abbreviateAccountAddress(account.address),
+            leading: OrangeNetworkMark(chain: account.chain),
+            selected: selectedAccount?.id == account.id,
+            closeWhenSelected: false,
+            onTap: _switching
+                ? null
+                : () => _select(wallet, account, accountOnly: true),
+          ),
+        ),
+    ];
+  }
+
   Future<void> _showAddAccount(
     BuildContext context,
     WalletService wallet,
-    UnifiedAccount target,
+    UnifiedAccount? target,
   ) async {
     final l10n = context.l10n;
     final allGroups = buildLogicalWallets(
@@ -375,52 +319,45 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
       attachedWalletParents: wallet.accountsService.attachedWalletParents,
       walletGroups: wallet.accountsService.walletGroups,
     );
-    if (allGroups.isEmpty) {
-      context.showSnackBar(SnackBar(content: Text(l10n.accountsEmptyTitle)));
-      return;
-    }
     final groups = allGroups
         .where((group) => creationChains(group).isNotEmpty)
         .toList();
-    final targetWalletId = target.walletId;
+    final targetWalletId = target?.walletId;
     final selectedWallet = wallet.accountsService.walletsById[targetWalletId];
     final canDerive =
         targetWalletId != null &&
         selectedWallet != null &&
         supportsDerivedAccounts(selectedWallet) &&
         groups.any((group) => group.containsWallet(targetWalletId));
-    final choice = await showDialog<_AddAccountChoice>(
-      context: context,
-      builder: (_) => _AddAccountChoiceDialog(canDerive: canDerive),
+    final choice = await Navigator.of(context).push<_AddAccountChoice>(
+      MaterialPageRoute(
+        builder: (_) => _AddAccountChoiceScreen(canDerive: canDerive),
+      ),
     );
     if (choice == null || !context.mounted) return;
-    if (choice == _AddAccountChoice.createWallet) {
-      final created = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => const WalletCreateOptionsScreen()),
-      );
-      if (created == true && context.mounted) {
-        await wallet.refreshAccounts();
-        if (context.mounted) Navigator.of(context).pop();
-      }
-      return;
-    }
-    if (choice == _AddAccountChoice.importPrivateKey) {
-      final imported = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => InAppImportPrivateKeyScreen(
-            groups: groups.isEmpty ? const [] : allGroups,
-            target: target,
-          ),
-        ),
-      );
-      if (imported == true && context.mounted) {
+    final setupScreen = switch (choice) {
+      _AddAccountChoice.createAccount => null,
+      _AddAccountChoice.importAccount => InAppImportPrivateKeyScreen(
+        groups: groups.isEmpty ? const [] : allGroups,
+        target: target,
+      ),
+      _AddAccountChoice.createWallet => const WalletCreateOptionsScreen(),
+      _AddAccountChoice.importWallet => const InAppImportScreen(
+        allowPrivateKey: false,
+      ),
+    };
+    if (setupScreen != null) {
+      final done = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute(builder: (_) => setupScreen));
+      if (done == true && context.mounted) {
         await wallet.refreshAccounts();
         if (context.mounted) Navigator.of(context).pop();
       }
       return;
     }
 
-    if (!canDerive) {
+    if (!canDerive || target == null) {
       context.showSnackBar(SnackBar(content: Text(l10n.accountsEmptyTitle)));
       return;
     }
@@ -470,157 +407,112 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
   }
 }
 
-class _AddAccountChoiceDialog extends StatelessWidget {
-  const _AddAccountChoiceDialog({required this.canDerive});
+class _AddAccountChoiceScreen extends StatelessWidget {
+  const _AddAccountChoiceScreen({required this.canDerive});
 
   final bool canDerive;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
-      backgroundColor: TibaneColors.card,
-      scrollable: true,
-      title: Text(l10n.accountSwitcherAddAccount),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Scaffold(
+      backgroundColor: context.tibaneColors.card,
+      appBar: AppBar(
+        backgroundColor: context.tibaneColors.card,
+        automaticallyImplyLeading: false,
+        title: TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: context.tibaneColors.orange,
+          ),
+          icon: const Icon(Icons.arrow_back),
+          label: Text(l10n.settingsWalletsAccountsTitle),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 24, 18, 32),
         children: [
-          _ChoiceTile(
-            icon: Icons.add_circle_outline,
-            title: canDerive
-                ? l10n.accountAddCreateTitle
-                : l10n.inappCreateButton,
-            onTap: () => Navigator.pop(
+          Text(
+            l10n.accountSwitcherAddAccount,
+            style: Theme.of(
               context,
-              canDerive
-                  ? _AddAccountChoice.create
-                  : _AddAccountChoice.createWallet,
+            ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 28),
+          if (canDerive) ...[
+            _ChoiceTile(
+              title: l10n.accountAddCreateTitle,
+              subtitle: l10n.accountAddCreateSubtitle,
+              onTap: () =>
+                  Navigator.pop(context, _AddAccountChoice.createAccount),
             ),
+            const SizedBox(height: 10),
+          ],
+          _ChoiceTile(
+            title: l10n.accountAddImportTitle,
+            subtitle: l10n.accountAddImportSubtitle,
+            onTap: () =>
+                Navigator.pop(context, _AddAccountChoice.importAccount),
           ),
           const SizedBox(height: 10),
           _ChoiceTile(
-            icon: Icons.key_outlined,
-            title: canDerive
-                ? l10n.accountAddImportTitle
-                : l10n.accountAddImportAnotherTitle,
-            onTap: () =>
-                Navigator.pop(context, _AddAccountChoice.importPrivateKey),
+            title: l10n.inappCreateButton,
+            subtitle: l10n.accountAddCreateWalletSubtitle,
+            onTap: () => Navigator.pop(context, _AddAccountChoice.createWallet),
+          ),
+          const SizedBox(height: 10),
+          _ChoiceTile(
+            title: l10n.inappImportTitle,
+            subtitle: l10n.accountAddImportWalletSubtitle,
+            onTap: () => Navigator.pop(context, _AddAccountChoice.importWallet),
           ),
         ],
       ),
-      actions: [
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.textDim,
-            foregroundColor: TibaneColors.text,
-          ),
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.actionCancel),
-        ),
-      ],
     );
   }
 }
 
 class _ChoiceTile extends StatelessWidget {
-  final IconData icon;
   final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   const _ChoiceTile({
-    required this.icon,
     required this.title,
+    required this.subtitle,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle = DefaultTextStyle.of(context).style;
     return Material(
-      color: TibaneColors.darker,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Icon(icon, color: TibaneColors.orange, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: titleStyle.copyWith(
-                    fontSize: (titleStyle.fontSize ?? 14) * 1.15,
-                    color: TibaneColors.text,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                color: TibaneColors.textDim,
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WalletSectionHeader extends StatelessWidget {
-  final String text;
-  final bool expanded;
-  final VoidCallback onTap;
-
-  const _WalletSectionHeader({
-    required this.text,
-    required this.expanded,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final collapsed = !expanded;
-    return Material(
-      color: collapsed ? TibaneColors.darker : Colors.transparent,
+      color: context.tibaneColors.inset,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(
-          color: collapsed ? TibaneColors.border : Colors.transparent,
+          color: context.tibaneColors.textDim.withValues(alpha: 0.25),
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: collapsed ? 12 : 2,
-            vertical: collapsed ? 12 : 8,
-          ),
-          child: Row(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  text,
-                  style: monoStyle(
-                    fontSize: 18.4,
-                    color: TibaneColors.text,
-                  ).copyWith(fontWeight: FontWeight.w700),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: context.tibaneColors.orange,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              AnimatedRotation(
-                turns: expanded ? 0 : -0.25,
-                duration: const Duration(milliseconds: 180),
-                child: const Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 20,
-                  color: TibaneColors.textMuted,
-                ),
+              const SizedBox(height: 8),
+              Text(
+                subtitle,
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ],
           ),
@@ -630,255 +522,98 @@ class _WalletSectionHeader extends StatelessWidget {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String text;
-
-  const _SectionTitle(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
-      child: Text(
-        text,
-        style: monoStyle(
-          fontSize: 11,
-          color: TibaneColors.textMuted,
-        ).copyWith(fontWeight: FontWeight.w700),
-      ),
-    );
-  }
-}
-
-/// A switchable account row with a network title for native contexts, or the
-/// user's account name for added accounts, followed by its receive address.
-class _AccountTile extends StatefulWidget {
-  final UnifiedAccount account;
-  final bool isCurrent;
-  final bool grouped;
-
-  const _AccountTile({
-    required this.account,
-    required this.isCurrent,
-    this.grouped = false,
+class _WalletTile extends StatelessWidget {
+  const _WalletTile({
+    required this.id,
+    required this.name,
+    required this.selected,
+    required this.onTap,
+    this.leading,
+    this.address,
+    this.chains = const {},
+    this.rowKey,
+    this.closeWhenSelected = true,
   });
 
-  @override
-  State<_AccountTile> createState() => _AccountTileState();
-}
-
-class _AccountTileState extends State<_AccountTile> {
-  bool _switching = false;
-
-  Future<void> _onTap() async {
-    if (_switching || widget.isCurrent) return;
-    setState(() => _switching = true);
-    final wallet = context.read<WalletService>();
-    await _switchAccount(context, wallet, widget.account);
-    // On success _switchAccount pops the sheet (this tile unmounts); on failure
-    // it stays put, so clear the spinner.
-    if (mounted) setState(() => _switching = false);
-  }
+  final String id;
+  final String name;
+  final bool selected;
+  final VoidCallback? onTap;
+  final Widget? leading;
+  final String? address;
+  final Set<String> chains;
+  final Key? rowKey;
+  final bool closeWhenSelected;
 
   @override
   Widget build(BuildContext context) {
-    final account = widget.account;
-    final isCurrent = widget.isCurrent;
-    final grouped = widget.grouped;
-    final radius = grouped ? 10.0 : 12.0;
+    final colors = context.tibaneColors;
+    final radius = BorderRadius.circular(8);
+    final check = selected
+        ? Icon(Icons.check_circle, size: 20, color: colors.orange)
+        : null;
     return Padding(
-      padding: EdgeInsets.only(bottom: grouped ? (isCurrent ? 6 : 2) : 8),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        key: ValueKey('account-switcher-row-${account.id}'),
-        color: grouped && !isCurrent
-            ? Colors.transparent
-            : _accountTileColor(isCurrent),
+        key: rowKey ?? ValueKey('account-switcher-wallet-$id'),
+        color: selected
+            ? Color.alphaBlend(
+                colors.orange.withValues(alpha: 0.10),
+                colors.inset,
+              )
+            : colors.inset,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-          side: _accountTileBorder(isCurrent),
+          borderRadius: radius,
+          side: BorderSide(color: selected ? colors.orange : colors.border),
         ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(radius),
-          onTap: (isCurrent || _switching) ? null : _onTap,
-          child: Padding(
-            // Grouped rows have an extra 4px inset from their shared background.
-            padding: EdgeInsets.symmetric(
-              horizontal: grouped ? 12 : 16,
-              vertical: 7,
-            ),
-            child: Row(
-              children: [
-                _leading(),
-                const SizedBox(width: 14),
-                Expanded(child: _detailedContent()),
-                _trailing(),
-                if (account.address.isNotEmpty)
-                  _CopyAddressButton(account: account),
-              ],
-            ),
+        child: Semantics(
+          selected: selected,
+          child: ListTile(
+            leading: leading,
+            minLeadingWidth: 0,
+            horizontalTitleGap: 8,
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(10, 0, 6, 0),
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: address != null
+                ? Text(
+                    address!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.tibaneMono(
+                      fontSize: 12,
+                      color: colors.textMuted,
+                    ),
+                  )
+                : chains.isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Semantics(
+                      label: chains.map(chainLabel).join(', '),
+                      excludeSemantics: true,
+                      child: FittedBox(
+                        alignment: AlignmentDirectional.centerStart,
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 5,
+                          children: [
+                            for (final chain in chains)
+                              OrangeNetworkMark(chain: chain, size: 17),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+            trailing: check,
+            onTap: onTap == null
+                ? null
+                : selected && closeWhenSelected
+                ? () => Navigator.of(context).pop()
+                : onTap,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _trailing() {
-    const size = 20.0;
-    if (_switching) {
-      return const SizedBox(
-        width: size,
-        height: size,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: TibaneColors.orange,
-        ),
-      );
-    }
-    if (widget.isCurrent) {
-      return const Icon(
-        Icons.check_circle,
-        color: TibaneColors.orange,
-        size: size,
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
-  Widget _leading() {
-    final account = widget.account;
-    return _NetworkLogo(
-      asset: orangeNetworkLogoAssetForChain(account.chain),
-      chain: account.chain,
-    );
-  }
-
-  Widget _detailedContent() {
-    final account = widget.account;
-    final displayAddress = _shortDisplayAddress(account);
-    final title = account.isMainWalletContext
-        ? chainLabel(account.chain)
-        : account.accountName.isNotEmpty
-        ? account.accountName
-        : account.label;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: TibaneColors.text,
-            fontWeight: FontWeight.w600,
-            fontSize: 17.25,
-          ),
-          maxLines: account.isMainWalletContext ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 1),
-        Text(
-          displayAddress ?? '...',
-          style: monoStyle(
-            fontSize: 12.65,
-            color: _accountMutedText,
-          ).copyWith(fontWeight: FontWeight.w600),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
-  }
-}
-
-/// Small copy-to-clipboard affordance shared by both tile variants.
-class _CopyAddressButton extends StatelessWidget {
-  final UnifiedAccount account;
-
-  const _CopyAddressButton({required this.account});
-
-  @override
-  Widget build(BuildContext context) {
-    // A >=40px hit target (the icon stays small). InkResponse wins the hit test
-    // over the surrounding switch InkWell, so a copy tap never triggers a
-    // switch.
-    return Tooltip(
-      message: context.l10n.accountSwitcherCopyAddress,
-      child: InkResponse(
-        radius: 22,
-        onTap: () => _copyAccountAddress(context, account),
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Center(
-            child: Icon(Icons.copy, size: 19.55, color: _accountMutedText),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NetworkLogo extends StatelessWidget {
-  final String? asset;
-  final String chain;
-
-  const _NetworkLogo({required this.asset, required this.chain});
-
-  @override
-  Widget build(BuildContext context) {
-    const size = 34.0;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: TibaneColors.orange.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: TibaneColors.orange.withValues(alpha: 0.24)),
-      ),
-      child: asset == null
-          ? _NetworkLogoFallback(chain: chain)
-          : Padding(
-              padding: const EdgeInsets.all(7),
-              child: Image.asset(
-                asset!,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => _NetworkLogoFallback(chain: chain),
-              ),
-            ),
-    );
-  }
-}
-
-class _NetworkLogoFallback extends StatelessWidget {
-  final String chain;
-
-  const _NetworkLogoFallback({required this.chain});
-
-  @override
-  Widget build(BuildContext context) {
-    if (chain == 'bitcoin') {
-      return const Icon(
-        Icons.currency_bitcoin,
-        size: 20,
-        color: TibaneColors.orange,
-      );
-    }
-    if (chain == 'bitcoin-cash') {
-      return Transform.rotate(
-        angle: -math.pi / 10,
-        child: const Icon(
-          Icons.currency_bitcoin,
-          size: 20,
-          color: TibaneColors.orange,
-        ),
-      );
-    }
-    return Center(
-      child: Text(
-        chainTicker(chain),
-        style: monoStyle(
-          fontSize: 10,
-          color: TibaneColors.orange,
-        ).copyWith(fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -901,7 +636,7 @@ class _PrimaryActionTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Material(
-        color: TibaneColors.orange,
+        color: context.tibaneColors.orange,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -956,7 +691,8 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive ? TibaneColors.error : TibaneColors.text;
+    final colors = context.tibaneColors;
+    final color = destructive ? colors.error : colors.text;
     return Material(
       color: Colors.transparent,
       child: InkWell(

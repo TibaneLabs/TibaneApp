@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:libwallet/libwallet.dart' show VersionInfo;
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,9 +8,9 @@ import '../services/wallet_service.dart';
 import '../theme/tibane_theme.dart';
 import '../widgets/cat_logo.dart';
 import '../widgets/tibane_card.dart';
-import '../utils/log.dart';
-import '../utils/wallet_error.dart';
 import '../utils/context_extensions.dart';
+
+const _appInfoChannel = MethodChannel('net.tibane.tibaneapp/app_info');
 
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
@@ -20,29 +20,19 @@ class AboutScreen extends StatefulWidget {
 }
 
 class _AboutScreenState extends State<AboutScreen> {
-  VersionInfo? _versionInfo;
-  String? _versionError;
+  late final Future<String?> _appVersion;
+  late final Future<String> _libwalletVersion;
 
   @override
   void initState() {
     super.initState();
-    _loadVersion();
+    _appVersion = _appInfoChannel.invokeMethod<String>('version');
+    _libwalletVersion = _loadLibwalletVersion();
   }
 
-  Future<void> _loadVersion() async {
-    try {
-      final client = await context
-          .read<WalletService>()
-          .libwallet
-          .ensureClient();
-      final v = await client.info.versionInfo();
-      if (!mounted) return;
-      setState(() => _versionInfo = v);
-    } catch (e) {
-      logError('[About._loadVersion] error: $e');
-      if (!mounted) return;
-      setState(() => _versionError = walletErrorMessageForContext(context, e));
-    }
+  Future<String> _loadLibwalletVersion() async {
+    final client = await context.read<WalletService>().libwallet.ensureClient();
+    return (await client.info.versionInfo()).version;
   }
 
   @override
@@ -74,9 +64,9 @@ class _AboutScreenState extends State<AboutScreen> {
                 const SizedBox(height: 8),
                 Text(
                   l10n.aboutHeroTagline,
-                  style: serifStyle(
+                  style: context.tibaneSerif(
                     fontSize: 18,
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                   ),
                 ),
               ],
@@ -92,14 +82,14 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text(
                   l10n.aboutStoryTitle,
                   style: context.textTheme.titleMedium?.copyWith(
-                    color: TibaneColors.text,
+                    color: context.tibaneColors.text,
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   l10n.aboutStoryParagraph1,
                   style: context.textTheme.bodyMedium?.copyWith(
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                     height: 1.7,
                   ),
                 ),
@@ -107,63 +97,9 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text(
                   l10n.aboutStoryParagraph2,
                   style: context.textTheme.bodyMedium?.copyWith(
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                     height: 1.7,
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Token
-          TibaneCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: TibaneColors.gold.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.pets,
-                        color: TibaneColors.gold,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Tibane Thecat',
-                      style: context.textTheme.titleMedium?.copyWith(
-                        color: TibaneColors.gold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _DetailRow(
-                  label: l10n.aboutTokenLaunchLabel,
-                  value: l10n.homeFairLaunch,
-                ),
-                _DetailRow(
-                  label: l10n.aboutTokenSupplyLabel,
-                  value: l10n.aboutTokenSupplyValue,
-                ),
-                _DetailRow(
-                  label: l10n.aboutTokenPresaleLabel,
-                  value: l10n.commonNone,
-                ),
-                _DetailRow(
-                  label: l10n.aboutTokenTeamAllocLabel,
-                  value: l10n.commonNone,
-                ),
-                _DetailRow(
-                  label: l10n.homeStakingTitle,
-                  value: l10n.aboutTokenStakingValue,
                 ),
               ],
             ),
@@ -173,7 +109,10 @@ class _AboutScreenState extends State<AboutScreen> {
           // Links
           Text(
             l10n.aboutLinksSection,
-            style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 10,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 12),
           _LinkCard(
@@ -192,64 +131,36 @@ class _AboutScreenState extends State<AboutScreen> {
           // Diagnostics
           Text(
             l10n.aboutDiagnosticsSection,
-            style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 10,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 12),
-          _VersionInfoCard(info: _versionInfo, error: _versionError),
-          const SizedBox(height: 32),
-
-          // Built with
-          Center(
+          TibaneCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               children: [
-                Text(
-                  l10n.aboutBuiltOnSolana,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+                _VersionInfoRow(
+                  label: l10n.aboutAppVersion,
+                  version: _appVersion,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.aboutCopyright,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
-                ),
+                _VersionInfoRow(label: 'LibWallet', version: _libwalletVersion),
               ],
             ),
           ),
-          const SizedBox(height: 20),
-        ],
-      ),
-    );
-  }
-}
+          const SizedBox(height: 32),
 
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _DetailRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
+          Center(
             child: Text(
-              label,
-              style: const TextStyle(color: TibaneColors.textDim, fontSize: 13),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
-                fontSize: 13,
+              l10n.aboutCopyright,
+              style: context.tibaneMono(
+                fontSize: 11,
+                color: context.tibaneColors.textDim,
               ),
             ),
           ),
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -271,82 +182,76 @@ class _LinkCard extends StatelessWidget {
           launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: TibaneColors.orange),
+          Icon(icon, size: 20, color: context.tibaneColors.orange),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                color: TibaneColors.text,
+              style: TextStyle(
+                color: context.tibaneColors.text,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
           Text(
             url.replaceAll('https://', ''),
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.open_in_new, size: 14, color: TibaneColors.textDim),
+          Icon(
+            Icons.open_in_new,
+            size: 14,
+            color: context.tibaneColors.textDim,
+          ),
         ],
       ),
     );
   }
 }
 
-class _VersionInfoCard extends StatelessWidget {
-  final VersionInfo? info;
-  final String? error;
+class _VersionInfoRow extends StatelessWidget {
+  final String label;
+  final Future<String?> version;
 
-  const _VersionInfoCard({required this.info, required this.error});
+  const _VersionInfoRow({required this.label, required this.version});
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return TibaneCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _kv(
-            'libwallet',
-            info?.version.isNotEmpty == true
-                ? info!.version
-                : (error != null
-                      ? l10n.aboutDiagUnavailable
-                      : l10n.aboutDiagLoading),
-          ),
-          if (info != null && info!.gitTag.isNotEmpty) _kv('git', info!.gitTag),
-          if (info != null && info!.dateTag.isNotEmpty)
-            _kv('build', info!.dateTag),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                error!,
-                style: monoStyle(fontSize: 10, color: TibaneColors.error),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _kv(String k, String v) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 80,
-          child: Text(
-            k,
-            style: monoStyle(fontSize: 11, color: TibaneColors.textDim),
-          ),
-        ),
         Expanded(
           child: Text(
-            v,
-            style: monoStyle(fontSize: 11, color: TibaneColors.text),
+            label,
+            style: context.tibaneMono(
+              fontSize: 11,
+              color: context.tibaneColors.textDim,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: FutureBuilder<String?>(
+            future: version,
+            builder: (context, snapshot) {
+              final l10n = context.l10n;
+              final value = snapshot.data?.trim();
+              return Text(
+                snapshot.connectionState != ConnectionState.done
+                    ? l10n.aboutDiagLoading
+                    : value != null && value.isNotEmpty
+                    ? value
+                    : l10n.aboutDiagUnavailable,
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.text,
+                ),
+              );
+            },
           ),
         ),
       ],

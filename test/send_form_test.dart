@@ -14,6 +14,9 @@ import 'package:tibaneapp/services/wallet/unified_account.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
 import 'package:tibaneapp/utils/amount.dart';
+import 'package:tibaneapp/utils/wallet_error.dart';
+import 'package:tibaneapp/widgets/token_icon.dart';
+import 'package:tibaneapp/widgets/token_picker_tile.dart';
 
 final _network = Network(
   id: 'solana-mainnet',
@@ -49,7 +52,11 @@ const _recipient = UnifiedAccount(
 );
 
 class _Backend extends LibwalletBackend {
+  _Backend(this.network);
+  final Network network;
   Amount? auditSimulatedAmount;
+  int simulations = 0;
+  Object? simulationError;
   @override
   Future<TransactionSimulation> simulateSend({
     required String to,
@@ -57,8 +64,9 @@ class _Backend extends LibwalletBackend {
     String? asset,
     MaxSendableResult? maxPlan,
   }) async {
+    simulations++;
     auditSimulatedAmount = amount;
-    throw StateError('Offline audit stops before signing');
+    throw simulationError ?? StateError('Offline audit stops before signing');
   }
 
   int maxCalls = 0;
@@ -66,9 +74,11 @@ class _Backend extends LibwalletBackend {
   bool failMax = false;
   Completer<void>? maxGate;
   @override
-  Network? get currentNetwork => _network;
+  Network? get currentNetwork => network;
   @override
-  Future<Network?> refreshCurrentNetwork() async => _network;
+  Future<Network?> refreshCurrentNetwork() async => network;
+  @override
+  Future<List<Asset>> getAssets({String convert = 'USD'}) async => const [];
   @override
   Future<MaxSendableResult> maxSendable({String? asset, String? to}) async {
     maxCalls++;
@@ -103,8 +113,9 @@ Future<_Wallet> _pumpSend(
   WidgetTester tester, {
   String? mint,
   int decimals = 9,
+  Network? network,
 }) async {
-  final wallet = _Wallet();
+  final wallet = _Wallet(network ?? _network);
   final balances = _Store(wallet);
   addTearDown(wallet.dispose);
   addTearDown(balances.dispose);
@@ -131,7 +142,8 @@ Future<_Wallet> _pumpSend(
 }
 
 class _Wallet extends WalletService {
-  final backend = _Backend();
+  _Wallet([Network? network]) : backend = _Backend(network ?? _network);
+  final _Backend backend;
   @override
   LibwalletBackend get libwallet => backend;
   @override
@@ -155,6 +167,38 @@ class _Wallet extends WalletService {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('native logo is shared by the send selector and picker', (
+    tester,
+  ) async {
+    await _pumpSend(
+      tester,
+      network: Network(
+        id: 'litecoin',
+        type: NetworkType.bitcoin,
+        chainId: 'litecoin',
+        name: 'Litecoin',
+        rpc: '',
+        currencySymbol: 'LTC',
+        currencyDecimals: 8,
+        blockExplorer: '',
+        testNet: false,
+        priority: 0,
+        created: DateTime.utc(2026),
+        updated: DateTime.utc(2026),
+      ),
+    );
+    final logo = find.byWidgetPredicate(
+      (w) => w is TokenIcon && w.assetPath == 'assets/icons/litecoin.png',
+    );
+    expect(logo, findsOneWidget);
+    expect(find.byType(VerifiedTokenBadge), findsOneWidget);
+    await tester.tap(logo);
+    await tester.pumpAndSettle();
+    expect(find.text('Select token to send'), findsOneWidget);
+    expect(logo, findsNWidgets(2));
+    expect(find.byType(VerifiedTokenBadge), findsNWidgets(2));
+  });
   testWidgets('SEND preserves an exact 18-decimal amount', (tester) async {
     final wallet = await _pumpSend(tester, mint: 'flash-mint', decimals: 18);
     await tester.enterText(
@@ -180,6 +224,73 @@ void main() {
     expect(parseAmount('Infinity'), isNull);
     expect(parseAmount('1e1000'), isNull);
   });
+  testWidgets(
+    'failed preflight keeps technical details without authorizing send',
+    (tester) async {
+      await _pumpSend(tester);
+      await tester.enterText(
+        find.byKey(const Key('send-recipient-input')),
+        _recipient.address,
+      );
+      await tester.enterText(
+        find.byKey(const Key('send-amount-input')),
+        '0.001',
+      );
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SendReviewSheet), findsNothing);
+      expect(
+        find.text('Bad state: Offline audit stops before signing'),
+        findsNothing,
+      );
+      await tester.ensureVisible(find.text('Details'));
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Bad state: Offline audit stops before signing'),
+        findsOneWidget,
+      );
+      expect(find.byType(SendReviewSheet), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'RPC error offers retry without opening or authorizing a preview',
+    (tester) async {
+      final wallet = await _pumpSend(tester);
+      const details =
+          'env error: rpc simulateTransaction request failed: connection reset';
+      wallet.backend.simulationError =
+          const WalletError.sendSimulationRpcUnavailable(raw: details);
+      await tester.enterText(
+        find.byKey(const Key('send-recipient-input')),
+        _recipient.address,
+      );
+      await tester.enterText(
+        find.byKey(const Key('send-amount-input')),
+        '0.001',
+      );
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SendReviewSheet), findsNothing);
+      expect(wallet.backend.simulations, 1);
+      expect(
+        find.textContaining('The Solana RPC is temporarily unavailable'),
+        findsOneWidget,
+      );
+      expect(find.text(details), findsNothing);
+      await tester.ensureVisible(find.text('Details'));
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text(details), findsOneWidget);
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(wallet.backend.simulations, 2);
+      expect(find.byType(SendReviewSheet), findsNothing);
+    },
+  );
+
   testWidgets('invalid pasted amounts cannot crash SEND or reach simulation', (
     tester,
   ) async {

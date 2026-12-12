@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:libwallet/libwallet.dart';
 import 'package:tibaneapp/services/wallet/solana_private_key.dart';
 import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
+import 'package:tibaneapp/services/wallet/unified_account.dart';
 
 class _Backend extends LibwalletBackend {
   _Backend(this.client);
@@ -18,23 +19,119 @@ class _Backend extends LibwalletBackend {
 
 const _seed =
     '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
+const _phrase =
+    'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+const _password = 'public-fixture-password';
+
+DynamicLibrary _nativeLibrary() {
+  final build = Directory(
+    '${Directory.current.path}/.dart_tool/hooks_runner/shared/libwallet/build',
+  );
+  final native = build.listSync().whereType<File>().singleWhere(
+    (file) => file.path.endsWith('-v$libwalletPackageVersion.dylib'),
+  );
+  return DynamicLibrary.open(native.path);
+}
 
 void main() {
+  for (final (chain, curve, format) in [
+    ('solana', 'ed25519', 'keypair'),
+    ('ethereum', 'secp256k1', 'hex'),
+  ]) {
+    test(
+      'official $chain seed export round-trips default and derived accounts',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'tibane-seed-export-',
+        );
+        final library = _nativeLibrary();
+        final source = LibwalletClient.initialize(
+          '${dir.path}/source',
+          library: library,
+        );
+        final destination = LibwalletClient.initialize(
+          '${dir.path}/destination',
+          library: library,
+        );
+        final backend = _Backend(source);
+        addTearDown(() async {
+          backend.dispose();
+          source.dispose();
+          destination.dispose();
+          await dir.delete(recursive: true);
+        });
+        await source.ready;
+        await destination.ready;
+        expect(await source.info.version(), libwalletPackageVersion);
+        final passwordKey = KeyDescription.password(_password);
+        final wallet = await source.wallets.importMnemonic(
+          mnemonic: _phrase,
+          passphrase: 'public-export-passphrase',
+          curve: curve,
+          name: 'Public seed',
+          keys: [passwordKey],
+        );
+        Future<Account> derive(int index) => source.accounts.create(
+          wallet: wallet.id,
+          type: chain,
+          name: 'Account $index',
+          index: index,
+          keys: [passwordKey.toJson()],
+        );
+        final primary = await derive(0);
+        final derived = await derive(2);
+        await source.accounts.setCurrent(primary.id);
+        for (final account in [primary, derived]) {
+          final selected = UnifiedAccount(
+            backend: AccountBackend.inapp,
+            chain: chain,
+            address: account.address,
+            label: account.name,
+            walletId: wallet.id,
+            accountId: account.id,
+            isMainWalletContext: account.index == 0,
+          );
+          final exported = await backend.exportSeedAccountPrivateKey(
+            selected: selected,
+            password: _password,
+          );
+          expect(exported.format, format);
+          expect(exported.path, account.path);
+          final solana = chain == 'solana'
+              ? await normalizeSolanaPrivateKey(exported.privateKey)
+              : null;
+          final imported = await destination.wallets.importPrivateKey(
+            privateKey:
+                solana?.seedHex ??
+                normalizeEthereumPrivateKey(exported.privateKey).privateKeyHex,
+            format: solana == null ? null : 'seed',
+            curve: curve,
+            name: 'Reimport',
+            keys: [passwordKey],
+          );
+          final restored = await destination.accounts.create(
+            wallet: imported.id,
+            type: chain,
+            name: 'Reimport',
+            index: 0,
+          );
+          expect(restored.address, account.address);
+          expect((await source.accounts.getCurrent()).id, primary.id);
+        }
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  }
+
   test(
     'official export and mixed-key promotion preserve imported Solana identity',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'tibane-public-export-',
       );
-      final build = Directory(
-        '${Directory.current.path}/.dart_tool/hooks_runner/shared/libwallet/build',
-      );
-      final native = build.listSync().whereType<File>().singleWhere(
-        (f) => f.path.endsWith('.dylib'),
-      );
       final client = LibwalletClient.initialize(
         directory.path,
-        library: DynamicLibrary.open(native.path),
+        library: _nativeLibrary(),
       );
       addTearDown(() async {
         client.dispose();
@@ -87,7 +184,7 @@ void main() {
         oldKeys: [old],
         newKeys: [
           for (final s in stores) KeyDescription.storeKey(s.publicKey),
-          KeyDescription.password('public-fixture-password'),
+          KeyDescription.password(_password),
         ],
         threshold: 1,
       );

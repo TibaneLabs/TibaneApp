@@ -33,7 +33,7 @@ void showWalletError(BuildContext context, Object error) {
       duration: const Duration(seconds: 3),
       persist: false,
       content: Text(we.localizedMessage(l10n)),
-      backgroundColor: TibaneColors.error,
+      backgroundColor: context.tibaneColors.error,
       action: _hasDetail(we)
           ? SnackBarAction(
               label: l10n.walletErrorDetails,
@@ -97,9 +97,11 @@ class _WalletErrorCardState extends State<WalletErrorCard> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: TibaneColors.error.withValues(alpha: 0.08),
+        color: context.tibaneColors.error.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: TibaneColors.error.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: context.tibaneColors.error.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,16 +109,16 @@ class _WalletErrorCardState extends State<WalletErrorCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline,
-                color: TibaneColors.error,
+                color: context.tibaneColors.error,
                 size: 20,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   _we.localizedMessage(l10n),
-                  style: const TextStyle(color: TibaneColors.text),
+                  style: TextStyle(color: context.tibaneColors.text),
                 ),
               ),
             ],
@@ -160,7 +162,7 @@ class _WalletErrorCardState extends State<WalletErrorCard> {
 Future<void> showWalletErrorDetails(BuildContext context, WalletError we) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: TibaneColors.card,
+    backgroundColor: context.tibaneColors.card,
     showDragHandle: true,
     builder: (context) {
       final l10n = context.l10n;
@@ -173,8 +175,8 @@ Future<void> showWalletErrorDetails(BuildContext context, WalletError we) {
             children: [
               Text(
                 we.localizedMessage(l10n),
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -182,8 +184,8 @@ Future<void> showWalletErrorDetails(BuildContext context, WalletError we) {
               const SizedBox(height: 12),
               Text(
                 l10n.walletErrorTechnicalDetails,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   fontSize: 12,
                 ),
               ),
@@ -218,16 +220,19 @@ class _RawDetail extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: TibaneColors.darker,
+        color: context.tibaneColors.inset,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: TibaneColors.border),
+        border: Border.all(color: context.tibaneColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SelectableText(
             raw,
-            style: monoStyle(color: TibaneColors.textMuted, fontSize: 12),
+            style: context.tibaneMono(
+              color: context.tibaneColors.textMuted,
+              fontSize: 12,
+            ),
           ),
           if (copyable)
             Align(
@@ -270,8 +275,8 @@ class _LinkButton extends StatelessWidget {
       onTap: onTap,
       child: Text(
         label,
-        style: const TextStyle(
-          color: TibaneColors.orange,
+        style: TextStyle(
+          color: context.tibaneColors.orange,
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),

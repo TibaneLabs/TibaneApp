@@ -42,13 +42,22 @@ final _account = Account(
 );
 
 class _Accounts extends AccountsService {
-  _Accounts() : super(LibwalletBackend(), MwaWalletBackend());
+  _Accounts(this.attachedWalletParents)
+    : super(LibwalletBackend(), MwaWalletBackend());
+  @override
+  final Map<String, String> attachedWalletParents;
   @override
   List<Account> get rawAccounts => [_account];
 }
 
 class _WalletService extends WalletService {
-  final _service = _Accounts();
+  _WalletService({
+    LibwalletBackend? backend,
+    Map<String, String> attached = const {},
+  }) : _service = _Accounts(attached),
+       super(libwalletBackend: backend);
+
+  final _Accounts _service;
   @override
   AccountsService get accountsService => _service;
   @override
@@ -83,8 +92,98 @@ class _WalletService extends WalletService {
   }
 }
 
+class _WalletListBackend extends LibwalletBackend implements Transport {
+  _WalletListBackend(this.wallets);
+  final List<Wallet> wallets;
+
+  @override
+  Future<LibwalletClient> ensureClient() async => _WalletListClient(this);
+
+  @override
+  Future<bool> hasLocalDeviceShare([String? walletId]) async => true;
+
+  @override
+  Future<dynamic> request(
+    String path,
+    String method, [
+    Map<String, dynamic>? params,
+  ]) async {
+    if (path != 'Wallet' || method != 'GET') {
+      throw StateError('Unexpected wallet request');
+    }
+    return [for (final wallet in wallets) wallet.toJson()];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _WalletListClient implements LibwalletClient {
+  _WalletListClient(Transport transport) : wallets = WalletApi(transport);
+  @override
+  final WalletApi wallets;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  testWidgets('Manage Wallets labels the root, not the attached imported key', (
+    tester,
+  ) async {
+    final seed = Wallet.fromJson({
+      ..._wallet.toJson(),
+      'Id': 'seed',
+      'Name': 'Travel',
+      'Curve': 'secp256k1',
+      'Protocol': 'mnemonic',
+      'Keys': [
+        const WalletKey(
+          id: 'seed-share',
+          wallet: 'seed',
+          type: 'Password',
+          key: 'public',
+          gen: 0,
+        ).toJson(),
+      ],
+    });
+    final imported = Wallet.fromJson({
+      ..._wallet.toJson(),
+      'Id': 'imported',
+      'Name': 'Imported key',
+    });
+    final mpc = Wallet.fromJson({
+      ..._wallet.toJson(),
+      'Id': 'mpc',
+      'Name': 'Reserve',
+      'Threshold': 1,
+    });
+    final service = _WalletService(
+      backend: _WalletListBackend([imported, seed, mpc, _wallet]),
+      attached: {'imported': 'seed'},
+    );
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<WalletService>.value(
+        value: service,
+        child: MaterialApp(
+          theme: TibaneTheme.darkTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const WalletsManagementScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Travel (Seed)'), findsOneWidget);
+    expect(find.text('Reserve (MPC)'), findsOneWidget);
+    expect(find.text('Wallet fixture'), findsOneWidget);
+    expect(find.text('Imported key'), findsNothing);
+    await tester.tap(find.text('Travel (Seed)'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Travel (Seed)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('eligible imported accounts remain read-only in Manage Wallets', (
     tester,
   ) async {

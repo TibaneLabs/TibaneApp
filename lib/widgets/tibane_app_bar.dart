@@ -11,9 +11,10 @@ import '../utils/context_extensions.dart';
 /// the branding shows on tab roots while pushed detail screens supply their own
 /// AppBar (with a back button). See NAVIGATION_MIGRATION.md.
 class TibaneAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const TibaneAppBar({super.key, this.leading});
+  const TibaneAppBar({super.key, this.leading, this.onOpenWallet});
 
   final Widget? leading;
+  final VoidCallback? onOpenWallet;
 
   static const double _height = 56;
 
@@ -24,7 +25,7 @@ class TibaneAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return AppBar(
       leading: leading,
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       surfaceTintColor: Colors.transparent,
       toolbarHeight: _height,
       title: Row(
@@ -40,7 +41,10 @@ class TibaneAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
-      actions: const [WalletButton(), SizedBox(width: 12)],
+      actions: [
+        WalletButton(onOpenWallet: onOpenWallet),
+        const SizedBox(width: 12),
+      ],
     );
   }
 }

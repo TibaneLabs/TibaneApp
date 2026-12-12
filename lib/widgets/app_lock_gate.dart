@@ -115,7 +115,7 @@ class _LockSurface extends StatelessWidget {
     return ScaffoldMessenger(
       child: Scaffold(
         key: const Key('app-lock-surface'),
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Column(
@@ -158,9 +158,9 @@ class _LockSurface extends StatelessWidget {
                                           ? l10n.appLockPasscodeLockedBody
                                           : l10n.appLockLockedBody,
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 16,
-                                        color: TibaneColors.textMuted,
+                                        color: context.tibaneColors.textMuted,
                                       ),
                                     ),
                                     const SizedBox(height: 24),
@@ -169,8 +169,8 @@ class _LockSurface extends StatelessWidget {
                                       Text(
                                         l10n.appLockAuthenticationFailed,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: TibaneColors.error,
+                                        style: TextStyle(
+                                          color: context.tibaneColors.error,
                                         ),
                                       ),
                                       const SizedBox(height: 16),

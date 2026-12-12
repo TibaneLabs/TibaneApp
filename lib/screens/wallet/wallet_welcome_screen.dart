@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../theme/tibane_theme.dart';
 import 'add_hardware_wallet_screen.dart';
+import '../../widgets/cat_logo.dart';
 import 'inapp_import_screen.dart';
 import 'wallet_create_options_screen.dart';
 
@@ -24,7 +27,7 @@ class WalletWelcomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final buttonStyle = FilledButton.styleFrom(
-      backgroundColor: TibaneColors.orange,
+      backgroundColor: context.tibaneColors.orange,
       foregroundColor: TibaneColors.black,
       minimumSize: const Size.fromHeight(56),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -36,7 +39,7 @@ class WalletWelcomeScreen extends StatelessWidget {
       ),
     );
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: showBackButton ? AppBar() : null,
       body: SafeArea(
         child: Align(
@@ -49,26 +52,13 @@ class WalletWelcomeScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Image.asset(
-                      'assets/app_icon.png',
-                      width: 172.8,
-                      height: 172.8,
-                      excludeFromSemantics: true,
-                    ),
+                  const SizedBox(
+                    key: Key('wallet-welcome-logo'),
+                    height: 150,
+                    child: Center(child: CatLogo(size: 118)),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.walletSetupWelcome,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: TibaneColors.text,
-                      fontSize: 29.9,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                      letterSpacing: 0,
-                    ),
-                  ),
+                  const SizedBox(height: 2.8),
+                  const _WelcomeHeading(),
                   const SizedBox(height: 20),
                   FilledButton(
                     key: const Key('wallet-welcome-create'),
@@ -105,6 +95,101 @@ class WalletWelcomeScreen extends StatelessWidget {
                     label: Text(l10n.hwAddTitle, textAlign: TextAlign.center),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WelcomeHeading extends StatefulWidget {
+  const _WelcomeHeading();
+
+  @override
+  State<_WelcomeHeading> createState() => _WelcomeHeadingState();
+}
+
+class _WelcomeHeadingState extends State<_WelcomeHeading> {
+  static const _locales = AppLocalizations.supportedLocales;
+  static const _interval = Duration(seconds: 1);
+  static const _transition = Duration(milliseconds: 220);
+  Locale? _appLocale;
+  int _index = 0;
+  Timer? _rotation;
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final canRotate = TickerMode.valuesOf(context).enabled && !_reduceMotion;
+    if (_appLocale != locale || !canRotate) {
+      _appLocale = locale;
+      final index = _locales.indexWhere(
+        (supported) => supported.languageCode == locale.languageCode,
+      );
+      _index = index < 0 ? 0 : index;
+      _rotation?.cancel();
+      _rotation = null;
+    }
+    if (canRotate) {
+      _rotation ??= Timer.periodic(_interval, (_) {
+        setState(() => _index = (_index + 1) % _locales.length);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotation?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const greetingSize = 39.6;
+    final locale = _locales[_index];
+    final style = TextStyle(
+      color: context.tibaneColors.text,
+      fontSize: greetingSize,
+      height: 1.2,
+      letterSpacing: 0,
+      fontWeight: FontWeight.w700,
+    );
+    return Semantics(
+      header: true,
+      label: context.l10n.walletSetupGreeting,
+      excludeSemantics: true,
+      child: SizedBox(
+        key: const Key('wallet-welcome-greeting'),
+        width: double.infinity,
+        height: MediaQuery.textScalerOf(context).scale(greetingSize) * 1.35,
+        child: AnimatedSwitcher(
+          duration: _reduceMotion ? Duration.zero : _transition,
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.18),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: SizedBox.expand(
+            key: ValueKey(locale),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                lookupAppLocalizations(locale).walletSetupGreeting,
+                locale: locale,
+                maxLines: 1,
+                style: style,
               ),
             ),
           ),

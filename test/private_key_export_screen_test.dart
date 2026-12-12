@@ -27,14 +27,18 @@ const _account = UnifiedAccount(
 );
 
 class _Transport implements Transport {
+  bool seed = false;
   int threshold = 0;
   int exports = 0;
   bool failExport = false;
+  bool wrongAddress = false;
+  bool wrongPath = false;
   Completer<void>? gate;
   Wallet get wallet => Wallet(
     id: 'selected-wallet',
     name: 'Fixture',
     curve: 'ed25519',
+    protocol: seed ? 'mnemonic' : '',
     threshold: threshold,
     gen: 0,
     pubkey: 'public-key',
@@ -42,10 +46,10 @@ class _Transport implements Transport {
     created: DateTime.utc(2026),
     modified: DateTime.utc(2026),
     keys: [
-      const WalletKey(
+      WalletKey(
         id: 'selected-share',
         wallet: 'selected-wallet',
-        type: 'StoreKey',
+        type: seed ? 'Password' : 'StoreKey',
         key: 'store-public',
         gen: 0,
       ),
@@ -66,14 +70,31 @@ class _Transport implements Transport {
         'Wallet': 'selected-wallet',
         'Name': 'Fixture',
         'Type': 'solana',
-        'Index': 0,
-        'Path': 'm',
+        'Index': seed ? 2 : 0,
+        'Path': seed ? "m/44'/501'/2'/0'" : 'm',
         'Address': 'PublicFixtureAddress',
-        'Pubkey': 'public-key',
+        'Pubkey': seed ? 'derived-public-key' : 'public-key',
         'Chaincode': '',
         'URI': '',
         'Created': DateTime.utc(2026).toIso8601String(),
         'Updated': DateTime.utc(2026).toIso8601String(),
+      };
+    }
+    if (path == 'Account/selected-account:exportPrivateKey' && seed) {
+      exports++;
+      final unlock = (params?['Keys'] as List).single as Map;
+      expect(unlock['Id'], 'selected-share');
+      expect(unlock['Type'], 'Password');
+      await gate?.future;
+      if (failExport || unlock['Key'] != 'fixture-password') {
+        throw StateError(_fixture);
+      }
+      return {
+        'curve': 'ed25519',
+        'format': 'keypair',
+        'privateKey': _fixture,
+        'address': wrongAddress ? 'WrongAddress' : 'PublicFixtureAddress',
+        'path': wrongPath ? "m/44'/501'/3'/0'" : "m/44'/501'/2'/0'",
       };
     }
     if (path == 'Wallet/selected-wallet:exportSecret') {
@@ -154,13 +175,16 @@ Future<_Backend> _pump(
   WidgetTester tester, {
   String language = 'en',
   int threshold = 0,
+  bool seed = false,
   _Authenticator? authenticator,
 }) async {
   tester.view.physicalSize = const Size(750, 1334);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final transport = _Transport()..threshold = threshold;
+  final transport = _Transport()
+    ..threshold = threshold
+    ..seed = seed;
   final backend = _Backend(transport);
   final service = _WalletService(backend);
   addTearDown(() {
@@ -306,6 +330,61 @@ void main() {
     expect(backend.transport.exports, 0);
     expect(find.text(_fixture), findsNothing);
   });
+
+  Future<void> submitPassword(WidgetTester tester, String password) async {
+    await tester.enterText(
+      find.byKey(const Key('wallet-password-input')),
+      password,
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('wallet-password-ok')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('seed export requires the selected wallet password', (
+    tester,
+  ) async {
+    final auth = _Authenticator();
+    final backend = await _pump(tester, seed: true, authenticator: auth);
+    await _authorize(tester);
+    expect(find.byKey(const Key('wallet-password-dialog')), findsOneWidget);
+    expect(backend.transport.exports, 0);
+    await submitPassword(tester, 'wrong-fixture-password');
+    expect(find.text(_fixture), findsNothing);
+    await tester.tap(find.byKey(const Key('private-key-export-reveal')));
+    await tester.pumpAndSettle();
+    await submitPassword(tester, 'fixture-password');
+    expect(find.text(_fixture), findsOneWidget);
+    expect(backend.transport.exports, 2);
+    expect(backend.readWalletId, isNull);
+    expect(auth.calls, isEmpty);
+  });
+
+  testWidgets('canceling the seed password dialog does not export', (
+    tester,
+  ) async {
+    final backend = await _pump(tester, seed: true);
+    await _authorize(tester);
+    await tester.tap(find.byKey(const Key('wallet-password-cancel')));
+    await tester.pumpAndSettle();
+    expect(backend.transport.exports, 0);
+    expect(find.text(_fixture), findsNothing);
+  });
+
+  for (final wrongAddress in [true, false]) {
+    testWidgets(
+      'seed export refuses a mismatched ${wrongAddress ? 'address' : 'path'}',
+      (tester) async {
+        final backend = await _pump(tester, seed: true);
+        backend.transport.wrongAddress = wrongAddress;
+        backend.transport.wrongPath = !wrongAddress;
+        await _authorize(tester);
+        await submitPassword(tester, 'fixture-password');
+        expect(backend.transport.exports, 1);
+        expect(find.text(_fixture), findsNothing);
+      },
+    );
+  }
 
   testWidgets('native export errors never expose secret text', (tester) async {
     final backend = await _pump(tester);

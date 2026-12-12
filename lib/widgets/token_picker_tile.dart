@@ -49,8 +49,8 @@ class TokenPickerTile extends StatelessWidget {
                   Flexible(
                     child: Text(
                       name,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontSize: 17.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -67,9 +67,9 @@ class TokenPickerTile extends StatelessWidget {
                 Text(
                   '\$$symbol',
                   style: GoogleFonts.dmSans(
-                    textStyle: monoStyle(
+                    textStyle: context.tibaneMono(
                       fontSize: 12.65,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                     fontWeight: FontWeight.w500,
                   ).copyWith(fontFamilyFallback: cjkFallback),

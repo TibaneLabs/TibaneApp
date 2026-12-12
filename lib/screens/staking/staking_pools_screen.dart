@@ -118,9 +118,9 @@ class _StakingPoolsScreenState extends State<StakingPoolsScreen> {
                     ),
                     Text(
                       l10n.stakingPoolsCount(_pools.length.toString()),
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 12,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                   ],
@@ -129,7 +129,7 @@ class _StakingPoolsScreenState extends State<StakingPoolsScreen> {
               IconButton(
                 onPressed: _loading ? null : _loadPools,
                 icon: const Icon(Icons.refresh, size: 20),
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
               ),
             ],
           ),
@@ -143,10 +143,10 @@ class _StakingPoolsScreenState extends State<StakingPoolsScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: l10n.stakingSearchHint,
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search,
                 size: 20,
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
               ),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
@@ -204,23 +204,25 @@ class _StakingPoolsScreenState extends State<StakingPoolsScreen> {
         // Pool list
         Expanded(
           child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(color: TibaneColors.orange),
+              ? Center(
+                  child: CircularProgressIndicator(
+                    color: context.tibaneColors.orange,
+                  ),
                 )
               : _error != null
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline,
                         size: 48,
-                        color: TibaneColors.error,
+                        color: context.tibaneColors.error,
                       ),
                       const SizedBox(height: 16),
                       Text(
                         _error!,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                       ),
                       const SizedBox(height: 16),
                       OutlinedButton(
@@ -236,12 +238,12 @@ class _StakingPoolsScreenState extends State<StakingPoolsScreen> {
                     _searchController.text.isNotEmpty
                         ? l10n.stakingNoPoolsMatchSearch
                         : l10n.stakingNoPoolsFound,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                 )
               : RefreshIndicator(
                   onRefresh: _loadPools,
-                  color: TibaneColors.orange,
+                  color: context.tibaneColors.orange,
                   child: ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     itemCount: _filteredPools.length,
@@ -285,9 +287,11 @@ class _StakingPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = monoStyle(
+    final style = context.tibaneMono(
       fontSize: _pillBaseFontSize,
-      color: selected ? TibaneColors.orange : TibaneColors.textMuted,
+      color: selected
+          ? context.tibaneColors.orange
+          : context.tibaneColors.textMuted,
     );
     // Size from the original label so larger type uses the existing padding.
     final measure = TextPainter(
@@ -305,8 +309,8 @@ class _StakingPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       side: BorderSide(
         color: selected
-            ? TibaneColors.orange.withValues(alpha: 0.3)
-            : TibaneColors.border,
+            ? context.tibaneColors.orange.withValues(alpha: 0.3)
+            : context.tibaneColors.border,
       ),
     );
     return Semantics(
@@ -317,8 +321,8 @@ class _StakingPill extends StatelessWidget {
         height: _pillHeight,
         child: Material(
           color: selected
-              ? TibaneColors.orange.withValues(alpha: 0.15)
-              : TibaneColors.darker,
+              ? context.tibaneColors.orange.withValues(alpha: 0.15)
+              : context.tibaneColors.inset,
           shape: shape,
           child: InkWell(
             onTap: onTap,
@@ -375,8 +379,8 @@ class _PoolCard extends StatelessWidget {
                   children: [
                     Text(
                       pool.tokenName ?? pool.tokenSymbol ?? l10n.commonUnknown,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
@@ -384,9 +388,9 @@ class _PoolCard extends StatelessWidget {
                     ),
                     Text(
                       pool.tokenSymbol ?? shortenAddress(pool.mint),
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 11,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                   ],
@@ -395,12 +399,15 @@ class _PoolCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: TibaneColors.cyan.withValues(alpha: 0.08),
+                  color: context.tibaneColors.cyan.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   'tau ${pool.tauFormatted}',
-                  style: monoStyle(fontSize: 10, color: TibaneColors.cyan),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.cyan,
+                  ),
                 ),
               ),
             ],
@@ -412,7 +419,9 @@ class _PoolCard extends StatelessWidget {
               _PoolStat(
                 label: l10n.stakingMcap,
                 value: _formatMcap(pool.marketCap),
-                valueColor: pool.marketCap != null ? TibaneColors.gold : null,
+                valueColor: pool.marketCap != null
+                    ? context.tibaneColors.warning
+                    : null,
               ),
               _PoolStat(
                 label: l10n.stakingTotalStaked,
@@ -421,7 +430,11 @@ class _PoolCard extends StatelessWidget {
               _PoolStat(
                 label: l10n.stakingRewards,
                 value: '${formatSol(pool.rewardBalance, decimals: 2)} SOL',
-                valueColor: TibaneColors.gold,
+                valueColor: context.tibaneColors.warning,
+              ),
+              _PoolStat(
+                label: l10n.stakingMembers,
+                value: '${pool.memberCount}',
               ),
               _PoolStat(
                 label: l10n.stakingMembers,
@@ -450,13 +463,16 @@ class _PoolStat extends StatelessWidget {
         children: [
           Text(
             label.toUpperCase(),
-            style: monoStyle(fontSize: 9, color: TibaneColors.textDim),
+            style: context.tibaneMono(
+              fontSize: 9,
+              color: context.tibaneColors.textDim,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             value,
             style: TextStyle(
-              color: valueColor ?? TibaneColors.text,
+              color: valueColor ?? context.tibaneColors.text,
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -482,7 +498,11 @@ class _StakingUnavailableInRegion extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.public_off, color: TibaneColors.textDim, size: 48),
+            Icon(
+              Icons.public_off,
+              color: context.tibaneColors.textDim,
+              size: 48,
+            ),
             const SizedBox(height: 16),
             Text(
               l10n.stakingUnavailableTitle,
@@ -492,8 +512,8 @@ class _StakingUnavailableInRegion extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               l10n.stakingUnavailableBody,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 height: 1.5,
               ),
               textAlign: TextAlign.center,

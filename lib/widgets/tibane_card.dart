@@ -21,17 +21,17 @@ class TibaneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: TibaneColors.card,
+      color: context.tibaneColors.card,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        splashColor: TibaneColors.orange.withValues(alpha: 0.08),
-        highlightColor: TibaneColors.orange.withValues(alpha: 0.04),
+        splashColor: context.tibaneColors.orange.withValues(alpha: 0.08),
+        highlightColor: context.tibaneColors.orange.withValues(alpha: 0.04),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: TibaneColors.border),
+            border: Border.all(color: context.tibaneColors.border),
           ),
           padding: padding ?? const EdgeInsets.all(20),
           child: child,
@@ -72,10 +72,10 @@ class FeatureCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: TibaneColors.orange.withValues(alpha: 0.1),
+                  color: context.tibaneColors.orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: TibaneColors.orange, size: 24),
+                child: Icon(icon, color: context.tibaneColors.orange, size: 24),
               ),
               if (badge != null) ...[
                 const Spacer(),
@@ -85,21 +85,20 @@ class FeatureCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: (badgeColor ?? TibaneColors.cyan).withValues(
+                    color: (badgeColor ?? context.tibaneColors.cyan).withValues(
                       alpha: 0.08,
                     ),
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
-                      color: (badgeColor ?? TibaneColors.cyan).withValues(
-                        alpha: 0.15,
-                      ),
+                      color: (badgeColor ?? context.tibaneColors.cyan)
+                          .withValues(alpha: 0.15),
                     ),
                   ),
                   child: Text(
                     badge!,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 10,
-                      color: badgeColor ?? TibaneColors.cyan,
+                      color: badgeColor ?? context.tibaneColors.cyan,
                     ),
                   ),
                 ),
@@ -109,13 +108,15 @@ class FeatureCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             title,
-            style: context.textTheme.titleMedium?.copyWith(color: TibaneColors.text),
+            style: context.textTheme.titleMedium?.copyWith(
+              color: context.tibaneColors.text,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             description,
             style: context.textTheme.bodyMedium?.copyWith(
-              color: TibaneColors.textMuted,
+              color: context.tibaneColors.textMuted,
               height: 1.5,
             ),
           ),
@@ -157,13 +158,16 @@ class StatCard extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 14, color: TibaneColors.textDim),
+                Icon(icon, size: 14, color: context.tibaneColors.textDim),
                 const SizedBox(width: 6),
               ],
               Flexible(
                 child: Text(
                   label.toUpperCase(),
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ),
               if (tooltip != null) ...[
@@ -176,7 +180,7 @@ class StatCard extends StatelessWidget {
           Text(
             value,
             style: context.textTheme.titleLarge?.copyWith(
-              color: valueColor ?? TibaneColors.text,
+              color: valueColor ?? context.tibaneColors.text,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -184,7 +188,9 @@ class StatCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               subtitle!,
-              style: context.textTheme.bodySmall?.copyWith(color: TibaneColors.textMuted),
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.tibaneColors.textMuted,
+              ),
             ),
           ],
         ],
@@ -210,18 +216,22 @@ class InfoIcon extends StatelessWidget {
       preferBelow: false,
       showDuration: const Duration(seconds: 4),
       decoration: BoxDecoration(
-        color: TibaneColors.darker,
-        border: Border.all(color: TibaneColors.border),
+        color: context.tibaneColors.inset,
+        border: Border.all(color: context.tibaneColors.border),
         borderRadius: BorderRadius.circular(8),
       ),
-      textStyle: const TextStyle(
-        color: TibaneColors.text,
+      textStyle: TextStyle(
+        color: context.tibaneColors.text,
         fontSize: 12,
         height: 1.4,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Icon(Icons.info_outline, size: size, color: TibaneColors.textDim),
+      child: Icon(
+        Icons.info_outline,
+        size: size,
+        color: context.tibaneColors.textDim,
+      ),
     );
   }
 }

@@ -71,7 +71,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(widget.walletName),
         bottom: PreferredSize(
@@ -82,14 +82,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
               alignment: Alignment.centerLeft,
               child: Text(
                 context.l10n.clawdActivitySectionLabel,
-                style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                style: context.tibaneMono(
+                  fontSize: 10,
+                  color: context.tibaneColors.textDim,
+                ),
               ),
             ),
           ),
         ),
       ),
       body: RefreshIndicator(
-        color: TibaneColors.orange,
+        color: context.tibaneColors.orange,
         onRefresh: () => _refresh(),
         child: _buildBody(),
       ),
@@ -98,8 +101,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: TibaneColors.orange),
+      return Center(
+        child: CircularProgressIndicator(color: context.tibaneColors.orange),
       );
     }
     if (_error != null) {
@@ -110,7 +113,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.cloud_off_outlined, color: TibaneColors.error),
+                Icon(
+                  Icons.cloud_off_outlined,
+                  color: context.tibaneColors.error,
+                ),
                 const SizedBox(height: 10),
                 Text(
                   context.l10n.clawdActivityLoadError,
@@ -119,8 +125,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 const SizedBox(height: 6),
                 Text(
                   _error!,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     height: 1.4,
                   ),
                 ),
@@ -137,10 +143,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
             padding: const EdgeInsets.all(32),
             child: Column(
               children: [
-                const Icon(
+                Icon(
                   Icons.history,
                   size: 48,
-                  color: TibaneColors.textDim,
+                  color: context.tibaneColors.textDim,
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -151,7 +157,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 Text(
                   context.l10n.clawdActivityEmptyHint,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -241,7 +250,10 @@ class _ActivityRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   _timestamp(),
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ),
               _StatusBadge(status: status),
@@ -254,15 +266,18 @@ class _ActivityRow extends StatelessWidget {
             Row(
               children: [
                 if (effects.amount != null) ...[
-                  const Icon(
+                  Icon(
                     Icons.south_east,
                     size: 14,
-                    color: TibaneColors.gold,
+                    color: context.tibaneColors.warning,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     effects.amount!,
-                    style: monoStyle(fontSize: 13, color: TibaneColors.gold),
+                    style: context.tibaneMono(
+                      fontSize: 13,
+                      color: context.tibaneColors.warning,
+                    ),
                   ),
                   const SizedBox(width: 12),
                 ],
@@ -270,9 +285,9 @@ class _ActivityRow extends StatelessWidget {
                   Expanded(
                     child: Text(
                       _truncate(effects.recipient!),
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 12,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                   ),
@@ -299,19 +314,19 @@ class _StatusBadge extends StatelessWidget {
       case 'success':
       case 'signed':
       case 'completed':
-        color = TibaneColors.cyan;
+        color = context.tibaneColors.cyan;
         break;
       case 'rejected':
       case 'denied':
       case 'failed':
-        color = TibaneColors.error;
+        color = context.tibaneColors.error;
         break;
       case 'pending':
       case 'running':
-        color = TibaneColors.gold;
+        color = context.tibaneColors.warning;
         break;
       default:
-        color = TibaneColors.textMuted;
+        color = context.tibaneColors.textMuted;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -322,7 +337,7 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         lower.toUpperCase(),
-        style: monoStyle(fontSize: 9, color: color),
+        style: context.tibaneMono(fontSize: 9, color: color),
       ),
     );
   }

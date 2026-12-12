@@ -114,9 +114,9 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back),
@@ -138,7 +138,9 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
               ),
             Expanded(
               child: Text(
-                l10n.stakingMembersTitle(pool.tokenSymbol ?? l10n.stakingPoolLabel),
+                l10n.stakingMembersTitle(
+                  pool.tokenSymbol ?? l10n.stakingPoolLabel,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -148,28 +150,30 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
           IconButton(
             onPressed: _loading ? null : _loadMembers,
             icon: const Icon(Icons.refresh, size: 20),
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
           ),
         ],
       ),
       body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: TibaneColors.orange),
+          ? Center(
+              child: CircularProgressIndicator(
+                color: context.tibaneColors.orange,
+              ),
             )
           : _error != null
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline,
                     size: 48,
-                    color: TibaneColors.error,
+                    color: context.tibaneColors.error,
                   ),
                   const SizedBox(height: 16),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                   ),
                   const SizedBox(height: 16),
                   OutlinedButton(
@@ -190,7 +194,7 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
       return Center(
         child: Text(
           l10n.stakingNoMembersFound,
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
       );
     }
@@ -241,7 +245,10 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
               Expanded(
                 child: Text(
                   l10n.labelAddress,
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ),
               _sortChip(l10n.stakingAmount, _SortField.amount),
@@ -254,7 +261,7 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
         // Members list
         Expanded(
           child: RefreshIndicator(
-            color: TibaneColors.orange,
+            color: context.tibaneColors.orange,
             onRefresh: _loadMembers,
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -292,16 +299,18 @@ class _StakingMembersScreenState extends State<StakingMembersScreen> {
           children: [
             Text(
               label,
-              style: monoStyle(
+              style: context.tibaneMono(
                 fontSize: 10,
-                color: isActive ? TibaneColors.orange : TibaneColors.textDim,
+                color: isActive
+                    ? context.tibaneColors.orange
+                    : context.tibaneColors.textDim,
               ),
             ),
             if (isActive)
               Icon(
                 _sortAsc ? Icons.arrow_upward : Icons.arrow_downward,
                 size: 10,
-                color: TibaneColors.orange,
+                color: context.tibaneColors.orange,
               ),
           ],
         ),
@@ -354,9 +363,11 @@ class _MemberTile extends StatelessWidget {
               width: 28,
               child: Text(
                 '$rank',
-                style: monoStyle(
+                style: context.tibaneMono(
                   fontSize: 11,
-                  color: rank <= 3 ? TibaneColors.gold : TibaneColors.textDim,
+                  color: rank <= 3
+                      ? context.tibaneColors.warning
+                      : context.tibaneColors.textDim,
                 ),
               ),
             ),
@@ -366,26 +377,26 @@ class _MemberTile extends StatelessWidget {
                 children: [
                   Text(
                     shortenAddress(member.owner, chars: 4),
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 12,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                   Row(
                     children: [
                       Text(
                         formatTokenAmount(member.amount, pool.tokenDecimals),
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 10,
-                          color: TibaneColors.text,
+                          color: context.tibaneColors.text,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         _formatStakeAge(member.stakeTime),
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 9,
-                          color: TibaneColors.textDim,
+                          color: context.tibaneColors.textDim,
                         ),
                       ),
                     ],
@@ -398,19 +409,22 @@ class _MemberTile extends StatelessWidget {
               children: [
                 Text(
                   '${member.weightPercent.toStringAsFixed(1)}%',
-                  style: monoStyle(
+                  style: context.tibaneMono(
                     fontSize: 11,
                     color: member.weightPercent > 90
-                        ? TibaneColors.cyan
+                        ? context.tibaneColors.cyan
                         : member.weightPercent > 50
-                        ? TibaneColors.gold
-                        : TibaneColors.orange,
+                        ? context.tibaneColors.warning
+                        : context.tibaneColors.orange,
                   ),
                 ),
                 if (member.pending > BigInt.zero)
                   Text(
                     '${formatSol(member.pending, decimals: 4)} SOL',
-                    style: monoStyle(fontSize: 9, color: TibaneColors.gold),
+                    style: context.tibaneMono(
+                      fontSize: 9,
+                      color: context.tibaneColors.warning,
+                    ),
                   ),
               ],
             ),

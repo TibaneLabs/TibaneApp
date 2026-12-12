@@ -35,7 +35,7 @@ class LanguageScreen extends StatelessWidget {
     final controller = context.watch<LocaleController>();
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.settingsLanguageTitle)),
       body: SafeArea(
         child: ListView(
@@ -97,8 +97,8 @@ class _LanguageOption extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                   ),
                 ),
@@ -106,9 +106,9 @@ class _LanguageOption extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ],
@@ -116,7 +116,7 @@ class _LanguageOption extends StatelessWidget {
             ),
           ),
           if (selected)
-            const Icon(Icons.check, color: TibaneColors.orange, size: 20),
+            Icon(Icons.check, color: context.tibaneColors.orange, size: 20),
         ],
       ),
     );

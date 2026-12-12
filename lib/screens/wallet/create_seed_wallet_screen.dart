@@ -177,7 +177,7 @@ class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
   Widget _intro(String text, {double fontSize = 16}) => Text(
     text,
     style: TextStyle(
-      color: TibaneColors.textMuted,
+      color: context.tibaneColors.textMuted,
       fontSize: fontSize,
       height: 1.4,
       letterSpacing: 0,
@@ -189,7 +189,7 @@ class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
         key: Key(key),
         onPressed: _busy ? null : action,
         style: FilledButton.styleFrom(
-          backgroundColor: TibaneColors.orange,
+          backgroundColor: context.tibaneColors.orange,
           foregroundColor: TibaneColors.black,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         ),
@@ -235,7 +235,7 @@ class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
                   const SizedBox(height: 16),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.error),
+                    style: TextStyle(color: context.tibaneColors.error),
                   ),
                 ],
                 if (_busy) ...[
@@ -308,7 +308,7 @@ class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
                     width: (constraints.maxWidth - (columns - 1) * 8) / columns,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: TibaneColors.card,
+                      color: context.tibaneColors.card,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Column(
@@ -316,15 +316,15 @@ class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
                       children: [
                         Text(
                           '${index + 1}',
-                          style: const TextStyle(
-                            color: TibaneColors.textMuted,
+                          style: TextStyle(
+                            color: context.tibaneColors.textMuted,
                             fontSize: 12,
                           ),
                         ),
                         Text(
                           _words[index],
-                          style: const TextStyle(
-                            color: TibaneColors.text,
+                          style: TextStyle(
+                            color: context.tibaneColors.text,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 0,
@@ -403,12 +403,12 @@ class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
   List<Widget> _done() {
     final l10n = context.l10n;
     return [
-      const Padding(
+      Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
         child: Icon(
           Icons.check_circle_outline,
           size: 64,
-          color: TibaneColors.cyan,
+          color: context.tibaneColors.cyan,
         ),
       ),
       Text(

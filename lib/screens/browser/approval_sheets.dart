@@ -114,8 +114,8 @@ Future<bool> showSignSheet(
             const SizedBox(height: 12),
             Text(
               l10n.browserApprovalPayload,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 12,
               ),
             ),
@@ -123,12 +123,15 @@ Future<bool> showSignSheet(
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: TibaneColors.darker,
+                color: context.tibaneColors.inset,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 preview,
-                style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textMuted,
+                ),
               ),
             ),
           ],
@@ -157,7 +160,7 @@ Future<bool> showMessageSignSheet(
   } else if (req.isSiwe || req.isSiws) {
     body = _siweBody(l10n, req, accountAddress);
   } else {
-    body = _plainMessageBody(l10n, req, accountAddress);
+    body = _plainMessageBody(context, l10n, req, accountAddress);
   }
   return await _show(
         context,
@@ -262,6 +265,7 @@ Widget _siweBody(
 }
 
 Widget _plainMessageBody(
+  BuildContext context,
   AppLocalizations l10n,
   MessageSignRequest req,
   String accountAddress,
@@ -279,12 +283,15 @@ Widget _plainMessageBody(
       Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: TibaneColors.darker,
+          color: context.tibaneColors.inset,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           preview,
-          style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+          style: context.tibaneMono(
+            fontSize: 11,
+            color: context.tibaneColors.textMuted,
+          ),
         ),
       ),
       if (req.warnings.isNotEmpty) ...[
@@ -323,7 +330,7 @@ Future<bool?> _show(
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: TibaneColors.card,
+    backgroundColor: context.tibaneColors.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -348,7 +355,7 @@ Future<bool?> _show(
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: TibaneColors.textDim,
+                    color: context.tibaneColors.textDim,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -358,8 +365,8 @@ Future<bool?> _show(
               const SizedBox(height: 4),
               Text(
                 host,
-                style: const TextStyle(
-                  color: TibaneColors.textMuted,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
                   fontSize: 13,
                 ),
               ),
@@ -372,7 +379,7 @@ Future<bool?> _show(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(ctx, false),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: TibaneColors.textMuted,
+                        foregroundColor: context.tibaneColors.textMuted,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       child: Text(ctx.l10n.actionReject),
@@ -385,7 +392,7 @@ Future<bool?> _show(
                           ? () => Navigator.pop(ctx, true)
                           : null,
                       style: FilledButton.styleFrom(
-                        backgroundColor: TibaneColors.orange,
+                        backgroundColor: context.tibaneColors.orange,
                         foregroundColor: TibaneColors.black,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
@@ -420,13 +427,19 @@ class _KeyValue extends StatelessWidget {
           width: 72,
           child: Text(
             k,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 12),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 12,
+            ),
           ),
         ),
         Expanded(
           child: Text(
             v,
-            style: monoStyle(fontSize: 12, color: TibaneColors.text),
+            style: context.tibaneMono(
+              fontSize: 12,
+              color: context.tibaneColors.text,
+            ),
           ),
         ),
       ],
@@ -443,7 +456,10 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+      style: context.tibaneMono(
+        fontSize: 10,
+        color: context.tibaneColors.textDim,
+      ),
     );
   }
 }
@@ -461,19 +477,20 @@ class _StructBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: TibaneColors.darker,
+        color: context.tibaneColors.inset,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final entry in map.entries) _row(entry.key, entry.value),
+          for (final entry in map.entries)
+            _row(context, entry.key, entry.value),
         ],
       ),
     );
   }
 
-  Widget _row(String key, dynamic value) {
+  Widget _row(BuildContext context, String key, dynamic value) {
     String rendered;
     if (value is Map || value is List) {
       try {
@@ -488,11 +505,17 @@ class _StructBox extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: RichText(
         text: TextSpan(
-          style: monoStyle(fontSize: 11, color: TibaneColors.text),
+          style: context.tibaneMono(
+            fontSize: 11,
+            color: context.tibaneColors.text,
+          ),
           children: [
             TextSpan(
               text: '$key: ',
-              style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 11,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
             TextSpan(text: rendered),
           ],
@@ -592,15 +615,18 @@ Future<bool> showWatchAssetSheet(
               children: [
                 Text(
                   req.symbol.isEmpty ? l10n.tokensNoSymbol : req.symbol,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   req.assetType,
-                  style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                  style: context.tibaneMono(
+                    fontSize: 11,
+                    color: context.tibaneColors.textMuted,
+                  ),
                 ),
               ],
             ),
@@ -648,12 +674,12 @@ class _AssetIconFallback extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: TibaneColors.orange.withValues(alpha: 0.1),
+        color: context.tibaneColors.orange.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Icon(
+      child: Icon(
         Icons.token_outlined,
-        color: TibaneColors.orange,
+        color: context.tibaneColors.orange,
         size: 22,
       ),
     );
@@ -678,7 +704,7 @@ Future<ChainSwitchResult?> showChainSwitchSheet(
   return showModalBottomSheet<ChainSwitchResult?>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: TibaneColors.card,
+    backgroundColor: context.tibaneColors.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -731,7 +757,7 @@ class _ChainSwitchSheetState extends State<_ChainSwitchSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -746,7 +772,10 @@ class _ChainSwitchSheetState extends State<_ChainSwitchSheet> {
           const SizedBox(height: 4),
           Text(
             req.host.isEmpty ? '(unknown)' : req.host,
-            style: const TextStyle(color: TibaneColors.textMuted, fontSize: 13),
+            style: TextStyle(
+              color: context.tibaneColors.textMuted,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 16),
           if (req.currentNetwork != null)
@@ -774,16 +803,16 @@ class _ChainSwitchSheetState extends State<_ChainSwitchSheet> {
                       value: n.id,
                       title: Text(
                         n.name,
-                        style: const TextStyle(color: TibaneColors.text),
+                        style: TextStyle(color: context.tibaneColors.text),
                       ),
                       subtitle: Text(
                         'chainId ${n.chainId}',
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 11,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
-                      activeColor: TibaneColors.orange,
+                      activeColor: context.tibaneColors.orange,
                       dense: true,
                     ),
                 ],
@@ -824,17 +853,17 @@ class _ChainSwitchSheetState extends State<_ChainSwitchSheet> {
                       value: a.id,
                       title: Text(
                         a.name.isEmpty ? a.type : a.name,
-                        style: const TextStyle(color: TibaneColors.text),
+                        style: TextStyle(color: context.tibaneColors.text),
                       ),
                       subtitle: Text(
                         a.address,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 11,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
-                      activeColor: TibaneColors.orange,
+                      activeColor: context.tibaneColors.orange,
                       dense: true,
                     ),
                 ],
@@ -854,7 +883,7 @@ class _ChainSwitchSheetState extends State<_ChainSwitchSheet> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TibaneColors.textMuted,
+                    foregroundColor: context.tibaneColors.textMuted,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: Text(context.l10n.actionReject),
@@ -873,7 +902,7 @@ class _ChainSwitchSheetState extends State<_ChainSwitchSheet> {
                           ),
                         ),
                   style: FilledButton.styleFrom(
-                    backgroundColor: TibaneColors.orange,
+                    backgroundColor: context.tibaneColors.orange,
                     foregroundColor: TibaneColors.black,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -905,16 +934,19 @@ class _WarningRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
-            color: TibaneColors.gold,
+            color: context.tibaneColors.warning,
             size: 16,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(color: TibaneColors.gold, fontSize: 12),
+              style: TextStyle(
+                color: context.tibaneColors.warning,
+                fontSize: 12,
+              ),
             ),
           ),
         ],

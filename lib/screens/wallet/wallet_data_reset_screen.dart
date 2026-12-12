@@ -73,14 +73,14 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
     final enlargedAppBarStyle = appBarStyle?.copyWith(
       fontSize: (appBarStyle.fontSize ?? 20) * 1.15,
     );
-    const bodyStyle = TextStyle(
-      color: TibaneColors.textMuted,
+    final bodyStyle = TextStyle(
+      color: context.tibaneColors.textMuted,
       fontSize: 15 * 1.2,
       height: 1.55,
     );
     if (_completed) {
       return Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(l10n.walletResetTitle, style: enlargedAppBarStyle),
@@ -99,9 +99,9 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline,
-                      color: TibaneColors.cyan,
+                      color: context.tibaneColors.cyan,
                       size: 72,
                     ),
                     const SizedBox(height: 24),
@@ -114,8 +114,8 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                     Text(
                       l10n.walletResetSuccessBody,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: TibaneColors.textMuted,
+                      style: TextStyle(
+                        color: context.tibaneColors.textMuted,
                         fontSize: 14 * 1.2,
                         height: 1.5,
                       ),
@@ -128,7 +128,7 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                           context,
                         ).popUntil((route) => route.isFirst),
                         style: FilledButton.styleFrom(
-                          backgroundColor: TibaneColors.orange,
+                          backgroundColor: context.tibaneColors.orange,
                           foregroundColor: TibaneColors.black,
                           padding: const EdgeInsets.symmetric(vertical: 15),
                         ),
@@ -174,7 +174,7 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
     );
 
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: Text(l10n.walletResetTitle, style: enlargedAppBarStyle),
       ),
@@ -192,8 +192,8 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                         height: 4,
                         decoration: BoxDecoration(
                           color: i <= _step
-                              ? TibaneColors.error
-                              : TibaneColors.border,
+                              ? context.tibaneColors.error
+                              : context.tibaneColors.border,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -208,7 +208,11 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
                 child: Column(
                   children: [
-                    Icon(current.icon, size: 64, color: TibaneColors.error),
+                    Icon(
+                      current.icon,
+                      size: 64,
+                      color: context.tibaneColors.error,
+                    ),
                     const SizedBox(height: 24),
                     Text(
                       current.title,
@@ -248,8 +252,8 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                       Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: TibaneColors.error,
+                        style: TextStyle(
+                          color: context.tibaneColors.error,
                           height: 1.4,
                         ),
                       ),
@@ -267,7 +271,7 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                       key: const Key('wallet-reset-backup'),
                       onPressed: _busy ? null : _openBackup,
                       style: TextButton.styleFrom(
-                        foregroundColor: TibaneColors.orange,
+                        foregroundColor: context.tibaneColors.orange,
                       ),
                       child: Text(
                         l10n.walletResetBackupAction,
@@ -286,13 +290,13 @@ class _WalletDataResetScreenState extends State<WalletDataResetScreen> {
                           : () => setState(() => _step++),
                       style: FilledButton.styleFrom(
                         backgroundColor: isFinal
-                            ? TibaneColors.error
-                            : TibaneColors.orange,
+                            ? context.tibaneColors.error
+                            : context.tibaneColors.orange,
                         foregroundColor: isFinal
                             ? Colors.white
                             : TibaneColors.black,
-                        disabledBackgroundColor: TibaneColors.card,
-                        disabledForegroundColor: TibaneColors.textDim,
+                        disabledBackgroundColor: context.tibaneColors.card,
+                        disabledForegroundColor: context.tibaneColors.textDim,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                       ),
                       child: _busy

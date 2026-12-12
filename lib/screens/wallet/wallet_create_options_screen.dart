@@ -32,7 +32,7 @@ class WalletCreateOptionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.inappCreateButton)),
       body: SafeArea(
         child: ListView(
@@ -40,8 +40,8 @@ class WalletCreateOptionsScreen extends StatelessWidget {
           children: [
             Text(
               l10n.walletSetupCreatePrompt,
-              style: const TextStyle(
-                color: TibaneColors.textMuted,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
                 fontSize: 16,
                 height: 1.4,
                 letterSpacing: 0,
@@ -62,6 +62,7 @@ class WalletCreateOptionsScreen extends StatelessWidget {
               icon: Icons.verified_user_outlined,
               title: l10n.inappCreateTitle,
               subtitle: l10n.walletSetupMpcSubtitle,
+              note: l10n.walletSetupMpcAdvancedNote,
               centered: true,
               onTap: () => _createMpc(context),
             ),

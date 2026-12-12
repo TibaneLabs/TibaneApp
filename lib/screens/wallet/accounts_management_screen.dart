@@ -5,6 +5,7 @@ import 'package:libwallet/libwallet.dart' as lw;
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/wallet/account_key_export.dart';
 import '../../services/wallet/unified_account.dart'
     show UnifiedAccount, abbreviateAccountAddress, chainLabel;
 import '../../services/wallet_service.dart';
@@ -104,19 +105,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
         .read<WalletService>()
         .accountsService
         .walletsById[account.walletId];
-    return account.isInApp &&
-        !account.isMainWalletContext &&
-        !account.isVirtual &&
-        {'solana', 'ethereum', 'evm'}.contains(account.chain) &&
-        raw != null &&
-        wallet != null &&
-        raw.wallet == wallet.id &&
-        raw.address == account.address &&
-        raw.index == 0 &&
-        wallet.threshold == 0 &&
-        wallet.keys.length == 1 &&
-        wallet.pubkey.isNotEmpty &&
-        raw.pubkey == wallet.pubkey;
+    return accountKeyExportKind(account, raw, wallet) != null;
   }
 
   Future<void> _toggleVisibility(UnifiedAccount account) async {
@@ -143,7 +132,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
     final canExport = _canExport(account);
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: TibaneColors.card,
+      backgroundColor: context.tibaneColors.card,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -159,7 +148,10 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
               const SizedBox(height: 6),
               Text(
                 abbreviateAccountAddress(account.address),
-                style: monoStyle(fontSize: 15.6, color: TibaneColors.textMuted),
+                style: context.tibaneMono(
+                  fontSize: 15.6,
+                  color: context.tibaneColors.textMuted,
+                ),
               ),
               const SizedBox(height: 16),
               ListTile(
@@ -177,9 +169,9 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
               if (canExport)
                 ListTile(
                   key: const Key('account-export-private-key'),
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.key_outlined,
-                    color: TibaneColors.orange,
+                    color: context.tibaneColors.orange,
                   ),
                   title: Text(l10n.privateKeyExportTitle),
                   onTap: () => Navigator.pop(sheetContext, 'export'),
@@ -210,7 +202,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.accountsRemoveTitle),
         content: Text(
           l10n.accountsRemoveBody(
@@ -219,7 +211,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
                 : account.label,
             abbreviateAccountAddress(account.address),
           ),
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -230,7 +222,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.actionRemove,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -268,14 +260,16 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.accountsTitle)),
       body: SafeArea(
         child: Builder(
           builder: (context) {
             if (_loading) {
-              return const Center(
-                child: CircularProgressIndicator(color: TibaneColors.orange),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: context.tibaneColors.orange,
+                ),
               );
             }
             if (_error != null) {
@@ -284,7 +278,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.textMuted),
+                    style: TextStyle(color: context.tibaneColors.textMuted),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -298,10 +292,10 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.account_circle_outlined,
                         size: 48,
-                        color: TibaneColors.textDim,
+                        color: context.tibaneColors.textDim,
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -311,7 +305,7 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
                       const SizedBox(height: 4),
                       Text(
                         l10n.accountsEmptySubtitle,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                       ),
                     ],
                   ),
@@ -331,29 +325,41 @@ class _AccountsManagementScreenState extends State<AccountsManagementScreen> {
             bool isActive(UnifiedAccount account) =>
                 account.id == currentId ||
                 (!account.isVirtual && account.accountId == activeId);
-            Widget tile(UnifiedAccount account) => _AccountTile(
-              key: ValueKey('managed-account-${account.id}'),
-              account: account,
-              active: isActive(account),
-              hiddenInSidebar: ws.accountsService.isHiddenInSidebar(account),
-              onToggleVisibility: _visibilityPending.contains(account.id)
-                  ? null
-                  : () => _toggleVisibility(account),
-              onTap: () => _openAccount(account, active: isActive(account)),
-              onRemove: account.isMainWalletContext
-                  ? null
-                  : () => _remove(account),
-            );
+            Widget tile(UnifiedAccount account, {bool hasSidebarRow = false}) =>
+                _AccountTile(
+                  key: ValueKey('managed-account-${account.id}'),
+                  account: account,
+                  active: isActive(account),
+                  hasSidebarRow: hasSidebarRow,
+                  hiddenInSidebar: ws.accountsService.isHiddenInSidebar(
+                    account,
+                  ),
+                  onToggleVisibility: _visibilityPending.contains(account.id)
+                      ? null
+                      : () => _toggleVisibility(account),
+                  onTap: () => _openAccount(account, active: isActive(account)),
+                  onRemove: account.isMainWalletContext
+                      ? null
+                      : () => _remove(account),
+                );
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
               children: [
                 for (final group in groups) ...[
-                  _AccountsWalletHeader(group.walletName),
+                  _AccountsWalletHeader(group.managedName),
                   const SizedBox(height: 8),
                   for (final account in accountsInCreationOrder([
                     ...group.mainAccounts,
                     ...group.additionalAccounts,
-                  ])) ...[tile(account), const SizedBox(height: 8)],
+                  ])) ...[
+                    tile(
+                      account,
+                      hasSidebarRow:
+                          account.isHardware ||
+                          group.focusableAccounts.contains(account),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   const SizedBox(height: 12),
                 ],
               ],
@@ -376,10 +382,9 @@ class _AccountsWalletHeader extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4, top: 4),
       child: Text(
         name,
-        style: monoStyle(
-          fontSize: 12,
-          color: TibaneColors.textMuted,
-        ).copyWith(fontWeight: FontWeight.w700),
+        style: context
+            .tibaneMono(fontSize: 12, color: context.tibaneColors.textMuted)
+            .copyWith(fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -388,6 +393,7 @@ class _AccountsWalletHeader extends StatelessWidget {
 class _AccountTile extends StatelessWidget {
   final UnifiedAccount account;
   final bool active;
+  final bool hasSidebarRow;
   final bool hiddenInSidebar;
   final VoidCallback? onToggleVisibility;
   final VoidCallback onTap;
@@ -397,6 +403,7 @@ class _AccountTile extends StatelessWidget {
     super.key,
     required this.account,
     required this.active,
+    required this.hasSidebarRow,
     required this.hiddenInSidebar,
     required this.onToggleVisibility,
     required this.onTap,
@@ -424,8 +431,8 @@ class _AccountTile extends StatelessWidget {
                     Expanded(
                       child: Text(
                         _accountTitle(account),
-                        style: const TextStyle(
-                          color: TibaneColors.text,
+                        style: TextStyle(
+                          color: context.tibaneColors.text,
                           fontSize: 15,
                         ),
                       ),
@@ -437,14 +444,16 @@ class _AccountTile extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: TibaneColors.cyan.withValues(alpha: 0.12),
+                          color: context.tibaneColors.cyan.withValues(
+                            alpha: 0.12,
+                          ),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           l10n.accountsActiveBadge,
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 9,
-                            color: TibaneColors.cyan,
+                            color: context.tibaneColors.cyan,
                           ),
                         ),
                       ),
@@ -454,34 +463,35 @@ class _AccountTile extends StatelessWidget {
                 Text(
                   abbreviateAccountAddress(account.address),
                   overflow: TextOverflow.ellipsis,
-                  style: monoStyle(
+                  style: context.tibaneMono(
                     fontSize: 13.2,
-                    color: TibaneColors.textMuted,
+                    color: context.tibaneColors.textMuted,
                   ),
                 ),
               ],
             ),
           ),
-          IconButton(
-            tooltip: hiddenInSidebar
-                ? l10n.accountsShowInSidebar
-                : l10n.accountsHideInSidebar,
-            icon: Icon(
-              hiddenInSidebar
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-              size: 18,
+          if (hasSidebarRow)
+            IconButton(
+              tooltip: hiddenInSidebar
+                  ? l10n.accountsShowInSidebar
+                  : l10n.accountsHideInSidebar,
+              icon: Icon(
+                hiddenInSidebar
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 18,
+              ),
+              color: hiddenInSidebar
+                  ? context.tibaneColors.textDim
+                  : context.tibaneColors.textMuted,
+              onPressed: onToggleVisibility,
             ),
-            color: hiddenInSidebar
-                ? TibaneColors.textDim
-                : TibaneColors.textMuted,
-            onPressed: onToggleVisibility,
-          ),
           if (canRemove)
             IconButton(
               tooltip: l10n.actionRemove,
               icon: const Icon(Icons.delete_outline, size: 18),
-              color: TibaneColors.error,
+              color: context.tibaneColors.error,
               onPressed: onRemove,
             )
           else
@@ -503,18 +513,18 @@ class _ManagedAccountIcon extends StatelessWidget {
     final asset = orangeNetworkLogoAssetForChain(account.chain);
     Widget fallback() {
       if (account.chain == 'bitcoin' || account.chain == 'bitcoin-cash') {
-        final icon = const Icon(
+        final icon = Icon(
           Icons.currency_bitcoin,
-          color: TibaneColors.orange,
+          color: context.tibaneColors.orange,
           size: 26,
         );
         return account.chain == 'bitcoin-cash'
             ? Transform.rotate(angle: -math.pi / 10, child: icon)
             : icon;
       }
-      return const Icon(
+      return Icon(
         Icons.account_balance_wallet_outlined,
-        color: TibaneColors.orange,
+        color: context.tibaneColors.orange,
         size: 26,
       );
     }
@@ -523,12 +533,12 @@ class _ManagedAccountIcon extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: TibaneColors.orange.withValues(alpha: 0.10),
+        color: context.tibaneColors.orange.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: active
-              ? TibaneColors.orange
-              : TibaneColors.orange.withValues(alpha: 0.24),
+              ? context.tibaneColors.orange
+              : context.tibaneColors.orange.withValues(alpha: 0.24),
           width: active ? 1.8 : 1,
         ),
       ),

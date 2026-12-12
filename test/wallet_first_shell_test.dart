@@ -25,6 +25,7 @@ const _native = UnifiedAccount(
   chain: 'solana',
   address: 'public-native-account-address',
   label: 'Native',
+  walletName: 'Native wallet',
   accountId: 'native',
   walletId: 'wallet',
 );
@@ -365,6 +366,7 @@ void main() {
     await tester.pumpAndSettle();
     final tools = find.byKey(const Key('settings-tools'));
     final activity = find.byKey(const Key('settings-activity'));
+    expect(tester.widget<SettingsTile>(tools).icon, isNull);
     expect(
       tester.getTopLeft(tools).dy,
       greaterThan(tester.getBottomLeft(activity).dy),
@@ -437,7 +439,10 @@ void main() {
       wallet.entries = [account];
       await _pump(tester, wallet);
       expect(find.text('Connect'), findsNothing);
-      expect(find.text('publ...ress'), findsOneWidget);
+      expect(
+        find.text(account.isInApp ? account.walletName : account.label),
+        findsOneWidget,
+      );
       expect(find.byType(InkWell), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

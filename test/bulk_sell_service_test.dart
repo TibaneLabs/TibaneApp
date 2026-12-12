@@ -81,7 +81,9 @@ class _Swap implements SwapApi {
     String? from,
     int? slippageBps,
     String? network,
+    String? networkOut,
     String? provider,
+    String? to,
   }) async {
     expect(from, _account.id);
     expect(network, _account.networkId);
@@ -115,6 +117,8 @@ class _Swap implements SwapApi {
     String? from,
     bool? mevProtection,
     bool? closeTokenAccount,
+    bool? approve,
+    int? feeRate,
   }) async {
     expect(closeTokenAccount, isFalse);
     expect(keys, same(_keys));
@@ -303,6 +307,7 @@ void main() {
           ChangeNotifierProvider<BalancesStore>.value(value: balances),
         ],
         child: MaterialApp(
+          theme: TibaneTheme.darkTheme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: BulkSellScreen.testing(

@@ -264,7 +264,7 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
           child: _results
               ? _button(
                   l10n.actionDone,
-                  TibaneColors.orange,
+                  context.tibaneColors.orange,
                   _busy ? null : _back,
                 )
               : Row(
@@ -272,7 +272,7 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
                     Expanded(
                       child: _button(
                         l10n.actionCancel,
-                        TibaneColors.surface,
+                        context.tibaneColors.surface,
                         _confirming ? null : _back,
                         labelScale: 1.2,
                       ),
@@ -285,7 +285,7 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
                                   ? l10n.actionRetry
                                   : l10n.actionConfirm)
                             : l10n.bulkSellTitle,
-                        TibaneColors.orange,
+                        context.tibaneColors.orange,
                         _busy || !_isCurrent
                             ? null
                             : isReview
@@ -307,7 +307,7 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
 
   Widget _notice(String text) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Text(text, style: const TextStyle(color: TibaneColors.warning)),
+    child: Text(text, style: TextStyle(color: context.tibaneColors.warning)),
   );
 
   Widget _button(
@@ -318,8 +318,8 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
   }) => FilledButton(
     style: FilledButton.styleFrom(
       backgroundColor: background,
-      foregroundColor: background == TibaneColors.surface
-          ? TibaneColors.text
+      foregroundColor: background == context.tibaneColors.surface
+          ? context.tibaneColors.text
           : TibaneColors.black,
       minimumSize: const Size(0, 48),
       textStyle: labelScale == 1
@@ -406,10 +406,10 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
     token.name.isEmpty ? token.symbol : token.name,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 16.1,
       fontWeight: FontWeight.w600,
-      color: TibaneColors.text,
+      color: context.tibaneColors.text,
     ),
   );
 
@@ -423,11 +423,14 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
           token.symbol,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: monoStyle(fontSize: 13.2, color: TibaneColors.textMuted),
+          style: context.tibaneMono(
+            fontSize: 13.2,
+            color: context.tibaneColors.textMuted,
+          ),
         ),
       Text(
         formatExactTokenAmount(token.balance, token.decimals),
-        style: monoStyle(fontSize: 18.4),
+        style: context.tibaneMono(fontSize: 18.4),
       ),
       if (status != null) Text(status),
     ],
@@ -495,7 +498,10 @@ class _BulkSellScreenState extends State<BulkSellScreen> {
             ? null
             : IconButton(
                 tooltip: l10n.bulkSellViewOnSolscan,
-                icon: const Icon(Icons.open_in_new, color: TibaneColors.orange),
+                icon: Icon(
+                  Icons.open_in_new,
+                  color: context.tibaneColors.orange,
+                ),
                 onPressed: () => launchUrl(
                   Uri.https('solscan.io', '/tx/$signature'),
                   mode: LaunchMode.externalApplication,

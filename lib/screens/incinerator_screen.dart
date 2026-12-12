@@ -20,6 +20,7 @@ import '../widgets/tibane_card.dart';
 import '../widgets/token_icon.dart';
 import 'wallet/widgets/authorize_and_sign.dart';
 import '../utils/amount.dart';
+import '../utils/asset_display.dart';
 import '../utils/log.dart';
 import '../utils/wallet_error.dart';
 import '../widgets/wallet_error_display.dart';
@@ -319,9 +320,9 @@ class _IncineratorScreenState extends State<IncineratorScreen>
         scrollable: true,
         title: Text(
           l10n.incineratorConfirmBurnTitle,
-          style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(
+            ctx,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
         content: Text(
           [
@@ -330,21 +331,21 @@ class _IncineratorScreenState extends State<IncineratorScreen>
             if (sponsored) l10n.incineratorSponsoredBurnWarning,
           ].join('\n\n'),
           style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-            color: TibaneColors.textMuted,
+            color: context.tibaneColors.textMuted,
           ),
         ),
         actions: [
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.textDim,
-              foregroundColor: TibaneColors.text,
+              backgroundColor: context.tibaneColors.textDim,
+              foregroundColor: context.tibaneColors.text,
             ),
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(l10n.actionCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: TibaneColors.orange,
+              backgroundColor: context.tibaneColors.orange,
               foregroundColor: TibaneColors.black,
             ),
             onPressed: () => Navigator.pop(ctx, true),
@@ -377,7 +378,7 @@ class _IncineratorScreenState extends State<IncineratorScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.incineratorPartialBurnTitle(account.displayName)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -387,9 +388,17 @@ class _IncineratorScreenState extends State<IncineratorScreen>
             const SizedBox(height: 12),
             Text(
               l10n.commonBalanceLabel(
-                formatTokenAmount(account.amount, account.decimals),
+                formatSpecialAssetAmount(
+                      account.amount,
+                      account.decimals,
+                      account.mint,
+                    ) ??
+                    formatTokenAmount(account.amount, account.decimals),
               ),
-              style: monoStyle(fontSize: 12, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 12,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -410,7 +419,10 @@ class _IncineratorScreenState extends State<IncineratorScreen>
               },
               child: Text(
                 'MAX',
-                style: monoStyle(fontSize: 11, color: TibaneColors.orange),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.orange,
+                ),
               ),
             ),
           ],
@@ -424,7 +436,7 @@ class _IncineratorScreenState extends State<IncineratorScreen>
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: Text(
               l10n.incineratorBurnButton,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -925,7 +937,7 @@ class _IncineratorScreenState extends State<IncineratorScreen>
                     Text(
                       l10n.incineratorSubtitle,
                       style: context.textTheme.bodySmall?.copyWith(
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                   ],
@@ -935,7 +947,7 @@ class _IncineratorScreenState extends State<IncineratorScreen>
                 IconButton(
                   onPressed: anyLoading ? null : _loadAll,
                   icon: const Icon(Icons.refresh, size: 20),
-                  color: TibaneColors.textMuted,
+                  color: context.tibaneColors.textMuted,
                 ),
             ],
           ),
@@ -947,7 +959,7 @@ class _IncineratorScreenState extends State<IncineratorScreen>
             l10n.incineratorBurnWarning,
             style: context.textTheme.bodySmall?.apply(
               fontSizeFactor: 1.2,
-              color: TibaneColors.warning,
+              color: context.tibaneColors.warning,
             ),
           ),
         ),
@@ -955,7 +967,7 @@ class _IncineratorScreenState extends State<IncineratorScreen>
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            color: TibaneColors.darker,
+            color: context.tibaneColors.inset,
             borderRadius: BorderRadius.circular(8),
           ),
           child: TabBar(
@@ -963,9 +975,9 @@ class _IncineratorScreenState extends State<IncineratorScreen>
             indicatorSize: TabBarIndicatorSize.tab,
             dividerColor: Colors.transparent,
             indicator: BoxDecoration(
-              color: TibaneColors.card,
+              color: context.tibaneColors.card,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: TibaneColors.border),
+              border: Border.all(color: context.tibaneColors.border),
             ),
             tabs: [
               Tab(
@@ -997,13 +1009,13 @@ class _IncineratorScreenState extends State<IncineratorScreen>
                   controller: _tabController,
                   children: [
                     _loadingTokens
-                        ? const Center(
+                        ? Center(
                             child: CircularProgressIndicator(
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                             ),
                           )
                         : RefreshIndicator(
-                            color: TibaneColors.orange,
+                            color: context.tibaneColors.orange,
                             onRefresh: _loadTokens,
                             child: _TokensList(
                               accounts: _tokenAccounts,
@@ -1016,13 +1028,13 @@ class _IncineratorScreenState extends State<IncineratorScreen>
                             ),
                           ),
                     _loadingNfts
-                        ? const Center(
+                        ? Center(
                             child: CircularProgressIndicator(
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                             ),
                           )
                         : RefreshIndicator(
-                            color: TibaneColors.orange,
+                            color: context.tibaneColors.orange,
                             onRefresh: _loadNfts,
                             child: _NftsList(
                               nfts: _nfts,
@@ -1032,13 +1044,13 @@ class _IncineratorScreenState extends State<IncineratorScreen>
                             ),
                           ),
                     _loadingDomains
-                        ? const Center(
+                        ? Center(
                             child: CircularProgressIndicator(
-                              color: TibaneColors.orange,
+                              color: context.tibaneColors.orange,
                             ),
                           )
                         : RefreshIndicator(
-                            color: TibaneColors.orange,
+                            color: context.tibaneColors.orange,
                             onRefresh: _loadDomains,
                             child: _DomainsList(
                               domains: _domains,
@@ -1081,13 +1093,13 @@ class _NotConnectedView extends StatelessWidget {
             Icon(
               Icons.account_balance_wallet_outlined,
               size: 48,
-              color: TibaneColors.textDim,
+              color: context.tibaneColors.textDim,
             ),
             const SizedBox(height: 16),
             Text(
               context.l10n.incineratorConnectWallet,
               style: context.textTheme.bodyLarge?.copyWith(
-                color: TibaneColors.textMuted,
+                color: context.tibaneColors.textMuted,
               ),
               textAlign: TextAlign.center,
             ),
@@ -1112,15 +1124,15 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline,
               size: 48,
-              color: TibaneColors.error,
+              color: context.tibaneColors.error,
             ),
             const SizedBox(height: 16),
             Text(
               error,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -1161,7 +1173,7 @@ class _TokensList extends StatelessWidget {
             child: Center(
               child: Text(
                 context.l10n.incineratorNoTokenAccounts,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ),
           ),
@@ -1185,11 +1197,14 @@ class _TokensList extends StatelessWidget {
                   : false,
               tristate: true,
               onChanged: onToggleAll,
-              activeColor: TibaneColors.orange,
+              activeColor: context.tibaneColors.orange,
             ),
             Text(
               l10n.incineratorAccountCount(accounts.length),
-              style: monoStyle(fontSize: 12, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 12,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
           ],
         ),
@@ -1229,7 +1244,13 @@ class _TokenAccountTile extends StatelessWidget {
         ? metadataPrice
         : walletPrice;
     final value = price == null ? null : account.displayAmount * price;
-    final roundedAmount = formatTokenAmount(account.amount, account.decimals);
+    final roundedAmount =
+        formatSpecialAssetAmount(
+          account.amount,
+          account.decimals,
+          account.mint,
+        ) ??
+        formatTokenAmount(account.amount, account.decimals);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: GestureDetector(
@@ -1242,7 +1263,7 @@ class _TokenAccountTile extends StatelessWidget {
               Checkbox(
                 value: account.selected,
                 onChanged: (_) => onToggle(),
-                activeColor: TibaneColors.orange,
+                activeColor: context.tibaneColors.orange,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
               ),
@@ -1260,8 +1281,8 @@ class _TokenAccountTile extends StatelessWidget {
                   children: [
                     Text(
                       account.displayName,
-                      style: const TextStyle(
-                        color: TibaneColors.text,
+                      style: TextStyle(
+                        color: context.tibaneColors.text,
                         fontSize: 16.1,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1274,9 +1295,9 @@ class _TokenAccountTile extends StatelessWidget {
                               account.decimals,
                             )
                           : roundedAmount,
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 12.65,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                   ],
@@ -1294,9 +1315,9 @@ class _TokenAccountTile extends StatelessWidget {
                           : '—',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 11.25,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                     if (account.isToken2022)
@@ -1312,7 +1333,7 @@ class _TokenAccountTile extends StatelessWidget {
                         ),
                         child: Text(
                           'Token-2022',
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 8,
                             color: TibaneColors.purple,
                           ),
@@ -1351,7 +1372,7 @@ class _NftsList extends StatelessWidget {
             child: Center(
               child: Text(
                 context.l10n.incineratorNoNfts,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ),
           ),
@@ -1374,18 +1395,24 @@ class _NftsList extends StatelessWidget {
                   : false,
               tristate: true,
               onChanged: onToggleAll,
-              activeColor: TibaneColors.orange,
+              activeColor: context.tibaneColors.orange,
             ),
             Text(
               l10n.incineratorNftCount(nfts.length),
-              style: monoStyle(fontSize: 12, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 12,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
             const Spacer(),
             Text(
               l10n.incineratorCompressedCount(
                 nfts.where((n) => n.compressed).length,
               ),
-              style: monoStyle(fontSize: 12, color: TibaneColors.textDim),
+              style: context.tibaneMono(
+                fontSize: 12,
+                color: context.tibaneColors.textDim,
+              ),
             ),
           ],
         ),
@@ -1414,7 +1441,7 @@ class _NftTile extends StatelessWidget {
             Checkbox(
               value: nft.selected,
               onChanged: (_) => onToggle(),
-              activeColor: TibaneColors.orange,
+              activeColor: context.tibaneColors.orange,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
             ),
@@ -1423,7 +1450,7 @@ class _NftTile extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: TibaneColors.darker,
+                color: context.tibaneColors.inset,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: nft.image != null
@@ -1434,17 +1461,17 @@ class _NftTile extends StatelessWidget {
                         width: 36,
                         height: 36,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, e, s) => const Icon(
+                        errorBuilder: (_, e, s) => Icon(
                           Icons.image,
                           size: 18,
-                          color: TibaneColors.textDim,
+                          color: context.tibaneColors.textDim,
                         ),
                       ),
                     )
-                  : const Icon(
+                  : Icon(
                       Icons.image,
                       size: 18,
-                      color: TibaneColors.textDim,
+                      color: context.tibaneColors.textDim,
                     ),
             ),
             const SizedBox(width: 12),
@@ -1454,8 +1481,8 @@ class _NftTile extends StatelessWidget {
                 children: [
                   Text(
                     nft.name,
-                    style: const TextStyle(
-                      color: TibaneColors.text,
+                    style: TextStyle(
+                      color: context.tibaneColors.text,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1464,9 +1491,9 @@ class _NftTile extends StatelessWidget {
                   if (nft.collection != null)
                     Text(
                       shortenAddress(nft.collection!, chars: 4),
-                      style: monoStyle(
+                      style: context.tibaneMono(
                         fontSize: 11,
-                        color: TibaneColors.textMuted,
+                        color: context.tibaneColors.textMuted,
                       ),
                     ),
                 ],
@@ -1484,17 +1511,17 @@ class _NftTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         (nft.compressed
-                                ? TibaneColors.cyan
+                                ? context.tibaneColors.cyan
                                 : TibaneColors.purple)
                             .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: Text(
                     nft.compressed ? 'cNFT' : 'NFT',
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 8,
                       color: nft.compressed
-                          ? TibaneColors.cyan
+                          ? context.tibaneColors.cyan
                           : TibaneColors.purple,
                     ),
                   ),
@@ -1530,7 +1557,7 @@ class _DomainsList extends StatelessWidget {
             child: Center(
               child: Text(
                 context.l10n.incineratorNoDomains,
-                style: const TextStyle(color: TibaneColors.textMuted),
+                style: TextStyle(color: context.tibaneColors.textMuted),
               ),
             ),
           ),
@@ -1553,11 +1580,14 @@ class _DomainsList extends StatelessWidget {
                   : false,
               tristate: true,
               onChanged: onToggleAll,
-              activeColor: TibaneColors.orange,
+              activeColor: context.tibaneColors.orange,
             ),
             Text(
               l10n.incineratorDomainCount(domains.length),
-              style: monoStyle(fontSize: 12, color: TibaneColors.textMuted),
+              style: context.tibaneMono(
+                fontSize: 12,
+                color: context.tibaneColors.textMuted,
+              ),
             ),
           ],
         ),
@@ -1588,7 +1618,7 @@ class _DomainTile extends StatelessWidget {
             Checkbox(
               value: domain.selected,
               onChanged: (_) => onToggle(),
-              activeColor: TibaneColors.orange,
+              activeColor: context.tibaneColors.orange,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
             ),
@@ -1597,21 +1627,21 @@ class _DomainTile extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: TibaneColors.darker,
+                color: context.tibaneColors.inset,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.language,
                 size: 18,
-                color: TibaneColors.textDim,
+                color: context.tibaneColors.textDim,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 domain.name,
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
@@ -1653,9 +1683,9 @@ class _BottomBar extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      decoration: const BoxDecoration(
-        color: TibaneColors.dark,
-        border: Border(top: BorderSide(color: TibaneColors.border)),
+      decoration: BoxDecoration(
+        color: context.tibaneColors.navigation,
+        border: Border(top: BorderSide(color: context.tibaneColors.border)),
       ),
       child: SafeArea(
         top: false,
@@ -1672,8 +1702,8 @@ class _BottomBar extends StatelessWidget {
                     children: [
                       Text(
                         l10n.incineratorSelectedCount(selectedCount),
-                        style: const TextStyle(
-                          color: TibaneColors.text,
+                        style: TextStyle(
+                          color: context.tibaneColors.text,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1688,9 +1718,9 @@ class _BottomBar extends StatelessWidget {
                       children: [
                         Text(
                           l10n.incineratorSponsored,
-                          style: monoStyle(
+                          style: context.tibaneMono(
                             fontSize: 11,
-                            color: TibaneColors.textMuted,
+                            color: context.tibaneColors.textMuted,
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -1699,7 +1729,7 @@ class _BottomBar extends StatelessWidget {
                           child: Switch(
                             value: sponsoredMode,
                             onChanged: burning ? null : onToggleSponsored,
-                            activeTrackColor: TibaneColors.orange,
+                            activeTrackColor: context.tibaneColors.orange,
                             materialTapTargetSize:
                                 MaterialTapTargetSize.shrinkWrap,
                           ),
@@ -1719,9 +1749,9 @@ class _BottomBar extends StatelessWidget {
                     tipPercent.round() == 0
                         ? l10n.incineratorTipMinimum
                         : l10n.incineratorTipPercent(tipPercent.round()),
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                   Expanded(
@@ -1731,7 +1761,7 @@ class _BottomBar extends StatelessWidget {
                       max: 100,
                       divisions: 100,
                       onChanged: burning ? null : onTipChanged,
-                      activeColor: TibaneColors.orange,
+                      activeColor: context.tibaneColors.orange,
                     ),
                   ),
                 ],
@@ -1747,8 +1777,8 @@ class _BottomBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: sponsoredCurrent / sponsoredTotal,
-                        backgroundColor: TibaneColors.darker,
-                        color: TibaneColors.orange,
+                        backgroundColor: context.tibaneColors.inset,
+                        color: context.tibaneColors.orange,
                         minHeight: 4,
                       ),
                     ),
@@ -1756,9 +1786,9 @@ class _BottomBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     '$sponsoredCurrent/$sponsoredTotal',
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ],

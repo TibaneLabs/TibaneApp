@@ -166,9 +166,9 @@ class _NormalWalletBiometricsTileState
                   const SizedBox(height: 2),
                   Text(
                     '${widget.wallet.name}\n${available ? l10n.normalBiometricsSubtitle : l10n.normalBiometricsUnavailable}',
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 12.65,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ],

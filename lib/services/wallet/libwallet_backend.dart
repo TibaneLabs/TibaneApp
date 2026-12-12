@@ -8,13 +8,18 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../constants/solana_constants.dart';
+import '../../utils/wallet_error.dart';
 import '../relay_service.dart' show tibaneApi;
 import '../solana_common.dart';
+import 'account_key_export.dart';
 import 'biometric.dart';
 import 'backup_bundle.dart';
+import 'bitcoin_native_balance.dart';
 import 'auto_backup_store.dart';
 import 'creation.dart';
 import 'migration.dart';
+import 'mnemonic_import_failure.dart';
+import 'mpc_recovery_checks.dart';
 import 'password_rotation.dart';
 import 'secure_keystore.dart';
 import 'normal_wallet_biometrics.dart';
@@ -29,7 +34,7 @@ import 'signing.dart'
         effectiveManagementCreds,
         managementCredsFrom,
         canSignWithoutDeviceShare;
-import 'unified_account.dart' show isUsableAccount;
+import 'unified_account.dart' show UnifiedAccount, isUsableAccount;
 import 'wallet_backend.dart';
 
 /// Minimal token result shape returned by
@@ -163,10 +168,13 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
   LibwalletBackend({
     LibwalletClient? client,
     NormalWalletBiometrics? normalBiometrics,
+    BitcoinNativeBalance? bitcoinNativeBalance,
   }) : _client = client,
+       _bitcoinNativeBalance = bitcoinNativeBalance ?? BitcoinNativeBalance(),
        normalWalletBiometrics = normalBiometrics ?? NormalWalletBiometrics();
 
   final NormalWalletBiometrics normalWalletBiometrics;
+  final BitcoinNativeBalance _bitcoinNativeBalance;
 
   @override
   String get id => 'inapp';
@@ -776,35 +784,29 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     try {
       final client = await ensureClient();
 
-      // Build the committee (Atonline-parity §5.2 / D5). Biometric: a StoreKey
-      // enrolled behind biometric BEFORE keygen — a cancelled/failed enrollment
-      // aborts creation here, before any wallet exists. D5 (no biometric): two
-      // Password shares + RemoteKey (≥3 keys for multiCreate), no StoreKey.
+      // Keep the standard device/password/remote committee on every device.
+      // Missing biometrics changes custody, never the number of password shares.
       trace('checking_device_security');
       final mode = creationModeFor(
         hasBiometric: await Biometric.hasBiometric(),
         forceUnsafe: kForceUnsafeCreation,
       );
-      StoreKeyPair? storePair;
-      final List<KeyDescription> keys;
+      if (mode == CreationMode.deviceStorage &&
+          !await _keystore.isSecureStorageUsable()) {
+        throw StateError('mpc_device_storage_unavailable');
+      }
+      final storePair = await client.storeKeys.create();
       if (mode == CreationMode.biometric) {
-        storePair = await client.storeKeys.create();
         await Biometric.setSecuredKey(
           storePair.privateKey,
           storePair.publicKey,
         );
-        keys = [
-          KeyDescription.storeKey(storePair.publicKey),
-          KeyDescription.remoteKey(remoteKey),
-          KeyDescription.password(password),
-        ];
-      } else {
-        keys = [
-          KeyDescription.password(password),
-          KeyDescription.password(password),
-          KeyDescription.remoteKey(remoteKey),
-        ];
       }
+      final keys = [
+        KeyDescription.storeKey(storePair.publicKey),
+        KeyDescription.remoteKey(remoteKey),
+        KeyDescription.password(password),
+      ];
 
       trace('generating_${curves.length > 1 ? 'both_curves' : curves.single}');
       final Map<String, Wallet> createdByCurve;
@@ -857,6 +859,20 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       Wallet? activeWallet;
       for (final entry in createdByCurve.entries) {
         final w = entry.value;
+        // multiCreate yields separate wallets: each needs a local custody
+        // record, not just the curve made active at the end.
+        await _keystore.writeDeviceShare(
+          walletId: w.id,
+          value: storePair.privateKey,
+          password: password,
+          osKeystoreCopy: mode == CreationMode.deviceStorage,
+        );
+        await verifyMpcLocalShares(
+          client: client,
+          wallet: w,
+          devicePrivate: storePair.privateKey,
+          password: password,
+        );
         final types = defaultAccountTypesForCurve(entry.key);
         final createdAccounts = <Account>[];
         for (final type in types) {
@@ -889,18 +905,16 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       _accountId = account.id;
       _publicKey = account.address;
       _walletName = name;
-      _storeKeyPriv = storePair?.privateKey; // null for the D5 committee
-      _storeKeyId = walletKeyIds['StoreKey']; // null for the D5 committee
+      _storeKeyPriv = storePair.privateKey;
+      _storeKeyId = walletKeyIds['StoreKey'];
       _remoteKeyId = walletKeyIds['RemoteKey'];
       _passwordKeyId = walletKeyIds['Password'];
       _password = password;
 
-      // Biometric wallets write the StoreKey blob-only (no no-auth copy);
-      // D5 wallets have no StoreKey priv, so _persist skips the share write.
       trace('saving_wallet');
       await _persist(
-        storeKeyPublic: storePair?.publicKey,
-        osKeystoreCopy: false,
+        storeKeyPublic: storePair.publicKey,
+        osKeystoreCopy: mode == CreationMode.deviceStorage,
       );
       trace('selecting_network');
       await ensureSolanaDefault(force: true);
@@ -1059,6 +1073,8 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     _multichainMnemonicInProgress = true;
     final context = signingContext;
     final owned = <Wallet>[];
+    var stage = MnemonicImportStage.prepare;
+    MnemonicImportNetwork? network;
     try {
       final client = await ensureClient();
       try {
@@ -1073,12 +1089,22 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
             name: name,
             password: password,
             onCreated: owned.add,
+            onStep: (step, accountNetwork) {
+              stage = step;
+              network =
+                  accountNetwork ??
+                  (curve == 'ed25519'
+                      ? MnemonicImportNetwork.solana
+                      : MnemonicImportNetwork.ethereumBitcoin);
+            },
             notify: false,
           );
         }
         if (context != signingContext) {
           throw StateError('wallet_operation_changed');
         }
+        stage = MnemonicImportStage.groupWallets;
+        network = null;
         await WalletGroupStore.associate(owned.map((wallet) => wallet.id));
         return LogicalWallet(owned);
       } catch (_) {
@@ -1108,6 +1134,10 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         if (incomplete) throw StateError('mnemonic_rollback_incomplete');
         rethrow;
       }
+    } on PrivateKeyAccountExistsException {
+      rethrow;
+    } catch (error) {
+      throw MnemonicImportFailure.from(error, stage: stage, network: network);
     } finally {
       _multichainMnemonicInProgress = false;
       notifyListeners();
@@ -1121,6 +1151,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     required String name,
     required String password,
     void Function(Wallet)? onCreated,
+    void Function(MnemonicImportStage, MnemonicImportNetwork?)? onStep,
     bool notify = true,
   }) async {
     if (_mnemonicImportInProgress) {
@@ -1132,6 +1163,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       _ => throw ArgumentError.value(curve, 'curve'),
     };
     final sourceContext = signingContext;
+    onStep?.call(MnemonicImportStage.prepare, null);
     final client = await ensureClient();
     Wallet? imported;
     final createdAccounts = <Account>[];
@@ -1155,6 +1187,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
           )
           .toList();
       final unlock = [KeyDescription.password(password)];
+      onStep?.call(MnemonicImportStage.saveWallet, null);
       imported = await client.wallets.importMnemonic(
         mnemonic: mnemonic,
         passphrase: passphrase,
@@ -1173,6 +1206,11 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         throw StateError('Unexpected mnemonic wallet model');
       }
       for (final type in types) {
+        onStep?.call(MnemonicImportStage.createAccount, switch (type) {
+          'solana' => MnemonicImportNetwork.solana,
+          'ethereum' => MnemonicImportNetwork.ethereum,
+          _ => MnemonicImportNetwork.bitcoin,
+        });
         final account = await client.accounts.create(
           wallet: imported.id,
           name: _defaultAccountNameForType(type),
@@ -1206,6 +1244,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         throw StateError('wallet_operation_changed');
       }
       if (previousAccount != null) {
+        onStep?.call(MnemonicImportStage.restoreSelection, null);
         await client.accounts.setCurrent(previousAccount.id);
         previousAccount = null;
       }
@@ -1420,6 +1459,54 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       }
       rethrow;
     }
+  }
+
+  /// Reveal just the selected seed account's key through the native library.
+  /// Never exports the mnemonic or changes the active wallet or account.
+  Future<AccountPrivateKey> exportSeedAccountPrivateKey({
+    required UnifiedAccount selected,
+    required String password,
+  }) async {
+    final id = selected.accountId;
+    if (id == null || password.isEmpty) {
+      throw StateError('private_key_export_unavailable');
+    }
+    final client = await ensureClient();
+    final account = await client.accounts.get(id);
+    final wallet = await client.wallets.get(account.wallet);
+    if (accountKeyExportKind(selected, account, wallet) !=
+        AccountKeyExportKind.seed) {
+      throw StateError('private_key_export_unavailable');
+    }
+    final key = wallet.keys.single;
+    final exported = await client.accounts.exportPrivateKey(
+      id,
+      keys: [KeyDescription(type: key.type, id: key.id, key: password)],
+    );
+    if (exported.curve != wallet.curve ||
+        exported.format != (account.type == 'solana' ? 'keypair' : 'hex') ||
+        exported.privateKey.isEmpty ||
+        exported.path != account.path ||
+        !sameAccountKeyAddress(
+          selected.chain,
+          exported.address,
+          account.address,
+        )) {
+      throw StateError('private_key_export_unavailable');
+    }
+    final current = await client.wallets.get(wallet.id);
+    final currentAccount = await client.accounts.get(id);
+    if (accountKeyExportKind(selected, currentAccount, current) !=
+            AccountKeyExportKind.seed ||
+        current.pubkey != wallet.pubkey ||
+        current.gen != wallet.gen ||
+        current.keys.single.id != key.id ||
+        current.keys.single.key != key.key ||
+        currentAccount.path != account.path ||
+        currentAccount.pubkey != account.pubkey) {
+      throw StateError('private_key_export_unavailable');
+    }
+    return exported;
   }
 
   /// Reveal only the selected imported root key; never changes active state.
@@ -1785,8 +1872,192 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     }
   }
 
-  /// Validate the verification code to finish a remote-key reshare. Updates
-  /// the local `_remoteKeyId` if the backend rotated it.
+  /// Change the recovery contact for the active MPC wallet group, one
+  /// RemoteKey session per technical wallet. Returns the wallets whose
+  /// previous backups must be replaced, including after a partial change.
+  Future<({Set<String> changed, Set<String> backupIds, bool backupReady})>
+  changeRecoveryContact({
+    required String identifier,
+    required String password,
+    required String devicePrivate,
+    required String expectedWalletId,
+    required Future<String?> Function(RemoteKeySession, int, int) requestCode,
+    Future<bool> Function()? confirmActiveOnly,
+  }) async {
+    final changed = <String>{};
+    final backupIds = <String>{};
+    var verified = 0;
+    _error = null;
+    void checkSelection() {
+      if (_walletId != expectedWalletId) {
+        throw StateError('wallet_operation_changed');
+      }
+    }
+
+    try {
+      checkSelection();
+      final email = identifier.contains('@');
+      if (identifier.length > 254 ||
+          !(email
+              ? RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(identifier)
+              : RegExp(r'^\+[1-9][0-9]{6,14}$').hasMatch(identifier))) {
+        throw StateError('Invalid recovery contact');
+      }
+      final client = await ensureClient();
+      final groups = await WalletGroupStore.read();
+      final group = groups[expectedWalletId];
+      final wallets = group == null
+          ? [await client.wallets.get(expectedWalletId)]
+          : (await client.wallets.list())
+                .where((wallet) => groups[wallet.id] == group)
+                .toList();
+      if (!wallets.any((wallet) => wallet.id == expectedWalletId)) {
+        throw StateError('No wallet selected');
+      }
+      backupIds.addAll(wallets.map((wallet) => wallet.id));
+      final active = wallets.singleWhere(
+        (wallet) => wallet.id == expectedWalletId,
+      );
+      final activeDevice = active.keys.singleWhere((key) => key.isStoreKey);
+      final plans =
+          <
+            ({Wallet wallet, WalletKey device, WalletKey pass, String secret})
+          >[];
+      var siblingUnavailable = false;
+      // Check every member before asking for a code or changing any of them.
+      for (final wallet in wallets) {
+        checkSelection();
+        if (wallet.threshold != 1 ||
+            wallet.keys.length != 3 ||
+            !wallet.keys.any((key) => key.isRemoteKey)) {
+          throw StateError('Unsupported recovery committee');
+        }
+        final device = wallet.keys.singleWhere((key) => key.isStoreKey);
+        final pass = wallet.keys.singleWhere((key) => key.isPassword);
+        // Creation can share the same device credential across curves. A
+        // distinct public key must be opened with its own stored credential.
+        final isActive = wallet.id == expectedWalletId;
+        final sameDeviceKey =
+            activeDevice.key.isNotEmpty && device.key == activeDevice.key;
+        final secret = isActive || sameDeviceKey
+            ? devicePrivate
+            : await readStoreKeyPrivateForWallet(
+                wallet.id,
+                device,
+                password: password,
+              );
+        if (secret == null || secret.isEmpty) {
+          if (isActive) {
+            throw StateError('The current device key is unavailable');
+          }
+          siblingUnavailable = true;
+          continue;
+        }
+        await verifyMpcLocalShares(
+          client: client,
+          wallet: wallet,
+          devicePrivate: secret,
+          password: password,
+        );
+        plans.add((wallet: wallet, device: device, pass: pass, secret: secret));
+      }
+      if (siblingUnavailable) {
+        if (confirmActiveOnly == null) {
+          throw StateError('A linked wallet is not set up on this device');
+        }
+        if (!await confirmActiveOnly()) {
+          return (changed: changed, backupIds: backupIds, backupReady: false);
+        }
+        checkSelection();
+        plans.removeWhere((plan) => plan.wallet.id != expectedWalletId);
+      }
+      for (var i = 0; i < plans.length; i++) {
+        checkSelection();
+        final plan = plans[i];
+        final session = await _fleetCall(
+          'remoteKeys.create(change contact)',
+          client.remoteKeys.create(
+            email: email ? identifier : null,
+            number: email ? null : identifier,
+          ),
+        );
+        final code = (await requestCode(session, i + 1, plans.length))?.trim();
+        if (code == null || code.isEmpty) {
+          if (changed.isNotEmpty) {
+            _error = 'Recovery contact change interrupted';
+          }
+          break;
+        }
+        checkSelection();
+        final validation = await _fleetCall(
+          'remoteKeys.validate(change contact)',
+          client.remoteKeys.validate(session: session.session, code: code),
+        );
+        if (validation.remoteKey.isEmpty) {
+          throw StateError('2FA validation returned no remote key');
+        }
+        // Only the destination RemoteKey changes. Reuse the verified device
+        // secret already in the keystore, so it never needs a new local write.
+        final committee = buildManagementReshareCommittee(
+          oldStoreKeyId: plan.device.id,
+          storeSecret: plan.secret,
+          oldPasswordKeyId: plan.pass.id,
+          oldPassword: password,
+          newStorePublic: plan.device.key,
+          newPassword: password,
+          newRemoteKey: validation.remoteKey,
+        );
+        checkSelection();
+        final after = await _runReshare(
+          client.wallets.reshare(
+            plan.wallet.id,
+            oldKeys: committee.oldKeys,
+            newKeys: committee.newKeys,
+          ),
+        );
+        changed.add(plan.wallet.id);
+        verifyMpcIdentity(plan.wallet, after);
+        final remote = after.keys.singleWhere((key) => key.isRemoteKey);
+        if (remote.key != validation.remoteKey) {
+          throw StateError('Unexpected recovery contact key');
+        }
+        await verifyMpcLocalShares(
+          client: client,
+          wallet: after,
+          devicePrivate: plan.secret,
+          password: password,
+        );
+        verified++;
+        if (_walletId == after.id) {
+          final ids = _extractKeyIdsByType(after);
+          _storeKeyId = ids['StoreKey'];
+          _passwordKeyId = ids['Password'];
+          _remoteKeyId = ids['RemoteKey'];
+          await _persistActivePointer();
+        }
+      }
+    } catch (error) {
+      _error = 'Change recovery contact failed: $error';
+    }
+    notifyListeners();
+    if (changed.isNotEmpty && _error == null && _walletId == expectedWalletId) {
+      unawaited(
+        _maybeAutoBackup(password: password).catchError((Object error) {
+          debugPrint(
+            'Recovery contact backup refresh failed: ${error.runtimeType}',
+          );
+        }),
+      );
+    }
+    return (
+      changed: changed,
+      backupIds: backupIds,
+      backupReady: changed.isNotEmpty && changed.length == verified,
+    );
+  }
+
+  /// Verify the existing recovery contact without committing a wallet reshare.
+  /// The validated session is not a wallet share ID.
   Future<bool> completeRemoteKeyReshare({
     required String session,
     required String code,
@@ -1794,17 +2065,12 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     try {
       final client = await _getClient();
       final validation = await _fleetCall(
-        'remoteKeys.validate(2fa-rotate)',
+        'remoteKeys.validate(verify-contact)',
         client.remoteKeys.validate(session: session, code: code),
       );
-      if (validation.remoteKey.isNotEmpty &&
-          validation.remoteKey != _remoteKeyId) {
-        _remoteKeyId = validation.remoteKey;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_prefsRemoteKeyId, _remoteKeyId!);
+      if (validation.remoteKey.isEmpty) {
+        throw StateError('2FA validation returned no remote key');
       }
-      notifyListeners();
-      unawaited(_maybeAutoBackup()); // 2FA share changed — refresh backup
       return true;
     } catch (e) {
       _error = 'Reshare validation failed: $e';
@@ -1838,8 +2104,8 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       final client = await ensureClient();
       final wallet = await client.wallets.get(targetId);
       await _verifyWalletPassword(client, wallet: wallet, password: password);
-      // The no-biometric creation path has two Password shares and no
-      // StoreKey. It can already sign; never rotate its committee for setup.
+      // Preserve legacy password-only wallets; setup must not silently
+      // convert an existing committee into the standard device-key layout.
       if (canSignWithoutDeviceShare(wallet)) {
         unawaited(upgradePasswordKdfInBackground(password));
         return true;
@@ -1861,13 +2127,9 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         notifyListeners();
         return false;
       }
-      if (validation.remoteKey != _remoteKeyId) {
-        _remoteKeyId = validation.remoteKey;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_prefsRemoteKeyId, _remoteKeyId!);
-      }
       // Mint a fresh device share locally and run the Wallet:reshare
       // ceremony using the fresh RemoteKey session id.
+      if (_walletId != targetId) throw StateError('wallet_operation_changed');
       debugPrint('[recovery] validated; running device-share reshare…');
       final priv = await _resharedDeviceShare(
         client: client,
@@ -1875,6 +2137,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         password: password,
         freshRemoteKeyResource: validation.remoteKey,
       );
+      if (_walletId != targetId) throw StateError('wallet_operation_changed');
       _storeKeyPriv = priv;
       _password = password;
       notifyListeners();
@@ -2610,6 +2873,35 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     return canSignWithoutDeviceShare(await client.wallets.get(walletId));
   }
 
+  /// Verify the actual local key, not only its record in a restored backup.
+  Future<bool> verifyRestoredWalletReady(
+    String walletId, {
+    required String password,
+  }) async {
+    final client = await ensureClient();
+    final wallet = await client.wallets.get(walletId);
+    await _verifyWalletPassword(client, wallet: wallet, password: password);
+    if (canSignWithoutDeviceShare(wallet)) return true; // Legacy D5 / seed.
+    final device = wallet.keys.where((key) => key.isStoreKey).firstOrNull;
+    if (device == null) return false;
+    final secret = await _keystore.readDeviceShare(
+      walletId: walletId,
+      password: password,
+    );
+    if (secret == null) return false;
+    try {
+      await verifyMpcLocalShares(
+        client: client,
+        wallet: wallet,
+        devicePrivate: secret,
+        password: password,
+      );
+      return true;
+    } on StateError {
+      return false;
+    }
+  }
+
   /// Pick the wallet to make active after [removedId] is removed: the first
   /// id in [walletIds] that isn't the removed one, or null if none remain.
   @visibleForTesting
@@ -2885,12 +3177,32 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
 
   // --- wallet dashboard APIs ---
 
-  /// List assets for the current account (SOL + SPL tokens). Passes
-  /// `convert: 'USD'` so each Asset comes back with `fiatAmount` populated
-  /// for the dashboard's per-token USD column.
+  /// List assets for the current account. Bitcoin-family balances cover the
+  /// whole HD account; other networks use LibWallet's converted snapshot.
   Future<List<Asset>> getAssets({String convert = 'USD'}) async {
+    final network = _currentNetwork;
+    final accountId = _accountId;
     final client = await _getClient();
+    if (network != null &&
+        BitcoinNativeBalance.supports(network) &&
+        accountId != null) {
+      final lookup = await bitcoinBalanceLookup(accountId);
+      if (lookup == null) return const [];
+      return [await _bitcoinNativeBalance.load(network, lookup)];
+    }
     return client.assets.list(convert: convert);
+  }
+
+  /// Resolve the lookup without switching the signer's account or network.
+  Future<String?> bitcoinBalanceLookup(String accountId) async {
+    final client = await _getClient();
+    final account = await client.accounts.get(accountId);
+    if (account.type != 'bitcoin') return null;
+    // The stored address may belong to another Bitcoin-family network.
+    // The xpub covers receive and change; a plain view account has no xpub.
+    return account.isViewOnly && account.chaincode.isEmpty
+        ? account.address
+        : await client.accounts.xpub(accountId);
   }
 
   /// Drop libwallet's short-lived balance-snapshot cache so the next
@@ -2956,14 +3268,31 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     String? forAddress,
     String? before,
     int maxPages = 5,
+  }) => getActivityPage(
+    limit: limit,
+    forAddress: forAddress,
+    before: before,
+    maxPages: maxPages,
+  );
+
+  Future<TransactionHistoryPage> getActivityPage({
+    int limit = 50,
+    String? forAddress,
+    String? before,
+    int maxPages = 5,
+    Network? forNetwork,
+    Set<String> addressAliases = const {},
   }) async {
     final client = await ensureClient();
     if (forAddress == null || forAddress.isEmpty) {
       return const TransactionHistoryPage([], null, false);
     }
-    final network = currentNetwork;
+    final network = forNetwork ?? currentNetwork;
     final evm = network?.type == NetworkType.evm || forAddress.startsWith('0x');
-    final me = evm ? forAddress.toLowerCase() : forAddress;
+    final mine = {
+      for (final addr in [forAddress, ...addressAliases])
+        if (addr.isNotEmpty) evm ? addr.toLowerCase() : addr,
+    };
     bool isMine(Transaction t) {
       if (network != null) {
         final canonical = '${network.type.name}.${network.chainId}';
@@ -2973,8 +3302,8 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
           return false;
         }
       }
-      return (evm ? t.from.toLowerCase() : t.from) == me ||
-          (evm ? t.to.toLowerCase() : t.to) == me;
+      return mine.contains(evm ? t.from.toLowerCase() : t.from) ||
+          mine.contains(evm ? t.to.toLowerCase() : t.to);
     }
 
     final matches = <String, Transaction>{};
@@ -3067,6 +3396,13 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         if (token.verified) token.address,
     };
   }
+
+  Future<Map<String, String>> curatedTokenLogos({
+    required String network,
+  }) async => {
+    for (final token in await _loadCurated(network))
+      if (token.logoUri.isNotEmpty) token.address.toLowerCase(): token.logoUri,
+  };
 
   /// libwallet 0.5.9: the token's issuer is identified and confirmed.
   static bool _isCuratedTokenVerified(CuratedToken token) => token.verified;
@@ -3512,7 +3848,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     );
     // LibWallet builds and simulates the transfer. Never approve a preview
     // when simulation fails; the send screen must surface that failure.
-    final simulation = await client.transactions.simulate(tx);
+    final simulation = await _simulateSendPreview(client, tx, network, source);
     if (network.type != NetworkType.solana ||
         !simulation.willRevert ||
         !(simulation.revertReason?.contains('IncorrectProgramId') ?? false)) {
@@ -3548,7 +3884,87 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       debugPrint('[send] Unable to verify registered Solana token program: $e');
       return simulation;
     }
-    return client.transactions.simulate(tx);
+    return _simulateSendPreview(client, tx, network, source);
+  }
+
+  Future<TransactionSimulation> _simulateSendPreview(
+    LibwalletClient client,
+    UnsignedTransaction tx,
+    Network network,
+    String sourceAccount,
+  ) async {
+    for (var attempt = 0; ; attempt++) {
+      if (sourceAccount != accountId ||
+          (currentNetwork != null && currentNetwork!.id != network.id)) {
+        throw StateError('wallet_operation_changed');
+      }
+      WalletError failure;
+      try {
+        final result = await client.transactions.simulate(tx);
+        final reason = result.revertReason;
+        if (network.type != NetworkType.solana ||
+            !result.willRevert ||
+            result.logs != null ||
+            result.unitsConsumed != null ||
+            reason == null ||
+            !_isTransientSimulationRpcError(reason)) {
+          return result;
+        }
+        // LibWallet can encode a failed RPC read as willRevert instead of
+        // throwing. That only says the node never completed the simulation.
+        failure = WalletError.sendSimulationRpcUnavailable(raw: reason);
+      } on LibwalletException catch (error) {
+        if (network.type != NetworkType.solana ||
+            !_isTransientSimulationRpcError(error.message)) {
+          rethrow;
+        }
+        failure = WalletError.sendSimulationRpcUnavailable(
+          raw: error.toString(),
+          code: error.code,
+        );
+      }
+      if (attempt >= 2) throw failure;
+      // Never retry approval, signing, broadcast or an actual chain reject.
+      await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
+    }
+  }
+
+  static bool _isTransientSimulationRpcError(String reason) {
+    final message = reason.trim().toLowerCase().replaceFirst('env error: ', '');
+    if (const [
+      'certificate',
+      'tls',
+      'ssl',
+      'handshake',
+    ].any(message.contains)) {
+      return false;
+    }
+    const transportFailures = [
+      'connection reset',
+      'connection refused',
+      'connection closed',
+      'unexpected end of response',
+      'unexpected eof',
+      'temporarily unavailable',
+      'service unavailable',
+      'server unavailable',
+      'broken pipe',
+      'timed out',
+      'timeout',
+      'bad gateway',
+      'gateway timeout',
+    ];
+    final rpcFailure =
+        message.contains('rpc ') &&
+        (message.contains('request failed:') || message.contains(' error:'));
+    final httpUnavailable = RegExp(
+      r'\b(?:http(?: status(?: code)?)?[: ]+|status(?: code)?[: ]+)(?:502|503|504)\b',
+    ).hasMatch(message);
+    if (!rpcFailure) {
+      return transportFailures.any(message.startsWith) ||
+          (httpUnavailable && message.startsWith('http'));
+    }
+    return transportFailures.any(message.contains) || httpUnavailable;
   }
 
   // ------------------------------------------------------------------
@@ -4152,6 +4568,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
 
   @override
   void dispose() {
+    _bitcoinNativeBalance.dispose();
     if (_client != null) Web3RequestCoordinator.disposeFor(_client!);
     _balanceSub?.cancel();
     _logSub?.cancel();
@@ -4296,7 +4713,9 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     final reshareOld = buildReshareOldKeys(
       wallet: wallet,
       password: password,
-      storeKeyPriv: _storeKeyPriv,
+      // Recovery is authorized by exactly Password + RemoteKey. A cached
+      // device key may belong to a different generation and is not a third party.
+      storeKeyPriv: null,
       freshRemoteKeyResource: freshRemoteKeyResource,
     );
     WalletKey? oldRemoteKey;
@@ -4321,27 +4740,58 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       ),
     );
     debugPrint('[recovery] Wallet:reshare ceremony complete');
+    verifyMpcIdentity(wallet, afterReshare);
     final freshKeyIds = _extractKeyIdsByType(afterReshare);
     final freshStoreKeyId = freshKeyIds['StoreKey'];
-    if (freshStoreKeyId == null) {
-      throw StateError('Post-reshare wallet is missing its StoreKey');
+    if (freshStoreKeyId == null ||
+        freshKeyIds['Password'] == null ||
+        freshKeyIds['RemoteKey'] == null) {
+      throw StateError('Recovered wallet is missing signing shares');
     }
 
-    // Persist new metadata + private key. Reshare didn't touch the
-    // RemoteKey or Password slot, so their IDs stay the same (we
-    // only refresh StoreKey-related state).
-    _storeKeyId = freshStoreKeyId;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsStorePub, newStorePair.publicKey);
-    await prefs.setString(_prefsStoreKeyId, freshStoreKeyId);
     final persisted = await _persistFreshStoreKey(
       priv: newStorePair.privateKey,
       pub: newStorePair.publicKey,
       password: password,
-      oldPub: oldStoreKey?.key,
+      walletId: wallet.id,
     );
     if (!persisted) {
       throw StateError('Could not persist the recovered device share');
+    }
+    final savedPrivate = await _keystore.readDeviceShare(
+      walletId: wallet.id,
+      password: password,
+    );
+    if (savedPrivate == null) {
+      throw StateError('Recovered device share is unavailable');
+    }
+    await verifyMpcLocalShares(
+      client: client,
+      wallet: afterReshare,
+      devicePrivate: savedPrivate,
+      password: password,
+    );
+    if (_walletId != wallet.id) throw StateError('wallet_operation_changed');
+    // Reshare replaces every share; the old Password/RemoteKey IDs are stale.
+    _storeKeyId = freshStoreKeyId;
+    _passwordKeyId = freshKeyIds['Password'];
+    _remoteKeyId = freshKeyIds['RemoteKey'];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsStorePub, newStorePair.publicKey);
+    await _persistActivePointer();
+    // A multi-curve wallet may still use the old biometric entry on its
+    // other curve. Remove it only after its last wallet has moved away.
+    final oldPublic = oldStoreKey?.key;
+    if (oldPublic != null && oldPublic != newStorePair.publicKey) {
+      try {
+        final wallets = await client.wallets.list();
+        final stillUsed = wallets.any(
+          (w) => w.keys.any((k) => k.isStoreKey && k.key == oldPublic),
+        );
+        if (!stillUsed) await Biometric.deleteSecuredKey(oldPublic);
+      } catch (error) {
+        debugPrint('[recovery] old biometric cleanup: ${error.runtimeType}');
+      }
     }
     return newStorePair.privateKey;
   }
@@ -4489,8 +4939,12 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
         passwordKey.id,
         key: KeyDescription.password(password),
       );
-    } catch (_) {
-      throw StateError('Wrong password');
+    } on LibwalletException catch (error) {
+      if (error.code == '400' &&
+          error.message.contains('password is too short')) {
+        throw StateError('Wrong password');
+      }
+      rethrow;
     }
     if (!check.valid) throw StateError('Wrong password');
     return check;

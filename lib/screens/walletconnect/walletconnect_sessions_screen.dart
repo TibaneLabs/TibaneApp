@@ -168,13 +168,13 @@ class _WalletConnectSessionsScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: TibaneColors.card,
+        backgroundColor: context.tibaneColors.card,
         title: Text(l10n.wcSessionsDisconnectTitle),
         content: Text(
           l10n.wcSessionsDisconnectConfirm(
             s.peerName.isNotEmpty ? s.peerName : s.topic,
           ),
-          style: const TextStyle(color: TibaneColors.textMuted),
+          style: TextStyle(color: context.tibaneColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -185,7 +185,7 @@ class _WalletConnectSessionsScreenState
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               l10n.actionDisconnect,
-              style: const TextStyle(color: TibaneColors.error),
+              style: TextStyle(color: context.tibaneColors.error),
             ),
           ),
         ],
@@ -201,7 +201,7 @@ class _WalletConnectSessionsScreenState
     final bridge = _bridge;
     final notConfigured = walletConnectProjectId.isEmpty;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(
         title: const Text('WalletConnect'),
         actions: [
@@ -224,11 +224,11 @@ class _WalletConnectSessionsScreenState
                   body: context.l10n.wcSessionsNoProjectIdBody,
                 )
               else if (bridge == null)
-                const Center(
+                Center(
                   child: Padding(
                     padding: EdgeInsets.all(32),
                     child: CircularProgressIndicator(
-                      color: TibaneColors.orange,
+                      color: context.tibaneColors.orange,
                     ),
                   ),
                 )
@@ -246,7 +246,7 @@ class _WalletConnectSessionsScreenState
                     FilledButton.icon(
                       onPressed: _starting ? null : _start,
                       style: FilledButton.styleFrom(
-                        backgroundColor: TibaneColors.orange,
+                        backgroundColor: context.tibaneColors.orange,
                         foregroundColor: TibaneColors.black,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -276,7 +276,7 @@ class _WalletConnectSessionsScreenState
                       onPressed: _pasteAndPair,
                     ),
                   ),
-                  style: monoStyle(fontSize: 13),
+                  style: context.tibaneMono(fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -285,7 +285,7 @@ class _WalletConnectSessionsScreenState
                       child: FilledButton(
                         onPressed: _pairing ? null : _pair,
                         style: FilledButton.styleFrom(
-                          backgroundColor: TibaneColors.orange,
+                          backgroundColor: context.tibaneColors.orange,
                           foregroundColor: TibaneColors.black,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
@@ -302,18 +302,18 @@ class _WalletConnectSessionsScreenState
                   const SizedBox(height: 8),
                   Text(
                     _error!,
-                    style: const TextStyle(color: TibaneColors.error),
+                    style: TextStyle(color: context.tibaneColors.error),
                   ),
                 ],
                 const SizedBox(height: 20),
                 _SectionLabel(context.l10n.wcSessionsSessionsSection),
                 const SizedBox(height: 8),
                 if (_loading)
-                  const Center(
+                  Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: CircularProgressIndicator(
-                        color: TibaneColors.orange,
+                        color: context.tibaneColors.orange,
                       ),
                     ),
                   )
@@ -322,7 +322,7 @@ class _WalletConnectSessionsScreenState
                     padding: const EdgeInsets.all(20),
                     child: Text(
                       context.l10n.wcSessionsEmpty,
-                      style: const TextStyle(color: TibaneColors.textMuted),
+                      style: TextStyle(color: context.tibaneColors.textMuted),
                     ),
                   )
                 else
@@ -352,7 +352,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
-    style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+    style: context.tibaneMono(
+      fontSize: 10,
+      color: context.tibaneColors.textDim,
+    ),
   );
 }
 
@@ -369,7 +372,7 @@ class _Banner extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: TibaneColors.textMuted, size: 22),
+        Icon(icon, color: context.tibaneColors.textMuted, size: 22),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -377,15 +380,18 @@ class _Banner extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 body,
-                style: monoStyle(fontSize: 11, color: TibaneColors.textMuted),
+                style: context.tibaneMono(
+                  fontSize: 11,
+                  color: context.tibaneColors.textMuted,
+                ),
               ),
             ],
           ),
@@ -413,10 +419,14 @@ class _SessionRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: TibaneColors.orange.withValues(alpha: 0.1),
+              color: context.tibaneColors.orange.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.link, color: TibaneColors.orange, size: 16),
+            child: Icon(
+              Icons.link,
+              color: context.tibaneColors.orange,
+              size: 16,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -425,22 +435,25 @@ class _SessionRow extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: const TextStyle(
-                    color: TibaneColors.text,
+                  style: TextStyle(
+                    color: context.tibaneColors.text,
                     fontSize: 15,
                   ),
                 ),
                 if (url.isNotEmpty)
                   Text(
                     url,
-                    style: monoStyle(
+                    style: context.tibaneMono(
                       fontSize: 11,
-                      color: TibaneColors.textMuted,
+                      color: context.tibaneColors.textMuted,
                     ),
                   ),
                 Text(
                   'state: ${session.state}',
-                  style: monoStyle(fontSize: 10, color: TibaneColors.textDim),
+                  style: context.tibaneMono(
+                    fontSize: 10,
+                    color: context.tibaneColors.textDim,
+                  ),
                 ),
               ],
             ),
@@ -448,7 +461,7 @@ class _SessionRow extends StatelessWidget {
           IconButton(
             tooltip: context.l10n.actionDisconnect,
             icon: const Icon(Icons.close, size: 18),
-            color: TibaneColors.error,
+            color: context.tibaneColors.error,
             onPressed: onDisconnect,
           ),
         ],

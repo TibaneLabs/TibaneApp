@@ -6,6 +6,7 @@ import '../../../models/transaction_activity.dart';
 import '../../../services/balances_store.dart';
 import '../../../services/wallet_service.dart';
 import '../../../theme/tibane_theme.dart';
+import '../../../utils/asset_display.dart';
 import '../../../widgets/token_icon.dart';
 
 class ActivityTokenAmount extends StatelessWidget {
@@ -34,14 +35,23 @@ class ActivityTokenAmount extends StatelessWidget {
         holding?.symbol ??
         asset?.symbol ??
         (change.mint == wsolMint ? 'SOL' : shortenAddress(change.mint));
-    final amount = formatActivityAmount(
-      change.amount.abs(),
-      change.decimals,
-      maxDecimals: compact ? 4 : null,
-    );
+    final special = compact
+        ? formatSpecialAssetAmount(
+            change.amount.abs(),
+            change.decimals,
+            change.mint,
+          )
+        : null;
+    final amount =
+        special ??
+        formatActivityAmount(
+          change.amount.abs(),
+          change.decimals,
+          maxDecimals: compact ? 4 : null,
+        );
     final color = change.amount.isNegative
-        ? TibaneColors.error
-        : TibaneColors.cyan;
+        ? context.tibaneColors.error
+        : context.tibaneColors.cyan;
     return Row(
       mainAxisAlignment: compact
           ? MainAxisAlignment.end

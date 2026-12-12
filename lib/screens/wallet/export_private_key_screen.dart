@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:libwallet/libwallet.dart' show KeyDescription, WalletSecret;
+import 'package:libwallet/libwallet.dart' show KeyDescription;
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/app_lock_controller.dart';
-import '../../services/wallet/signing.dart';
+import '../../services/wallet/account_key_export.dart';
 import '../../services/wallet/unified_account.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
+import 'widgets/wallet_password_dialog.dart';
 
 class ExportPrivateKeyScreen extends StatefulWidget {
   const ExportPrivateKeyScreen({
@@ -31,7 +32,7 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
   bool _busy = false;
   bool _exporting = false;
   bool _authenticating = false;
-  WalletSecret? _secret;
+  ({String privateKey, String? format})? _secret;
   String? _error;
   int _request = 0;
 
@@ -82,20 +83,33 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
     });
     try {
       final backend = context.read<WalletService>().libwallet;
+      final selected = widget.account;
+      final accountId = selected.accountId;
+      if (accountId == null) return;
       final client = await backend.ensureClient();
-      final account = await client.accounts.get(widget.account.accountId!);
+      final account = await client.accounts.get(accountId);
       final wallet = await client.wallets.get(account.wallet);
-      if (account.wallet != widget.account.walletId ||
-          account.address != widget.account.address ||
-          account.index != 0 ||
-          account.pubkey != wallet.pubkey ||
-          !isSingleDeviceKeyWallet(wallet)) {
-        if (_canReveal(request)) {
-          setState(() => _error = l10n.privateKeyExportUnavailable);
-        }
+      if (!mounted || !_canReveal(request)) return;
+      final kind = accountKeyExportKind(selected, account, wallet);
+      if (kind == null) {
+        setState(() => _error = l10n.privateKeyExportUnavailable);
         return;
       }
-      if (!_canReveal(request)) return;
+      if (kind == AccountKeyExportKind.seed) {
+        final password = await showWalletPasswordDialog(context);
+        if (!_canReveal(request) || password == null) return;
+        setState(() => _exporting = true);
+        final secret = await backend.exportSeedAccountPrivateKey(
+          selected: selected,
+          password: password,
+        );
+        if (!_canReveal(request)) return;
+        setState(
+          () =>
+              _secret = (privateKey: secret.privateKey, format: secret.format),
+        );
+        return;
+      }
       var authorized = false;
       _authenticating = true;
       try {
@@ -129,7 +143,9 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
         keys: [KeyDescription(type: storeKey.type, key: key, id: storeKey.id)],
       );
       if (!_canReveal(request)) return;
-      setState(() => _secret = secret);
+      setState(
+        () => _secret = (privateKey: secret.privateKey!, format: secret.format),
+      );
     } catch (_) {
       // Never log native export errors: they may contain secret material.
       if (mounted && request == _request) {
@@ -167,7 +183,7 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.privateKeyExportTitle)),
       body: SafeArea(
         child: ListView(
@@ -182,18 +198,21 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
             const SizedBox(height: 6),
             Text(
               abbreviateAccountAddress(widget.account.address),
-              style: monoStyle(),
+              style: context.tibaneMono(),
             ),
             const SizedBox(height: 24),
-            const Icon(
+            Icon(
               Icons.warning_amber_rounded,
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               size: 36,
             ),
             const SizedBox(height: 12),
             Text(
               l10n.privateKeyExportDisclaimer,
-              style: const TextStyle(color: TibaneColors.orange, fontSize: 16),
+              style: TextStyle(
+                color: context.tibaneColors.orange,
+                fontSize: 16,
+              ),
             ),
             const SizedBox(height: 16),
             if (_secret == null) ...[
@@ -223,25 +242,25 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
               if (_secret!.format == 'scalar') ...[
                 Text(
                   l10n.privateKeyExportScalarWarning,
-                  style: const TextStyle(color: TibaneColors.orange),
+                  style: TextStyle(color: context.tibaneColors.orange),
                 ),
                 const SizedBox(height: 12),
               ],
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: TibaneColors.darker,
+                  color: context.tibaneColors.inset,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: TibaneColors.border),
+                  border: Border.all(color: context.tibaneColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // No selection menu: the dedicated copy action is explicit.
                     Text(
-                      _secret!.privateKey!,
+                      _secret!.privateKey,
                       key: const Key('exported-private-key'),
-                      style: monoStyle(fontSize: 15),
+                      style: context.tibaneMono(fontSize: 15),
                     ),
                     Align(
                       alignment: Alignment.centerRight,
@@ -258,7 +277,10 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: context.tibaneColors.error),
+              ),
             ],
           ],
         ),

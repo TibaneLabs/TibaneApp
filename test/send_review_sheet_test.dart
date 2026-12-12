@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,23 +8,30 @@ import 'package:tibaneapp/constants/solana_constants.dart';
 import 'package:tibaneapp/l10n/gen/app_localizations.dart';
 import 'package:tibaneapp/screens/wallet/send_screen.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
+import 'package:tibaneapp/widgets/token_icon.dart';
+import 'package:tibaneapp/widgets/token_picker_tile.dart';
 
 const _recipient = '9Geyod8NY1iizHWuyghULybsk4WzE3B3PdBToQQmWPXs';
 
-Network _network(NetworkType type, String symbol) => Network(
-  id: type.name,
-  type: type,
-  chainId: type.name,
-  name: type == NetworkType.solana ? 'Solana' : symbol,
-  rpc: '',
-  currencySymbol: symbol,
-  currencyDecimals: type == NetworkType.evm ? 18 : 9,
-  blockExplorer: '',
-  testNet: false,
-  priority: 0,
-  created: DateTime.utc(2026),
-  updated: DateTime.utc(2026),
-);
+Network _network(NetworkType type, String symbol, {bool testNet = false}) =>
+    Network(
+      id: type.name,
+      type: type,
+      chainId: switch (type) {
+        NetworkType.evm => '1',
+        NetworkType.solana => 'mainnet',
+        _ => type.name,
+      },
+      name: type == NetworkType.solana ? 'Solana' : symbol,
+      rpc: '',
+      currencySymbol: symbol,
+      currencyDecimals: type == NetworkType.evm ? 18 : 9,
+      blockExplorer: '',
+      testNet: testNet,
+      priority: 0,
+      created: DateTime.utc(2026),
+      updated: DateTime.utc(2026),
+    );
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -33,6 +42,9 @@ Future<void> _pump(
   String currency = 'SOL',
   String token = 'SOL',
   String? recipientName,
+  double? nativePriceUsd,
+  Future<double?>? nativeSpotQuote,
+  bool testNet = false,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -58,8 +70,10 @@ Future<void> _pump(
                 decimals: 9,
                 imageUrl: null,
                 iconMint: token == 'SOL' ? wsolMint : '',
-                net: _network(networkType, currency),
+                net: _network(networkType, currency, testNet: testNet),
                 sim: simulation,
+                nativePriceUsd: nativePriceUsd,
+                nativeSpotQuote: nativeSpotQuote,
               ),
             ),
             child: const Text('Open'),
@@ -74,6 +88,108 @@ Future<void> _pump(
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final (type, ticker, logo) in [
+    (NetworkType.solana, 'SOL', 'sol'),
+    (NetworkType.evm, 'ETH', 'ethereum'),
+    (NetworkType.bitcoin, 'BTC', 'bitcoin'),
+    (NetworkType.bitcoin, 'BCH', 'bitcoin-cash'),
+    (NetworkType.bitcoin, 'DOGE', 'dogecoin'),
+    (NetworkType.bitcoin, 'LTC', 'litecoin'),
+  ]) {
+    testWidgets('send review renders the bundled $ticker logo', (tester) async {
+      await _pump(
+        tester,
+        token: ticker,
+        currency: ticker,
+        networkType: type,
+        simulation: TransactionSimulation(chain: type.name, willRevert: false),
+      );
+      final smallLogo = find.byKey(const Key('send-review-network-logo'));
+      expect(
+        tester.widget<TokenIcon>(smallLogo).assetPath,
+        'assets/icons/$logo.png',
+      );
+      final clip = tester.widget<ClipRRect>(
+        find.descendant(of: smallLogo, matching: find.byType(ClipRRect)),
+      );
+      expect(clip.borderRadius, BorderRadius.circular(11));
+      expect(find.byType(VerifiedTokenBadge), findsOneWidget);
+    });
+  }
+
+  testWidgets('BTC fee shows a muted USD approximation underneath', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      token: 'BTC',
+      currency: 'BTC',
+      networkType: NetworkType.bitcoin,
+      nativePriceUsd: 100000,
+      simulation: TransactionSimulation(
+        chain: 'bitcoin',
+        willRevert: false,
+        fee: Amount(BigInt.from(846), 8),
+      ),
+    );
+    final native = find.byKey(const Key('send-review-network-fee'));
+    final usd = find.byKey(const Key('send-review-network-fee-usd'));
+    expect(tester.widget<Text>(native).data, '0.00000846 BTC');
+    final text = tester.widget<Text>(usd);
+    expect(text.data, '≈ \$0.85');
+    expect(text.style?.color, TibaneColors.textMuted);
+    expect(
+      tester.getTopLeft(usd).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(native).dy),
+    );
+    expect(
+      tester.getTopRight(usd).dx,
+      closeTo(tester.getTopRight(native).dx, .01),
+    );
+  });
+
+  testWidgets(
+    'a late SOL quote shows a sub-cent fee without rounding to zero',
+    (tester) async {
+      final quote = Completer<double?>();
+      await _pump(
+        tester,
+        token: 'USDC',
+        nativeSpotQuote: quote.future,
+        simulation: TransactionSimulation(
+          chain: 'solana',
+          willRevert: false,
+          fee: Amount(BigInt.from(5000), 9),
+        ),
+      );
+      expect(find.text('0.000005 SOL'), findsOneWidget);
+      expect(
+        find.byKey(const Key('send-review-network-fee-usd')),
+        findsNothing,
+      );
+      quote.complete(150);
+      await tester.pumpAndSettle();
+      expect(find.text('< \$0.01'), findsOneWidget);
+    },
+  );
+
+  testWidgets('does not display mainnet USD values for testnet fees', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      testNet: true,
+      nativePriceUsd: 150,
+      simulation: TransactionSimulation(
+        chain: 'solana',
+        willRevert: false,
+        fee: Amount(BigInt.from(5000), 9),
+      ),
+    );
+    expect(find.text('0.000005 SOL'), findsOneWidget);
+    expect(find.byKey(const Key('send-review-network-fee-usd')), findsNothing);
+  });
 
   testWidgets('hides token-account advisory but shows blocking warnings', (
     tester,
@@ -185,22 +301,25 @@ void main() {
     expect(find.text('0.000012345 SOL'), findsOneWidget);
   });
 
-  testWidgets('Bitcoin-family simulation fee uses its native currency', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      token: 'LTC',
-      currency: 'LTC',
-      networkType: NetworkType.bitcoin,
-      simulation: const TransactionSimulation(
-        chain: 'bitcoin',
-        willRevert: false,
-        bitcoinFee: 1234,
-      ),
-    );
-    expect(find.text('0.00001234 LTC'), findsOneWidget);
-  });
+  for (final currency in ['BTC', 'BCH', 'LTC', 'DOGE', 'ETH']) {
+    testWidgets('review shows the official fee in $currency', (tester) async {
+      final evm = currency == 'ETH';
+      await _pump(
+        tester,
+        token: evm ? 'USDC' : currency,
+        currency: currency,
+        networkType: evm ? NetworkType.evm : NetworkType.bitcoin,
+        simulation: TransactionSimulation.fromJson({
+          'chain': evm ? 'evm' : 'bitcoin',
+          'fee': {'v': evm ? '21000000000001' : '1234', 'e': evm ? 18 : 8},
+        }),
+      );
+      expect(
+        find.text(evm ? '0.000021000000000001 ETH' : '0.00001234 $currency'),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('missing fee is unavailable, not zero or a gas-unit amount', (
     tester,
@@ -210,6 +329,7 @@ void main() {
       token: 'ETH',
       currency: 'ETH',
       networkType: NetworkType.evm,
+      nativePriceUsd: 3000,
       simulation: const TransactionSimulation(
         chain: 'evm',
         willRevert: false,
@@ -219,6 +339,7 @@ void main() {
     expect(find.text('Unavailable'), findsOneWidget);
     expect(find.text('0 ETH'), findsNothing);
     expect(find.textContaining('21000'), findsNothing);
+    expect(find.byKey(const Key('send-review-network-fee-usd')), findsNothing);
   });
 
   testWidgets('resolved name remains visible without a recipient pill', (

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:libwallet/libwallet.dart' as lw;
@@ -28,6 +29,9 @@ lw.Network _network(String chain, String name, lw.NetworkType type) =>
     );
 
 String _address(String chain) => 'public-$chain-receive-address-for-testing';
+final _mainnetNotice = find.byKey(
+  const ValueKey('receive-ethereum-mainnet-notice'),
+);
 
 class _Accounts implements lw.AccountApi {
   _Accounts(this.network, this.requests);
@@ -118,6 +122,7 @@ Future<_Service> _pump(
   String language = 'en',
   Size size = const Size(393, 852),
   UnifiedAccount? account,
+  bool explicitAccount = false,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -147,7 +152,7 @@ Future<_Service> _pump(
         theme: TibaneTheme.darkTheme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const ReceiveScreen(),
+        home: ReceiveScreen(account: explicitAccount ? service.account : null),
       ),
     ),
   );
@@ -180,13 +185,27 @@ void main() {
   ];
 
   for (final network in networks) {
+    final mainnet =
+        network.type == lw.NetworkType.evm && network.chainId == '1';
+    final title = mainnet ? 'Ethereum Mainnet' : network.name;
     for (final language in ['en', 'pt', 'fr', 'ja']) {
       testWidgets('${network.name} title above its QR in $language', (
         tester,
       ) async {
         final service = await _pump(tester, network, language: language);
-        _expectTitleAboveQr(tester, network.name);
+        _expectTitleAboveQr(tester, title);
         expect(find.text(service.publicKey), findsWidgets);
+        final qr = tester.widget<QrImageView>(find.byType(QrImageView));
+        expect(qr.embeddedImage, isNull);
+        expect(_mainnetNotice, mainnet ? findsOneWidget : findsNothing);
+        if (mainnet) {
+          final notice = tester.widget<Text>(_mainnetNotice);
+          final l10n = AppLocalizations.of(tester.element(_mainnetNotice));
+          expect(notice.data, l10n.receiveEthereumMainnetNotice);
+          expect(notice.data, contains('Base'));
+          expect(notice.data, contains('Arbitrum'));
+          expect(notice.data, contains('BNB Smart Chain'));
+        }
         if (network.type == lw.NetworkType.bitcoin) {
           expect(service.backend.addressRequests, [network.id, network.id]);
         }
@@ -194,7 +213,12 @@ void main() {
     }
     testWidgets('${network.name} fits a compact screen', (tester) async {
       await _pump(tester, network, size: const Size(320, 568));
-      _expectTitleAboveQr(tester, network.name);
+      _expectTitleAboveQr(tester, title);
+      if (mainnet) {
+        await tester.ensureVisible(_mainnetNotice);
+        await tester.pumpAndSettle();
+        expect(_mainnetNotice.hitTestable(), findsOneWidget);
+      }
     });
   }
 
@@ -213,6 +237,42 @@ void main() {
     );
     _expectTitleAboveQr(tester, 'Solana');
   });
+
+  testWidgets(
+    'explicit Ethereum receive does not inherit the signing network',
+    (tester) async {
+      const account = UnifiedAccount(
+        backend: AccountBackend.inapp,
+        chain: 'ethereum',
+        address: '0x1111111111111111111111111111111111111111',
+        label: 'Derived Ethereum account',
+        accountId: 'account',
+        walletId: 'wallet',
+      );
+      await _pump(
+        tester,
+        _network('solana', 'Solana', lw.NetworkType.solana),
+        account: account,
+        explicitAccount: true,
+      );
+      _expectTitleAboveQr(tester, 'Ethereum Mainnet');
+      expect(_mainnetNotice, findsOneWidget);
+      final clipboard = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.tap(find.text(account.address));
+      await tester.pumpAndSettle();
+      expect(clipboard, [account.address]);
+    },
+  );
 
   testWidgets('uses the account chain when network metadata is unavailable', (
     tester,

@@ -12,6 +12,8 @@ import 'package:tibaneapp/services/wallet/libwallet_backend.dart';
 const _owner = '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf';
 const _recipient = '0x0000000000000000000000000000000000000002';
 const _contract = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const _phrase =
+    'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 // Chain-specific adapter regressions run by default against the native release
 // and a loopback RPC. They never authorize or broadcast transactions.
 
@@ -79,9 +81,22 @@ void main() {
         'eth_maxPriorityFeePerGas' => '0x3b9aca00',
         'eth_getCode' || 'eth_call' => '0x',
         'eth_estimateGas' => '0x5208',
+        'modchain_lookupTxoBIP32' => {'lastI': 0},
         'modchain_assets' => {
           'assets': [
-            {'asset': 'NATIVE', 'balance': '1.23456789'},
+            {
+              'asset': 'NATIVE',
+              'balance': '1.23456789',
+              'txo': [
+                {
+                  'txo': '${'11' * 32}:0',
+                  'amt': '1.23456789',
+                  'height': 100,
+                  'path': 'm/0/0',
+                  'script': 'p2pkh',
+                },
+              ],
+            },
           ],
         },
         'estimatesmartfee' => {'feerate': 0.00001, 'blocks': 6},
@@ -107,6 +122,7 @@ void main() {
       directory.path,
       library: DynamicLibrary.open(binary.path),
     );
+    expect(await InfoApi(transport).version(), libwalletPackageVersion);
     final networks = NetworkApi(transport);
     final network = (await networks.list(
       testNet: false,
@@ -142,6 +158,13 @@ void main() {
       );
       expect(simulation.chain, 'evm');
       expect(simulation.willRevert, false);
+      final fee = simulation.fee;
+      expect(fee?.exp, 18);
+      expect(
+        fee?.value,
+        BigInt.from(simulation.gasLimit!) * BigInt.parse(simulation.gasPrice!),
+      );
+      expect(fee!.value, greaterThan(BigInt.zero));
       final call =
           (requests.firstWhere((r) => r['method'] == 'eth_call')['params']
                       as List)
@@ -173,6 +196,8 @@ void main() {
       );
       expect(simulation.chain, 'evm');
       expect(simulation.willRevert, false);
+      expect(simulation.fee?.exp, 18);
+      expect(simulation.fee?.value, greaterThan(BigInt.zero));
       final call =
           (requests.firstWhere((r) => r['method'] == 'eth_call')['params']
                       as List)
@@ -230,7 +255,7 @@ void main() {
 
   for (final symbol in ['BTC', 'BCH', 'LTC', 'DOGE']) {
     test(
-      '$symbol native balance has eight decimals and ModChain history is available',
+      '$symbol uses LibWallet native balance and unsigned simulation fee',
       () async {
         final networks = NetworkApi(transport);
         final network = (await networks.list(
@@ -241,19 +266,28 @@ void main() {
           rpc: 'http://127.0.0.1:${server.port}',
         );
         await networks.setCurrent(network.id);
-        final address = switch (symbol) {
-          'BTC' => '1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH',
-          'BCH' => 'bitcoincash:qp63uahgrxged4z5jswyt5dn5v3lzsem6cy4spdc2h',
-          'LTC' => 'LVuDpNCSSj6pQ7t9Pv6d6sUkLKoqDEVUnJ',
-          _ => 'DFpN6QqF9Um3gKNaxN6tNcab1FArL9cZLE',
-        };
         final accounts = AccountApi(
           _LocalRpc(transport, 'http://127.0.0.1:${server.port}'),
         );
-        final account = await accounts.createView(
-          type: 'bitcoin',
-          address: address,
+        final key = KeyDescription.password('offline-test-fixture');
+        final wallet = await WalletApi(transport).importMnemonic(
+          name: 'Public fee preview fixture',
+          mnemonic: _phrase,
+          curve: 'secp256k1',
+          keys: [key],
         );
+        final account = await accounts.create(
+          name: 'Public fee preview fixture',
+          wallet: wallet.id,
+          type: 'bitcoin',
+          index: 0,
+          keys: [key.toJson()],
+        );
+        final formats = await accounts.addressFormats(
+          account.id,
+          network: network.id,
+        );
+        final address = formats.formats.first.address;
         final asset = await accounts.nativeAsset(
           account.id,
           network: network.id,
@@ -263,19 +297,22 @@ void main() {
         expect(asset.amount.value, BigInt.from(123456789));
         expect(network.txHistoryProvider, 'modchain');
         expect(requests.any((r) => r['method'] == 'modchain_assets'), true);
-        final simulation = await transactions.simulate(
-          UnsignedTransaction(
-            type: 'transfer',
-            from: account.id,
-            to: address,
-            amount: Amount(BigInt.from(10000), 8),
-            asset: 'bitcoin.${network.chainId}.NATIVE',
-          ),
+        final source = _Backend(_Client(transport, transactions), account.id);
+        addTearDown(source.dispose);
+        final simulation = await source.simulateSend(
+          to: address,
+          amount: Amount(BigInt.from(10000), 8),
+          asset: 'bitcoin.${network.chainId}.NATIVE',
         );
         printOnFailure(
-          'AUDIT_${symbol}_SIM ${jsonEncode({'chain': simulation.chain, 'revert': simulation.willRevert, 'fee': simulation.bitcoinFee, 'methods': requests.map((r) => r['method']).toList()})}',
+          'AUDIT_${symbol}_SIM ${jsonEncode({'chain': simulation.chain, 'revert': simulation.willRevert, 'reason': simulation.revertReason, 'fee': simulation.bitcoinFee, 'methods': requests.map((r) => r['method']).toList()})}',
         );
         expect(simulation.chain, 'bitcoin');
+        expect(simulation.willRevert, isFalse);
+        expect(simulation.fee?.exp, 8);
+        expect(simulation.bitcoinFee, greaterThan(0));
+        expect(simulation.fee?.value, BigInt.from(simulation.bitcoinFee!));
+        expect(requests.any((r) => r['method'] == 'sendrawtransaction'), false);
       },
     );
   }

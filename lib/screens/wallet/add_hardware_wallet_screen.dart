@@ -17,7 +17,9 @@ import 'widgets/ledger_connect_sheet.dart';
 /// watch-only accounts; signing goes to the device. Pops true once the new
 /// wallet's account is current.
 class AddHardwareWalletScreen extends StatefulWidget {
-  const AddHardwareWalletScreen({super.key});
+  const AddHardwareWalletScreen({super.key, this.initialKind});
+
+  final HardwareKind? initialKind;
 
   @override
   State<AddHardwareWalletScreen> createState() =>
@@ -30,6 +32,12 @@ class _AddHardwareWalletScreenState extends State<AddHardwareWalletScreen> {
   String? _progress;
   String? _error;
   final Set<String> _ledgerApps = {'Solana', 'Ethereum', 'Bitcoin'};
+
+  @override
+  void initState() {
+    super.initState();
+    _kind = widget.initialKind;
+  }
 
   WalletService get _wallet => context.read<WalletService>();
 

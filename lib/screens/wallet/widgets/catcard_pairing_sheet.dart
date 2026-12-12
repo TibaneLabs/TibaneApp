@@ -36,7 +36,7 @@ class _PairingSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.usb, color: TibaneColors.text),
+                Icon(Icons.usb, color: context.tibaneColors.text),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

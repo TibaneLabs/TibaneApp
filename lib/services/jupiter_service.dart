@@ -92,6 +92,7 @@ class SwapQuote {
   final double? inUsdValue;
   final double? outUsdValue;
   final bool gasless;
+  final int? networkFeeLamports;
   final String requestId;
   final String transaction; // base64-encoded unsigned transaction
 
@@ -103,9 +104,29 @@ class SwapQuote {
     this.inUsdValue,
     this.outUsdValue,
     required this.gasless,
+    this.networkFeeLamports,
     required this.requestId,
     required this.transaction,
   });
+
+  static int? networkFeeForOrder(Map<String, dynamic> order, String taker) {
+    var total = 0;
+    for (final kind in ['signature', 'prioritization']) {
+      final fee = order['${kind}FeeLamports'];
+      if (fee is! int || fee < 0) return null;
+      if (fee == 0) continue;
+      final payer = order['${kind}FeePayer'];
+      if (payer == null) {
+        if (order['gasless'] == true) return null;
+        total += fee;
+      } else if (payer is! String || payer.isEmpty) {
+        return null;
+      } else if (payer == taker) {
+        total += fee;
+      }
+    }
+    return total;
+  }
 }
 
 class JupiterService {
@@ -125,6 +146,32 @@ class JupiterService {
     String walletAddress, {
     String? excludeMint,
     bool reserveSolForFees = true,
+  }) => _fetchHoldings(
+    walletAddress,
+    excludeMint: excludeMint,
+    reserveSolForFees: reserveSolForFees,
+  );
+
+  Future<List<TokenHolding>> fetchPortfolioHoldings(
+    String walletAddress,
+    String nativeMint, {
+    void Function(BigInt)? onNativeBalance,
+    void Function(List<TokenHolding>)? onTokenBalances,
+  }) => _fetchHoldings(
+    walletAddress,
+    reserveSolForFees: false,
+    nativeMint: nativeMint,
+    onNativeBalance: onNativeBalance,
+    onTokenBalances: onTokenBalances,
+  );
+
+  Future<List<TokenHolding>> _fetchHoldings(
+    String walletAddress, {
+    String? excludeMint,
+    required bool reserveSolForFees,
+    String? nativeMint,
+    void Function(BigInt)? onNativeBalance,
+    void Function(List<TokenHolding>)? onTokenBalances,
   }) async {
     final rpc = RpcService();
     try {
@@ -132,7 +179,10 @@ class JupiterService {
       final results = await Future.wait([
         rpc.getTokenAccountsByOwner(walletAddress),
         rpc.getTokenAccountsByOwner(walletAddress, token2022: true),
-        rpc.getBalance(walletAddress),
+        rpc.getBalance(walletAddress).then((balance) {
+          onNativeBalance?.call(balance);
+          return balance;
+        }),
       ]);
 
       final splAccounts = results[0] as List<TokenAccount>;
@@ -143,16 +193,41 @@ class JupiterService {
       final raw =
           <({String mint, BigInt balance, int decimals, double uiBalance})>[];
 
+      final byMint = <String, ({BigInt balance, int decimals})>{};
       for (final acc in [...splAccounts, ...t22Accounts]) {
         if (acc.amount <= BigInt.zero) continue;
         if (acc.mint == excludeMint) continue;
-        final divisor = BigInt.from(10).pow(acc.decimals);
-        raw.add((
-          mint: acc.mint,
-          balance: acc.amount,
+        final previous = byMint[acc.mint];
+        if (previous != null && previous.decimals != acc.decimals) continue;
+        byMint[acc.mint] = (
+          balance: (previous?.balance ?? BigInt.zero) + acc.amount,
           decimals: acc.decimals,
-          uiBalance: acc.amount.toDouble() / divisor.toDouble(),
+        );
+      }
+      for (final entry in byMint.entries) {
+        final units = entry.value;
+        final divisor = BigInt.from(10).pow(units.decimals);
+        raw.add((
+          mint: entry.key,
+          balance: units.balance,
+          decimals: units.decimals,
+          uiBalance: units.balance.toDouble() / divisor.toDouble(),
         ));
+      }
+      if (onTokenBalances != null && raw.isNotEmpty) {
+        final common = {for (final token in commonTokens) token.mint: token};
+        onTokenBalances([
+          for (final r in raw)
+            TokenHolding(
+              mint: r.mint,
+              symbol: common[r.mint]?.symbol ?? shortenAddress(r.mint),
+              name: common[r.mint]?.name ?? r.mint,
+              imageUrl: common[r.mint]?.imageUrl,
+              balance: r.balance,
+              decimals: r.decimals,
+              uiBalance: r.uiBalance,
+            ),
+        ]);
       }
 
       // Add native SOL (reserve ~0.01 for fees)
@@ -161,10 +236,10 @@ class JupiterService {
                 ? solBalance - BigInt.from(10000000)
                 : BigInt.zero)
           : solBalance;
-      if (excludeMint != wsolMint &&
+      if (excludeMint != (nativeMint ?? wsolMint) &&
           (usableSol > BigInt.zero || !reserveSolForFees)) {
         raw.add((
-          mint: wsolMint,
+          mint: nativeMint ?? wsolMint,
           balance: usableSol,
           decimals: 9,
           uiBalance: usableSol.toDouble() / 1e9,
@@ -174,10 +249,21 @@ class JupiterService {
       if (raw.isEmpty) return [];
 
       // Fetch metadata and prices in parallel
-      final mints = raw.map((r) => r.mint).toList();
+      final mints = raw
+          .map((r) => r.mint == nativeMint ? wsolMint : r.mint)
+          .toSet()
+          .toList();
       final metaFuture = _fetchTokenMetadata(mints, rpc);
       final priceFuture = fetchTokenPriceQuotes(mints);
-      final results2 = await Future.wait([metaFuture, priceFuture]);
+      const enrichmentTimeout = Duration(seconds: 4);
+      final results2 = await Future.wait(
+        nativeMint == null
+            ? [metaFuture, priceFuture]
+            : [
+                metaFuture.timeout(enrichmentTimeout, onTimeout: () => {}),
+                priceFuture.timeout(enrichmentTimeout, onTimeout: () => {}),
+              ],
+      );
 
       final metaMap =
           results2[0]
@@ -186,8 +272,9 @@ class JupiterService {
 
       final holdings = <TokenHolding>[];
       for (final r in raw) {
-        final meta = metaMap[r.mint];
-        final quote = priceMap[r.mint];
+        final lookupMint = r.mint == nativeMint ? wsolMint : r.mint;
+        final meta = metaMap[lookupMint];
+        final quote = priceMap[lookupMint];
         final valueUsd = quote != null ? r.uiBalance * quote.priceUsd : null;
 
         holdings.add(
@@ -351,6 +438,7 @@ class JupiterService {
           ? (data['outUsdValue'] as num).toDouble()
           : null,
       gasless: data['gasless'] == true,
+      networkFeeLamports: SwapQuote.networkFeeForOrder(data, taker),
       requestId: data['requestId'] as String,
       transaction: data['transaction'] as String,
     );

@@ -21,7 +21,7 @@ Future<UnifiedAccount?> showSendAccountPicker(
   return showModalBottomSheet<UnifiedAccount>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: TibaneColors.card,
+    backgroundColor: context.tibaneColors.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
     ),
@@ -123,7 +123,7 @@ class SendAccountPicker extends StatelessWidget {
       attachedWalletParents: attachedWalletParents,
       walletGroups: walletGroups,
     );
-    final external = recipients.where((account) => account.isMwa).toList();
+    final external = recipients.where((account) => account.isExternal).toList();
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,7 +142,7 @@ class SendAccountPicker extends StatelessWidget {
                       ),
                       Text(
                         network.name,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                       ),
                     ],
                   ),
@@ -163,7 +163,7 @@ class SendAccountPicker extends StatelessWidget {
                       child: Text(
                         l10n.sendNoAccountsForNetwork(network.name),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: TibaneColors.textMuted),
+                        style: TextStyle(color: context.tibaneColors.textMuted),
                       ),
                     ),
                   )
@@ -201,10 +201,9 @@ class _GroupHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
     child: Text(
       name,
-      style: monoStyle(
-        fontSize: 16,
-        color: TibaneColors.text,
-      ).copyWith(fontWeight: FontWeight.w700),
+      style: context
+          .tibaneMono(fontSize: 16, color: context.tibaneColors.text)
+          .copyWith(fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -220,13 +219,13 @@ class _RecipientTile extends StatelessWidget {
       isBitcoinFamilyChain(account.chain)
           ? Icons.currency_bitcoin
           : Icons.account_balance_wallet_outlined,
-      color: TibaneColors.orange,
+      color: context.tibaneColors.orange,
       size: 22,
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: TibaneColors.darker,
+        color: context.tibaneColors.inset,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           key: ValueKey('send-recipient-${account.id}'),
@@ -241,10 +240,12 @@ class _RecipientTile extends StatelessWidget {
                   height: 36,
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: TibaneColors.orange.withValues(alpha: 0.10),
+                    color: context.tibaneColors.orange.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: TibaneColors.orange.withValues(alpha: 0.24),
+                      color: context.tibaneColors.orange.withValues(
+                        alpha: 0.24,
+                      ),
                     ),
                   ),
                   child: asset == null
@@ -267,10 +268,10 @@ class _RecipientTile extends StatelessWidget {
                             : account.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17.25,
                           fontWeight: FontWeight.w600,
-                          color: TibaneColors.text,
+                          color: context.tibaneColors.text,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -278,18 +279,20 @@ class _RecipientTile extends StatelessWidget {
                         abbreviateAccountAddress(account.address),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: monoStyle(
-                          fontSize: 12.65,
-                          color: TibaneColors.textMuted,
-                        ).copyWith(fontWeight: FontWeight.w600),
+                        style: context
+                            .tibaneMono(
+                              fontSize: 12.65,
+                              color: context.tibaneColors.textMuted,
+                            )
+                            .copyWith(fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(
+                Icon(
                   Icons.chevron_right,
-                  color: TibaneColors.textMuted,
+                  color: context.tibaneColors.textMuted,
                   size: 20,
                 ),
               ],

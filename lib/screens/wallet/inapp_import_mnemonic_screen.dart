@@ -7,11 +7,13 @@ import '../../services/wallet_service.dart';
 import '../../services/wallet/libwallet_backend.dart'
     show PrivateKeyAccountExistsException;
 import '../../services/wallet/logical_wallet.dart';
+import '../../services/wallet/mnemonic_import_failure.dart';
 import '../../services/wallet/unified_account.dart' show chainLabel;
 import '../../theme/tibane_theme.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../utils/context_extensions.dart';
+import '../../widgets/wallet_error_display.dart';
 
 /// Import recovery words as a normal single-key wallet, protected by a local
 /// password. Imported wallets are never promoted to MPC.
@@ -30,12 +32,14 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
   final _wordCtrls = List.generate(24, (_) => TextEditingController());
   final _wordFocus = List.generate(24, (_) => FocusNode());
   int _wordCount = 12;
+  final _nameCtrl = TextEditingController();
   final _passphraseCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
   final _pwCtrl2 = TextEditingController();
 
   _Step _step = _Step.input;
   String? _error;
+  MnemonicImportFailure? _failure;
   bool _busy = false;
   bool _openingWallet = false;
   bool _activated = false;
@@ -50,6 +54,7 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
     for (final focus in _wordFocus) {
       focus.dispose();
     }
+    _nameCtrl.dispose();
     _passphraseCtrl.dispose();
     _pwCtrl.dispose();
     _pwCtrl2.dispose();
@@ -143,11 +148,14 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
   }
 
   Future<void> _runImport() async {
-    // Persisted display name; the user can rename the wallet later.
-    final name = context.l10n.mnemonicImportedName;
+    final enteredName = _nameCtrl.text.trim();
+    final name = enteredName.isEmpty
+        ? context.l10n.mnemonicImportedName
+        : enteredName;
     setState(() {
       _step = _Step.importing;
       _error = null;
+      _failure = null;
       _busy = true;
     });
     try {
@@ -171,19 +179,46 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
       });
       await _openWallet(finish: false);
     } catch (e) {
-      logError(
-        '[InAppImportMnemonic._runImport] import failed: ${e.runtimeType}',
-      );
       if (!mounted) return;
+      final failure = e is PrivateKeyAccountExistsException
+          ? MnemonicImportFailure(
+              stage: MnemonicImportStage.createAccount,
+              issue: MnemonicImportIssue.duplicate,
+            )
+          : MnemonicImportFailure.from(e);
+      _pwCtrl.clear();
+      _pwCtrl2.clear();
       setState(() {
         _busy = false;
-        _error = e is PrivateKeyAccountExistsException
-            ? context.l10n.privateKeyAlreadyImportedBody
-            : walletErrorMessageForContext(context, e);
         _step = _Step.error;
       });
+      _showFailure(failure);
     }
   }
+
+  void _showFailure(MnemonicImportFailure failure) {
+    logError('[InAppImportMnemonic] ${failure.diagnostic}');
+    setState(() {
+      _failure = failure;
+      _error = failure.localizedMessage(context.l10n);
+    });
+  }
+
+  Widget _detailsButton(MnemonicImportFailure failure) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton.icon(
+      key: const Key('mnemonic-error-details'),
+      onPressed: () => showWalletErrorDetails(
+        context,
+        WalletError(
+          message: failure.localizedMessage(context.l10n),
+          raw: failure.diagnostic,
+        ),
+      ),
+      icon: const Icon(Icons.info_outline, size: 18),
+      label: Text(context.l10n.walletErrorDetails),
+    ),
+  );
 
   Future<void> _openWallet({bool finish = true}) async {
     if (_openingWallet || _result == null) return;
@@ -195,6 +230,7 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _failure = null;
     });
     try {
       final opened = await context.read<WalletService>().activateWalletGroup(
@@ -202,13 +238,22 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
       );
       if (!mounted) return;
       if (!opened) {
-        setState(() => _error = context.l10n.mnemonicOpenFailed);
+        _showFailure(
+          MnemonicImportFailure(stage: MnemonicImportStage.openWallet),
+        );
         return;
       }
       _activated = true;
       if (finish) Navigator.of(context).pop(true);
-    } catch (_) {
-      if (mounted) setState(() => _error = context.l10n.mnemonicOpenFailed);
+    } catch (error) {
+      if (mounted) {
+        _showFailure(
+          MnemonicImportFailure.from(
+            error,
+            stage: MnemonicImportStage.openWallet,
+          ),
+        );
+      }
     } finally {
       _openingWallet = false;
       if (mounted) setState(() => _busy = false);
@@ -227,7 +272,7 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: TibaneColors.black,
+        backgroundColor: context.tibaneColors.background,
         appBar: AppBar(
           title: Text(
             _step == _Step.password
@@ -262,7 +307,7 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
       children: [
         Text(
           l10n.mnemonicInputHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 20),
         DropdownButtonFormField<int>(
@@ -313,7 +358,7 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
                     textInputAction: index == _wordCount - 1
                         ? TextInputAction.done
                         : TextInputAction.next,
-                    style: monoStyle(fontSize: 14),
+                    style: context.tibaneMono(fontSize: 14),
                     decoration: InputDecoration(
                       labelText: l10n.mnemonicWord(index + 1),
                       contentPadding: const EdgeInsets.symmetric(
@@ -338,14 +383,14 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
         const SizedBox(height: 20),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         FilledButton(
           key: const Key('mnemonic-confirm-words'),
           onPressed: _confirmWords,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -362,9 +407,22 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
     final l10n = context.l10n;
     return ListView(
       children: [
+        TextField(
+          key: const Key('mnemonic-wallet-name'),
+          controller: _nameCtrl,
+          maxLength: 64,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: l10n.labelWalletName,
+            hintText: l10n.mnemonicImportedName,
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 20),
         Text(
           l10n.mnemonicPasswordHint,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 16),
         TextField(
@@ -394,7 +452,7 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
           children: [
             Text(
               l10n.mnemonicExtraPasswordHint,
-              style: const TextStyle(color: TibaneColors.textMuted),
+              style: TextStyle(color: context.tibaneColors.textMuted),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -411,14 +469,14 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
         ],
         const SizedBox(height: 24),
         FilledButton(
           key: const Key('mnemonic-confirm-password-step'),
           onPressed: _continuePassword,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -437,11 +495,11 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(
+          SizedBox(
             width: 56,
             height: 56,
             child: CircularProgressIndicator(
-              color: TibaneColors.orange,
+              color: context.tibaneColors.orange,
               strokeWidth: 3,
             ),
           ),
@@ -463,7 +521,11 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
       children: [
         Row(
           children: [
-            const Icon(Icons.check_circle, color: TibaneColors.cyan, size: 28),
+            Icon(
+              Icons.check_circle,
+              color: context.tibaneColors.cyan,
+              size: 28,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -477,21 +539,21 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
         const SizedBox(height: 12),
         Text(
           l10n.mnemonicDoneBody,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+          style: TextStyle(color: context.tibaneColors.textMuted, height: 1.4),
         ),
         const SizedBox(height: 16),
         if (w != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: TibaneColors.darker,
+              color: context.tibaneColors.inset,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.shield_outlined,
-                  color: TibaneColors.orange,
+                  color: context.tibaneColors.orange,
                   size: 18,
                 ),
                 const SizedBox(width: 10),
@@ -502,13 +564,13 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
                     children: [
                       Text(
                         w.displayName(''),
-                        style: const TextStyle(color: TibaneColors.text),
+                        style: TextStyle(color: context.tibaneColors.text),
                       ),
                       Text(
                         w.chains.map(chainLabel).join(' / '),
-                        style: monoStyle(
+                        style: context.tibaneMono(
                           fontSize: 11,
-                          color: TibaneColors.textMuted,
+                          color: context.tibaneColors.textMuted,
                         ),
                       ),
                     ],
@@ -519,14 +581,15 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
           ),
         const SizedBox(height: 20),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: TibaneColors.error)),
+          Text(_error!, style: TextStyle(color: context.tibaneColors.error)),
+          if (_failure case final failure?) _detailsButton(failure),
           const SizedBox(height: 12),
         ],
         FilledButton(
           key: const Key('mnemonic-open-wallet'),
           onPressed: _busy ? null : _openWallet,
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
@@ -546,17 +609,17 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
       children: [
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline,
-              color: TibaneColors.error,
+              color: context.tibaneColors.error,
               size: 24,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 l10n.mnemonicImportFailed,
-                style: const TextStyle(
-                  color: TibaneColors.text,
+                style: TextStyle(
+                  color: context.tibaneColors.text,
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),
@@ -565,18 +628,28 @@ class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        SelectableText(
-          _error ?? l10n.sendUnknownError,
-          style: const TextStyle(color: TibaneColors.textMuted, height: 1.4),
+        Expanded(
+          child: ListView(
+            children: [
+              Text(
+                _error ?? l10n.sendUnknownError,
+                style: TextStyle(
+                  color: context.tibaneColors.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              if (_failure case final failure?) _detailsButton(failure),
+            ],
+          ),
         ),
-        const Spacer(),
         FilledButton(
           onPressed: () => setState(() {
             _step = _Step.input;
             _error = null;
+            _failure = null;
           }),
           style: FilledButton.styleFrom(
-            backgroundColor: TibaneColors.orange,
+            backgroundColor: context.tibaneColors.orange,
             foregroundColor: TibaneColors.black,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),

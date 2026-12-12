@@ -39,7 +39,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: TibaneColors.black,
+      backgroundColor: context.tibaneColors.background,
       appBar: AppBar(title: Text(l10n.browserTitle)),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -90,8 +90,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
                             l10n.browserSettingsUkNotice,
-                            style: const TextStyle(
-                              color: TibaneColors.textMuted,
+                            style: TextStyle(
+                              color: context.tibaneColors.textMuted,
                               fontSize: 12,
                             ),
                           ),
@@ -105,11 +105,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
               const SizedBox(height: 8),
               if (prefs.favorites.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 8,
+                  ),
                   child: Text(
                     l10n.browserSettingsNoFavorites,
-                    style: const TextStyle(
-                      color: TibaneColors.textMuted,
+                    style: TextStyle(
+                      color: context.tibaneColors.textMuted,
                       fontSize: 13,
                     ),
                   ),
@@ -120,14 +123,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     children: [
                       for (var i = 0; i < prefs.favorites.length; i++) ...[
                         if (i > 0)
-                          const Divider(
-                            color: TibaneColors.dark,
+                          Divider(
+                            color: context.tibaneColors.navigation,
                             height: 1,
                           ),
                         _FavoriteRow(
                           favorite: prefs.favorites[i],
-                          onRemove: () => prefs
-                              .removeFavoriteByUrl(prefs.favorites[i].url),
+                          onRemove: () =>
+                              prefs.removeFavoriteByUrl(prefs.favorites[i].url),
                         ),
                       ],
                     ],
@@ -153,7 +156,7 @@ class _FavoriteRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
-          const Icon(Icons.star, size: 18, color: TibaneColors.orange),
+          Icon(Icons.star, size: 18, color: context.tibaneColors.orange),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -174,8 +177,8 @@ class _FavoriteRow extends StatelessWidget {
                   favorite.url,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: TibaneColors.textMuted,
+                  style: TextStyle(
+                    color: context.tibaneColors.textMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -186,7 +189,7 @@ class _FavoriteRow extends StatelessWidget {
             tooltip: context.l10n.actionRemove,
             icon: const Icon(Icons.close, size: 18),
             onPressed: onRemove,
-            color: TibaneColors.textDim,
+            color: context.tibaneColors.textDim,
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -205,8 +208,8 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
-          color: TibaneColors.textMuted,
+        style: TextStyle(
+          color: context.tibaneColors.textMuted,
           fontSize: 11,
           letterSpacing: 1.2,
           fontWeight: FontWeight.w600,

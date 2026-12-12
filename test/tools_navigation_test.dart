@@ -178,22 +178,23 @@ void main() {
     }
   }
 
-  testWidgets('regional gate hides Stake and Bulk Sell without hiding cleanup', (
-    tester,
-  ) async {
-    final region = _Compliance()..uk = true;
-    await _pump(tester, _Wallet(), compliance: region);
-    expect(find.byKey(const Key('tools-stake')), findsNothing);
-    expect(find.byKey(const Key('tools-incinerator')), findsOneWidget);
-    expect(find.byKey(const Key('tools-bulk-sell')), findsNothing);
-    expect(find.byKey(const Key('tools-search')), findsNothing);
-    expect((ChiefStakerApi.testInstance as _Pools).loads, 0);
-    region.setRegion(false);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('tools-stake')), findsOneWidget);
-    expect(find.byKey(const Key('tools-bulk-sell')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'regional gate hides Stake and Bulk Sell without hiding cleanup',
+    (tester) async {
+      final region = _Compliance()..uk = true;
+      await _pump(tester, _Wallet(), compliance: region);
+      expect(find.byKey(const Key('tools-stake')), findsNothing);
+      expect(find.byKey(const Key('tools-incinerator')), findsOneWidget);
+      expect(find.byKey(const Key('tools-bulk-sell')), findsNothing);
+      expect(find.byKey(const Key('tools-search')), findsNothing);
+      expect((ChiefStakerApi.testInstance as _Pools).loads, 0);
+      region.setRegion(false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tools-stake')), findsOneWidget);
+      expect(find.byKey(const Key('tools-bulk-sell')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final (key, screen) in [
     ('tools-stake', StakingPoolsScreen),
