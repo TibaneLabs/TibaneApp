@@ -105,16 +105,18 @@ The remaining WSB variants apply to browser wallets in Coinspect's classificatio
 
 ## Regression evidence
 
-Flutter 3.47.9 on Linux, using the locked dependencies of [build 96][app]. **313 tests passed across 26 files.** An expanded run and a machine-readable rerun produced the same result. Each test is counted once. The totals include localized and layout variants, so they cannot be converted into a percentage of Coinspect coverage.
+Flutter 3.47.9 on Linux, using the locked dependencies of [build 96][app]. **325 tests passed across 27 files.** The initial selection of 313 tests was extended with [12 approval-sheet tests](../test/browser_approval_sheets_test.dart). The final run includes all 325. The totals include localized and layout variants, so they cannot be converted into a percentage of Coinspect coverage.
+
+The new tests cover English, French, Japanese and Portuguese. For WSC 2.1 they check the displayed site and account and the result of declining a connection. For WSC 4.11 they check that the typed message domain and signed content appear under their respective headings. For WSC 4.10 they check recipient, amount, fee and the disabled approval button for a simulated transaction predicted to fail. These are widget results with fixture data. Choosing the sign button in the test returns the dialog decision without signing a message.
 
 | Group | Files | Tests passed |
 | --- | ---: | ---: |
 | App lock, device authentication and storage | 8 | 78 |
 | Seed creation, key export and signing prompts | 4 | 111 |
 | Backup and recovery | 4 | 48 |
-| Web origins, request routing and site management | 4 | 10 |
+| Web origins, approval sheets, request routing and site management | 5 | 22 |
 | Send review, construction and history | 6 | 66 |
-| **Total** | **26** | **313** |
+| **Total** | **27** | **325** |
 
 The tests include simulated platform calls and fixture data. They establish the tested Dart and Flutter behavior only. No live-wallet interactions or Coinspect benchmark runs were performed. The earlier full Linux suite for build 96 had one unrelated icon snapshot mismatch, also reproduced on unmodified build 95.
 
@@ -144,6 +146,7 @@ flutter test --no-pub --reporter expanded \
   test/web3_document_session_test.dart \
   test/web3_request_coordinator_test.dart \
   test/connected_dapps_test.dart \
+  test/browser_approval_sheets_test.dart \
   test/send_review_sheet_test.dart \
   test/send_simulation_test.dart \
   test/send_transaction_test.dart \
