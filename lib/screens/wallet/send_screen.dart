@@ -7,6 +7,7 @@ import 'package:libwallet/libwallet.dart'
         Asset,
         Network,
         NetworkType,
+        RecipientCheck,
         TransactionSimulation,
         MaxSendableResult;
 import 'package:provider/provider.dart';
@@ -33,6 +34,7 @@ import '../../widgets/tx_success.dart';
 import '../../widgets/wallet_error_display.dart';
 import 'widgets/authorize_and_sign.dart';
 import 'widgets/send_account_picker.dart';
+import 'widgets/send_recipient_status.dart';
 import '../../utils/amount.dart';
 import '../../utils/asset_display.dart';
 import '../../utils/log.dart';
@@ -877,9 +879,13 @@ class _SendScreenState extends State<SendScreen> {
     final receiptNetwork = _net;
     final receiptSymbol = _symbol;
     final networkId = _net?.id;
+    final addr = _recipientAddressForValidation();
     bool isCurrent() =>
         mounted &&
         sourceContext == _sendContext &&
+        sourceId == wallet.libwallet.accountId &&
+        networkId == _net?.id &&
+        addr == _recipientAddressForValidation() &&
         formContext == _planContext &&
         typedAmount == _amountCtrl.text;
     final activeFamily = _activeFamily(wallet);
@@ -889,10 +895,6 @@ class _SendScreenState extends State<SendScreen> {
       return;
     }
     final typed = _addrCtrl.text.trim();
-    // If the user typed a name that resolved, use the resolved address.
-    final addr = (typed == _resolvedName && _resolvedAddress != null)
-        ? _resolvedAddress!
-        : typed;
     // Reject anything that isn't a recognizable address for a supported chain.
     // (Replaces a `length < 32` heuristic that false-rejected short legacy
     // Bitcoin P2PKH addresses.) The server's validate is the authoritative
@@ -934,6 +936,21 @@ class _SendScreenState extends State<SendScreen> {
       });
       return;
     }
+    // This lookup uses the same resolved payee as the simulation. It is
+    // local to libwallet and does not disclose the destination to a service.
+    RecipientCheck? recipient;
+    if (isCurrent()) {
+      try {
+        final client = await wallet.libwallet.ensureClient();
+        recipient = await client.recipients.check(
+          addr,
+          account: sourceId,
+          network: networkId,
+        );
+      } catch (_) {
+        // The sheet reports unavailable history and keeps simulation warnings.
+      }
+    }
     if (!isCurrent()) {
       if (mounted) setState(() => _sending = false);
       return;
@@ -943,7 +960,13 @@ class _SendScreenState extends State<SendScreen> {
     final recipientName = (typed == _resolvedName && _resolvedAddress != null)
         ? _resolvedName
         : null;
-    final approved = await _showReviewSheet(addr, amount, sim, recipientName);
+    final approved = await _showReviewSheet(
+      addr,
+      amount,
+      sim,
+      recipientName,
+      recipient,
+    );
     if (approved != true || !mounted || !isCurrent()) return;
 
     // Authorize the spend via the per-transaction sign sheet. In-app wallets
@@ -1022,6 +1045,7 @@ class _SendScreenState extends State<SendScreen> {
     Amount amount,
     TransactionSimulation sim,
     String? recipientName,
+    RecipientCheck? recipient,
   ) {
     final wallet = context.read<WalletService>();
     final activeFamily = _activeFamily(wallet);
@@ -1036,6 +1060,11 @@ class _SendScreenState extends State<SendScreen> {
                 _ => null,
               });
     final fee = sim.fee;
+    final amountPrice = _mint == null
+        ? price
+        : _selectedPriceUsd(
+            isSolana ? context.read<BalancesStore>().holdings : _holdings,
+          );
     final spotQuote =
         price == null &&
             network != null &&
@@ -1055,7 +1084,9 @@ class _SendScreenState extends State<SendScreen> {
       builder: (ctx) => SendReviewSheet(
         to: to,
         recipientName: recipientName,
+        recipient: recipient,
         amountUi: amount.toDouble(),
+        amountPriceUsd: amountPrice,
         exactAmount: formatExactTokenAmount(amount.value, amount.exp),
         symbol: _symbol,
         decimals: _decimals,
@@ -1125,10 +1156,12 @@ class _SendScreenState extends State<SendScreen> {
     // getAssets-derived rows loaded locally in _loadHoldings.
     final holdings = isSolana ? store.holdings : _holdings;
     final selectedBalance = _selectedBalance(wallet, holdings);
-    final price = _selectedPriceUsd(holdings);
+    final price = _net?.testNet == true
+        ? null
+        : _positivePrice(_selectedPriceUsd(holdings));
     final amountUi = parseAmount(_amountCtrl.text);
-    final usdValue = (price != null && amountUi != null && amountUi > 0)
-        ? amountUi * price
+    final usdValue = (price != null && amountUi != null)
+        ? _positivePrice(amountUi * price)
         : null;
     return Scaffold(
       backgroundColor: context.tibaneColors.background,
@@ -1352,7 +1385,9 @@ class SendReviewSheet extends StatelessWidget {
 
   /// Resolved .sol / .eth name shown above its destination address.
   final String? recipientName;
+  final RecipientCheck? recipient;
   final double amountUi;
+  final double? amountPriceUsd;
   final String symbol;
   final int decimals;
 
@@ -1376,7 +1411,9 @@ class SendReviewSheet extends StatelessWidget {
     this.exactAmount,
     required this.to,
     required this.recipientName,
+    this.recipient,
     required this.amountUi,
+    this.amountPriceUsd,
     required this.symbol,
     required this.decimals,
     required this.imageUrl,
@@ -1391,8 +1428,15 @@ class SendReviewSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final warnings = [...sim.warnings, ...?recipient?.warnings];
+    final denylisted =
+        recipient?.denylisted == true ||
+        warnings.any((w) => w.code == 'recipient_denylisted');
     final blocking =
-        sim.willRevert || sim.warnings.any((w) => w.severity == 'block');
+        sim.willRevert || denylisted || warnings.any((w) => w.isBlocking);
+    final amountUsd = net?.testNet == true
+        ? null
+        : _positivePrice(amountUi * (amountPriceUsd ?? 0));
     final amountText =
         '${exactAmount ?? formatSendAmountGrouped(amountUi, decimals)} $symbol';
     return SafeArea(
@@ -1471,6 +1515,17 @@ class SendReviewSheet extends StatelessWidget {
                 ],
               ],
             ),
+            if (amountUsd != null)
+              Text(
+                amountUsd < 0.01
+                    ? formatSendUsd(amountUsd)
+                    : '≈ ${formatSendUsd(amountUsd)}',
+                key: const Key('send-review-amount-usd'),
+                style: context.tibaneMono(
+                  fontSize: 14,
+                  color: context.tibaneColors.textMuted,
+                ),
+              ),
             const SizedBox(height: 24),
             Text(
               l10n.labelTo,
@@ -1500,6 +1555,15 @@ class SendReviewSheet extends StatelessWidget {
                     color: context.tibaneColors.text,
                   )
                   .copyWith(fontWeight: FontWeight.w500, letterSpacing: 0),
+            ),
+            const SizedBox(height: 10),
+            SendRecipientStatus(
+              check: recipient,
+              denylisted: denylisted,
+              firstTime:
+                  recipient?.historyCovered != false &&
+                  (recipient?.firstTime == true ||
+                      warnings.any((w) => w.code == 'recipient_first_time')),
             ),
             const SizedBox(height: 22),
             if (net != null) _networkCard(context, net!, l10n),
@@ -1556,8 +1620,17 @@ class SendReviewSheet extends StatelessWidget {
                 l10n.sendSimWillFail(sim.revertReason ?? l10n.sendUnknownError),
               ),
             ],
-            for (final w in sim.warnings.where(
-              (w) => w.code != 'recipient_new_account' || w.severity == 'block',
+            // The local check and simulation can report the same advisory.
+            // The status panel renders known recipient details once, in full.
+            for (final w in warnings.where(
+              (w) => switch (w.code) {
+                'recipient_new_account' => w.isBlocking,
+                'recipient_first_time' => w.isBlocking,
+                'recipient_denylisted' => false,
+                'recipient_lookalike' =>
+                  recipient?.isLookalike != true || w.isBlocking,
+                _ => true,
+              },
             )) ...[
               const SizedBox(height: 10),
               _warning(
@@ -1569,7 +1642,11 @@ class SendReviewSheet extends StatelessWidget {
                 w.severity == 'block'
                     ? Icons.error_outline
                     : Icons.warning_amber_rounded,
-                w.message.isNotEmpty ? w.message : w.code,
+                w.code == 'recipient_no_checksum'
+                    ? l10n.sendRecipientNoChecksum
+                    : w.message.isNotEmpty
+                    ? w.message
+                    : w.code,
               ),
             ],
             const SizedBox(height: 24),
