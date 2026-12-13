@@ -1578,5 +1578,6 @@
   "securityChangeContactPartial": "連絡先の変更が完了していません",
   "securityChangeContactSaveBackup": "今すぐ新しいバックアップを保存してください。変更前のバックアップには頼らないでください。",
   "securityChangeContactBackupUnverified": "連絡先は変更された可能性がありますが、新しい署名鍵を確認できませんでした。このウォレットを削除せず、再試行する前にサポートに連絡してください。",
-  "accountAddImportWalletSubtitle": "復元フレーズまたはTibane MPCのバックアップからウォレットを復元します。"
+  "accountAddImportWalletSubtitle": "復元フレーズまたはTibane MPCのバックアップからウォレットを復元します。",
+  "browserPayloadMoreBytes": "残り {count} バイトは表示されていません"
 }

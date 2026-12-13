@@ -406,7 +406,7 @@ Widget _transactionBody(
           title: Text(l10n.browserApprovalPayload),
           children: [
             if (details.isNotEmpty) _StructBox(map: details),
-            if (payload.isNotEmpty) SelectableText(_previewPayload(payload)),
+            if (payload.isNotEmpty) SelectableText(_previewPayload(payload, l10n)),
           ],
         ),
     ],

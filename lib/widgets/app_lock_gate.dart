@@ -34,11 +34,39 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     return false;
   }
 
+  /// On-screen keyboard input reaches Flutter as text-input updates, not
+  /// key or pointer events: follow the focused field's controller so typing
+  /// (a recovery phrase, a memo) counts as activity, and so does moving
+  /// between fields with the keyboard's Next key.
+  TextEditingController? _typing;
+
+  void _focusChanged() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    final controller = focused
+        ?.findAncestorWidgetOfExactType<EditableText>()
+        ?.controller;
+    if (!identical(controller, _typing)) {
+      _detachTyping();
+      _typing = controller?..addListener(_activity);
+    }
+    _activity();
+  }
+
+  void _detachTyping() {
+    try {
+      _typing?.removeListener(_activity);
+    } catch (_) {
+      // The field (and its controller) may already be disposed.
+    }
+    _typing = null;
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
+    FocusManager.instance.addListener(_focusChanged);
     widget.controller.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -93,6 +121,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void dispose() {
     _idle?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
+    FocusManager.instance.removeListener(_focusChanged);
+    _detachTyping();
     widget.controller.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

@@ -1578,5 +1578,6 @@
   "securityChangeContactPartial": "Changement de contact incomplet",
   "securityChangeContactSaveBackup": "Enregistrez une nouvelle sauvegarde maintenant. Ne comptez pas sur une sauvegarde antérieure à ce changement.",
   "securityChangeContactBackupUnverified": "Le contact a peut-être changé, mais les nouvelles clés de signature n’ont pas pu être vérifiées. Conservez ce portefeuille et contactez l’assistance avant de réessayer.",
-  "accountAddImportWalletSubtitle": "Restaurez un portefeuille avec une phrase de récupération ou une sauvegarde MPC Tibane."
+  "accountAddImportWalletSubtitle": "Restaurez un portefeuille avec une phrase de récupération ou une sauvegarde MPC Tibane.",
+  "browserPayloadMoreBytes": "{count} octets de plus non affichés"
 }

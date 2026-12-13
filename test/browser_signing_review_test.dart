@@ -345,4 +345,27 @@ void main() {
       await _decline(tester, l10n.actionReject, result);
     },
   );
+
+  testWidgets('a huge raw payload is shown bounded, with what was left out', (
+    tester,
+  ) async {
+    final context = await _screen(tester);
+    final l10n = AppLocalizations.of(context);
+    final payload = Uint8List(10000)..fillRange(0, 10000, 0xff);
+    final result = showSignSheet(
+      context,
+      host: _origin,
+      verb: 'Sign',
+      payload: payload,
+      accountAddress: _account,
+    );
+    await tester.pumpAndSettle();
+    final shown = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .firstWhere((t) => t.startsWith('ff ff'));
+    expect(shown.length, lessThan(4096 * 3 + 100));
+    expect(shown, endsWith(l10n.browserPayloadMoreBytes(10000 - 4096)));
+    await _decline(tester, l10n.actionReject, result);
+  });
 }

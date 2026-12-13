@@ -14,6 +14,7 @@ import '../../utils/amount.dart';
 import '../../utils/context_extensions.dart';
 import '../../utils/wallet_error.dart';
 import '../../widgets/tibane_card.dart';
+import 'widgets/recovery_privacy.dart';
 
 /// Wallet recovery (libwallet `client.recovery`, docs/wallet-recovery.md):
 /// bring funds over from another wallet's recovery phrase, private key,
@@ -63,7 +64,10 @@ bool recoveryShouldScanFurther(
   required int count,
 }) => scanned.any((a) => a.hasFunds && a.index >= start + count - 1);
 
-class _RecoverFundsScreenState extends State<RecoverFundsScreen> {
+/// The user types another wallet's secret here and can reveal its keys, so
+/// the whole screen (and the dialogs over it) is protected from capture.
+class _RecoverFundsScreenState extends State<RecoverFundsScreen>
+    with RecoveryPrivacy {
   static const _pageSize = 5;
 
   RecoverySourceKind _kind = RecoverySourceKind.phrase;
@@ -1039,8 +1043,12 @@ class _ExportedKeysDialog extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(Icons.copy, size: 18),
-                    onPressed: () =>
-                        Clipboard.setData(ClipboardData(text: value)),
+                    onPressed: () async {
+                      // Same as the other key reveals: ask, then copy as a
+                      // sensitive, short-lived clipboard item.
+                      if (!await confirmRecoveryCopy(context)) return;
+                      await copyRecoveryValue(value);
+                    },
                   ),
                 ],
               ),

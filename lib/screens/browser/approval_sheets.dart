@@ -98,7 +98,7 @@ Future<bool> showSignSheet(
   required String accountAddress,
 }) async {
   final l10n = context.l10n;
-  final preview = _previewPayload(payload);
+  final preview = _previewPayload(payload, l10n);
   return await _show(
         context,
         title: verb,
@@ -264,7 +264,7 @@ Widget _siweBody(
         SelectableText(
           req.messageText.isNotEmpty
               ? req.messageText
-              : _previewPayload(req.messageBytes),
+              : _previewPayload(req.messageBytes, l10n),
         ),
       ],
       if (req.warnings.isNotEmpty) ...[
@@ -283,7 +283,7 @@ Widget _plainMessageBody(
 ) {
   final preview = req.messageText.isNotEmpty
       ? req.messageText
-      : _previewPayload(req.messageBytes);
+      : _previewPayload(req.messageBytes, l10n);
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -313,12 +313,28 @@ Widget _plainMessageBody(
   );
 }
 
-String _previewPayload(Uint8List bytes) {
+/// Raw bytes shown in a review, bounded: a site can send a payload of any
+/// size, and the approval waits until the review has been scrolled to its
+/// end, so an unbounded dump would stall the sheet or bury the decision.
+const _previewMaxBytes = 4096;
+const _previewMaxChars = 16000;
+
+String _previewPayload(Uint8List bytes, AppLocalizations l10n) {
   try {
     final text = utf8.decode(bytes, allowMalformed: false);
-    if (text.runes.every(_isPrintable)) return text;
+    if (text.runes.every(_isPrintable)) {
+      if (text.length <= _previewMaxChars) return text;
+      final shown = text.substring(0, _previewMaxChars);
+      final hidden = bytes.length - utf8.encode(shown).length;
+      return '$shown…\n${l10n.browserPayloadMoreBytes(hidden)}';
+    }
   } catch (_) {}
-  return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
+  final shown = bytes.length > _previewMaxBytes
+      ? bytes.sublist(0, _previewMaxBytes)
+      : bytes;
+  final hex = shown.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
+  if (shown.length == bytes.length) return hex;
+  return '$hex …\n${l10n.browserPayloadMoreBytes(bytes.length - shown.length)}';
 }
 
 bool _isPrintable(int rune) =>

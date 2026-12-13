@@ -144,6 +144,30 @@ void main() {
     restored.dispose();
   });
 
+  testWidgets('typing on the on-screen keyboard counts as activity', (
+    tester,
+  ) async {
+    final auth = FakeAppLockAuthenticator();
+    final lock = AppLockController(authenticator: auth);
+    await lock.load();
+    await _pump(tester, lock);
+    await tester.pumpAndSettle();
+    await lock.setIdleMinutes(1);
+    await tester.tap(find.byKey(const Key('private-input')));
+    await tester.pump();
+    // Only text-input updates from here on: no touches, no key events.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 40));
+      tester.testTextInput.enterText('word$i');
+      await tester.pump();
+      expect(lock.blocksContent, isFalse, reason: 'locked mid-entry ($i)');
+    }
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    expect(lock.needsUnlock, isTrue);
+    await _dispose(tester, lock);
+  });
+
   testWidgets(
     'a cancelled prompt stays locked without an automatic retry loop',
     (tester) async {
