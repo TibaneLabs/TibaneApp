@@ -38,7 +38,7 @@ Attach a copy of the [Coinspect mobile evidence worksheet](coinspect-mobile-evid
 
 ## Independent review
 
-Give the reviewer the exact source revisions, dependency lockfiles, native build provenance, architecture and supported wallet types. Use the [libwallet 0.5.19 assessment][libwallet] as background and identify any differences in the candidate.
+Use the [cryptography review handoff](crypto-review-handoff.md) to generate an inventory for the exact candidate. Give the reviewer the source revisions, dependency lockfiles, native build provenance, architecture and supported wallet types. Use the [libwallet 0.5.19 assessment][libwallet] as background and identify any differences in the candidate.
 
 Request a written assessment covering these responsibilities.
 
