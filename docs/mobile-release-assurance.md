@@ -30,7 +30,7 @@ Use physical devices with signed builds and disposable, unfunded test wallets. I
 
 For recovery, compare expected accounts and network selections after restoring disposable fixtures on a separate installation. Distinguish recovery phrases, imported keys and threshold wallets (MPC). Record any additional device activation or recovery contact required for MPC. A matching local backup alone cannot establish that another device can recover the wallet. For external wallets, record which steps the provider owns.
 
-Repeat the relevant rows for supported locales and accessible text sizes. For each applicable benchmark ID, keep one record per distinct platform, wallet type and transport. Use **Pending**, **Met**, **Needs work** or **Not applicable**. Explain exclusions and identify the owner of each follow-up.
+Attach a copy of the [Coinspect mobile evidence worksheet](coinspect-mobile-evidence.md) to the release record. Repeat the relevant rows for supported locales and accessible text sizes. For each applicable benchmark ID, keep one record per distinct platform, wallet type and transport. Use **Pending**, **Met**, **Needs work** or **Not applicable**. Explain exclusions and identify the owner of each follow-up.
 
 | ID or feature | OS, device, locale | Wallet, transport, lock setting | Expected and observed outcome | Status, evidence and reviewer | Follow-up |
 | --- | --- | --- | --- | --- | --- |
