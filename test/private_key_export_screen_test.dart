@@ -263,7 +263,10 @@ void main() {
       final copy = find.byKey(const Key('private-key-export-copy'));
       await tester.ensureVisible(copy);
       await tester.tap(copy);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(copied, isEmpty);
+      await tester.tap(find.byKey(const Key('confirm-recovery-copy')));
+      await tester.pumpAndSettle();
       expect(copied, [_fixture]);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();

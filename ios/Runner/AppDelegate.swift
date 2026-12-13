@@ -37,6 +37,9 @@ import UIKit
     if let appLockRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppLockPasscode") {
       AppLockPasscodeChannel.register(with: appLockRegistrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RecoveryPrivacy") {
+      RecoveryPrivacy.register(with: registrar)
+    }
 
     // Expose the user's App Store storefront country to Dart via a
     // narrow MethodChannel — avoids pulling in the full
@@ -119,5 +122,84 @@ private final class BackupFileSaver: NSObject, UIDocumentPickerDelegate {
     let result = pending
     pending = nil
     result?(saved)
+  }
+}
+
+/// Covers the app switcher and ongoing recording or mirroring. This does
+/// not prevent a single screenshot of an active iOS window.
+private final class RecoveryPrivacy: NSObject {
+  private let cover = UILabel()
+  private var message: String?
+  private weak var protectedWindow: UIWindow?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let privacy = RecoveryPrivacy()
+    let channel = FlutterMethodChannel(
+      name: "net.tibane.tibaneapp/recovery_privacy", binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "shield":
+        privacy.message = call.arguments as? String
+        privacy.updateCover()
+        result(nil)
+      case "copy":
+        guard let value = call.arguments as? String, !value.isEmpty else {
+          result(FlutterError(code: "copy_failed", message: nil, details: nil))
+          return
+        }
+        UIPasteboard.general.setItems(
+          [["public.utf8-plain-text": value]],
+          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)]
+        )
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  override init() {
+    super.init()
+    cover.backgroundColor = .black
+    cover.textColor = .white
+    cover.numberOfLines = 0
+    cover.textAlignment = .center
+    cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    cover.isUserInteractionEnabled = true
+    cover.accessibilityViewIsModal = true
+    for event in [UIApplication.willResignActiveNotification,
+                  UIApplication.didBecomeActiveNotification,
+                  UIScreen.capturedDidChangeNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(stateChanged(_:)), name: event, object: nil
+      )
+    }
+  }
+
+  @objc private func stateChanged(_ notification: Notification) {
+    updateCover(resigning: notification.name == UIApplication.willResignActiveNotification)
+  }
+
+  private func updateCover(resigning: Bool = false) {
+    guard let message = message else {
+      cover.removeFromSuperview()
+      protectedWindow = nil
+      return
+    }
+    let app = UIApplication.shared
+    if protectedWindow == nil {
+      protectedWindow = app.connectedScenes.compactMap { $0 as? UIWindowScene }
+        .flatMap { $0.windows }.first { $0.isKeyWindow }
+    }
+    guard let window = protectedWindow,
+          resigning || app.applicationState != .active || window.screen.isCaptured
+    else {
+      cover.removeFromSuperview()
+      return
+    }
+    cover.text = message
+    cover.frame = window.bounds
+    window.addSubview(cover)
   }
 }

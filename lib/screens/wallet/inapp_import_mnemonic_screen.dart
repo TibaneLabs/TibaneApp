@@ -14,6 +14,7 @@ import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../utils/context_extensions.dart';
 import '../../widgets/wallet_error_display.dart';
+import 'widgets/recovery_privacy.dart';
 
 /// Import recovery words as a normal single-key wallet, protected by a local
 /// password. Imported wallets are never promoted to MPC.
@@ -27,7 +28,8 @@ class InAppImportMnemonicScreen extends StatefulWidget {
 
 enum _Step { input, password, importing, done, error }
 
-class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen> {
+class _InAppImportMnemonicScreenState extends State<InAppImportMnemonicScreen>
+    with RecoveryPrivacy<InAppImportMnemonicScreen> {
   static const _wordCounts = [12, 15, 18, 21, 24];
   final _wordCtrls = List.generate(24, (_) => TextEditingController());
   final _wordFocus = List.generate(24, (_) => FocusNode());

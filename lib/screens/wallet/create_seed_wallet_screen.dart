@@ -7,6 +7,7 @@ import '../../services/wallet/logical_wallet.dart';
 import '../../theme/tibane_theme.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
+import 'widgets/recovery_privacy.dart';
 
 enum _Step { details, backup, password, done }
 
@@ -18,7 +19,7 @@ class CreateSeedWalletScreen extends StatefulWidget {
 }
 
 class _CreateSeedWalletScreenState extends State<CreateSeedWalletScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RecoveryPrivacy<CreateSeedWalletScreen> {
   final _name = TextEditingController();
   final _password = TextEditingController();
   final _passwordConfirmation = TextEditingController();

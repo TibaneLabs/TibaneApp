@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:libwallet/libwallet.dart' show KeyDescription;
 import 'package:provider/provider.dart';
 
@@ -10,6 +9,7 @@ import '../../services/wallet/unified_account.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
 import 'widgets/wallet_password_dialog.dart';
+import 'widgets/recovery_privacy.dart';
 
 class ExportPrivateKeyScreen extends StatefulWidget {
   const ExportPrivateKeyScreen({
@@ -25,7 +25,7 @@ class ExportPrivateKeyScreen extends StatefulWidget {
 }
 
 class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RecoveryPrivacy<ExportPrivateKeyScreen> {
   late final _authenticator =
       widget.authenticator ?? DeviceAppLockAuthenticator();
   bool _agreed = false;
@@ -162,10 +162,14 @@ class _ExportPrivateKeyScreenState extends State<ExportPrivateKeyScreen>
   }
 
   Future<void> _copy() async {
+    final request = _request;
+    if (!await confirmRecoveryCopy(context) || !_canReveal(request)) {
+      return;
+    }
     final key = _secret?.privateKey;
     if (key == null) return;
     try {
-      await Clipboard.setData(ClipboardData(text: key));
+      await copyRecoveryValue(key);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

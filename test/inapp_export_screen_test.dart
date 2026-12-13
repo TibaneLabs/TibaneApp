@@ -593,6 +593,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
+      expect(find.text(l10n.recoveryCopyWarning), findsOneWidget);
+      if (key == 'seed-export-copy') {
+        await tester.tap(find.text(l10n.actionCancel));
+        await tester.pumpAndSettle();
+        expect(copied, isEmpty);
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const Key('confirm-recovery-copy')));
+      await tester.pumpAndSettle();
     }
     expect(copied, [_phrase, transport.passphrase]);
     expect(find.text(l10n.exportSeedPassphraseHint), findsOneWidget);

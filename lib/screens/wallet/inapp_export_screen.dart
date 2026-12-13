@@ -19,6 +19,7 @@ import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import '../../utils/context_extensions.dart';
 import 'widgets/wallet_group_selector.dart';
+import 'widgets/recovery_privacy.dart';
 
 /// Export the selected wallet in its original recovery format.
 class InAppExportScreen extends StatefulWidget {
@@ -48,7 +49,7 @@ class InAppExportScreen extends StatefulWidget {
 }
 
 class _InAppExportScreenState extends State<InAppExportScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RecoveryPrivacy<InAppExportScreen> {
   final _pwCtrl = TextEditingController();
   final _shareButtonKey = GlobalKey();
   bool get _initialBackup => widget.initialBackupWalletId != null;
@@ -439,11 +440,15 @@ class _InAppExportScreenState extends State<InAppExportScreen>
   }
 
   Future<void> _copySeed({bool passphrase = false}) async {
+    final request = _request;
+    if (!await confirmRecoveryCopy(context) || !mounted || request != _request) {
+      return;
+    }
     final secret = _secret;
     final value = passphrase ? secret?.passphrase : secret?.mnemonic;
     if (value == null || value.isEmpty) return;
     try {
-      await Clipboard.setData(ClipboardData(text: value));
+      await copyRecoveryValue(value);
       if (!mounted || !identical(secret, _secret)) return;
       context.showSnackBar(
         SnackBar(content: Text(context.l10n.exportSeedCopied)),

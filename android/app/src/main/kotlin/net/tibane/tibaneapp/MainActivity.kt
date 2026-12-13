@@ -2,9 +2,14 @@ package net.tibane.tibaneapp
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.PersistableBundle
 import android.util.Log
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -33,9 +38,50 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingScenario: LocalAssociationScenario? = null
     private var pendingAction: String? = null
     private var pendingArgs: Map<String, Any?>? = null
+    private var addedRecoveryProtection = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "net.tibane.tibaneapp/recovery_privacy")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "shield" -> {
+                        val secure = WindowManager.LayoutParams.FLAG_SECURE
+                        if (call.arguments != null) {
+                            if (window.attributes.flags and secure == 0) {
+                                window.addFlags(secure)
+                                addedRecoveryProtection = true
+                            }
+                        } else if (addedRecoveryProtection) {
+                            window.clearFlags(secure)
+                            addedRecoveryProtection = false
+                        }
+                        result.success(null)
+                    }
+                    "copy" -> {
+                        val value = call.arguments as? String
+                        if (value.isNullOrEmpty()) {
+                            result.error("copy_failed", null, null)
+                            return@setMethodCallHandler
+                        }
+                        val clip = ClipData.newPlainText("Tibane", value)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            clip.description.extras = PersistableBundle().apply {
+                                putBoolean("android.content.extra.IS_SENSITIVE", true)
+                            }
+                        }
+                        try {
+                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(clip)
+                            result.success(null)
+                        } catch (_: RuntimeException) {
+                            result.error("copy_failed", null, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "net.tibane.tibaneapp/app_info")
             .setMethodCallHandler { call, result ->

@@ -13,6 +13,7 @@ import '../../utils/wallet_error.dart';
 import '../../widgets/wallet_error_display.dart';
 import 'inapp_unlock_screen.dart';
 import '../../utils/context_extensions.dart';
+import 'widgets/recovery_privacy.dart';
 
 /// Restore an in-app wallet from a Tibane backup: pick the exported file
 /// (primary) or paste the backup JSON (fallback for small payloads), then
@@ -25,7 +26,8 @@ class InAppBackupRestoreScreen extends StatefulWidget {
       _InAppBackupRestoreScreenState();
 }
 
-class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen> {
+class _InAppBackupRestoreScreenState extends State<InAppBackupRestoreScreen>
+    with RecoveryPrivacy<InAppBackupRestoreScreen> {
   static const int _maxBackupBytes = 1024 * 1024; // 1 MB hard cap.
 
   final _jsonCtrl = TextEditingController();

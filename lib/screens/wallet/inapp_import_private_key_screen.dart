@@ -13,6 +13,7 @@ import '../../utils/context_extensions.dart';
 import '../../utils/log.dart';
 import '../../utils/wallet_error.dart';
 import 'widgets/wallet_group_selector.dart';
+import 'widgets/recovery_privacy.dart';
 
 enum _Step { input, importing, done, error }
 
@@ -37,7 +38,8 @@ class InAppImportPrivateKeyScreen extends StatefulWidget {
 }
 
 class _InAppImportPrivateKeyScreenState
-    extends State<InAppImportPrivateKeyScreen> {
+    extends State<InAppImportPrivateKeyScreen>
+    with RecoveryPrivacy<InAppImportPrivateKeyScreen> {
   final _keyCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
 
