@@ -10,6 +10,7 @@ UnsignedTransaction buildSendTransaction({
   required Amount amount,
   required String asset,
   required bool simulation,
+  TransactionSimulation? reviewed,
   MaxSendableResult? maxPlan,
 }) {
   if (network.type == NetworkType.evm) {
@@ -53,6 +54,11 @@ UnsignedTransaction buildSendTransaction({
       network: network.id,
     );
   }
+  // Preserve the reviewed SPL fee and compute budget. A quoted zero price
+  // must not trigger a new priority fee estimate when signing.
+  final quote = !simulation && network.type == NetworkType.solana
+      ? reviewed
+      : null;
   return UnsignedTransaction(
     type: network.type == NetworkType.bitcoin ? 'bitcoin_transfer' : 'transfer',
     network: network.id,
@@ -60,6 +66,9 @@ UnsignedTransaction buildSendTransaction({
     from: accountId,
     amount: amount,
     asset: asset,
-    priorityLevel: 'medium',
+    transferFee: quote?.transferFee,
+    computeUnitLimit: quote?.computeUnitLimit,
+    computeUnitPrice: quote?.computeUnitPrice,
+    priorityLevel: quote?.computeUnitPrice == null ? 'medium' : null,
   );
 }

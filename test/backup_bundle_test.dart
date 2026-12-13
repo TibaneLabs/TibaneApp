@@ -55,7 +55,7 @@ class _Wallets implements WalletApi {
 
 class _Accounts implements AccountApi {
   @override
-  Future<List<Account>> list({String? wallet, String? type}) async => [
+  Future<List<Account>> list({String? wallet, String? chain}) async => [
     Account(
       id: 'account-$wallet',
       wallet: wallet!,

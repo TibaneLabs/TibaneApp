@@ -47,13 +47,36 @@ class Web3RequestCoordinator {
     required Map<String, dynamic> query,
     required bool Function() isCurrent,
     required Future<void> Function(PendingRequest) approve,
-  }) {
-    final result = _tail.then((_) async {
-      if (!isCurrent()) throw StateError('wallet_operation_changed');
-      _owner = _Web3Owner(origin, isCurrent, approve);
+  }) => _enqueue(_Web3Owner(origin, isCurrent, approve), () {
+    if (!isCurrent()) throw StateError('wallet_operation_changed');
+    return client.web3.request(origin: origin, query: query);
+  });
+
+  /// Session requests use libwallet's own origin and reply channel. Only
+  /// requests cancelled before dispatch need an explicit error response.
+  Future<void> handleWalletConnect(
+    WcSessionRequest request, {
+    required bool Function() isCurrent,
+    required Future<void> Function(PendingRequest) approve,
+  }) =>
+      _enqueue(_Web3Owner('wc:${request.topic}', isCurrent, approve), () async {
+        if (!isCurrent()) {
+          await client.walletConnect.respondError(
+            request.topic,
+            request.id,
+            message: 'Wallet approval unavailable',
+          );
+          return;
+        }
+        await client.walletConnect.handle(request);
+      });
+
+  Future<T> _enqueue<T>(_Web3Owner owner, Future<T> Function() dispatch) {
+    final result = _tail.then<T>((_) async {
+      _owner = owner;
       _handled.clear();
       try {
-        return await client.web3.request(origin: origin, query: query);
+        return await dispatch();
       } finally {
         _owner = null;
       }

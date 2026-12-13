@@ -176,7 +176,10 @@ void main() {
     var token2022 = false;
     final simulatedTokenPrograms = <bool>[];
     final token2022Bytes = base58Decode(token2022ProgramId);
-    final mintData = Uint8List(82)..[44] = 6;
+    // SPL mint with six decimals and the initialized flag set.
+    final mintData = Uint8List(82)
+      ..[44] = 6
+      ..[45] = 1;
     final subscription = server.listen((request) async {
       final body =
           jsonDecode(await utf8.decoder.bind(request).join())
@@ -356,9 +359,13 @@ void main() {
       asset: 'solana.mainnet.$_mint',
     );
     expect(repaired.willRevert, isFalse);
-    expect(simulatedTokenPrograms, [false, true]);
+    // Each SPL preview simulates a draft to size the compute budget, then
+    // the final transfer. Both should use Token-2022 after the repair.
+    expect(simulatedTokenPrograms, [false, false, true, true]);
+    expect(repaired.computeUnitLimit, greaterThan(0));
     expect((await tokens.get(registered.id)).type, 'spl-token-2022');
 
+    simulatedTokenPrograms.clear();
     failSimulation = true;
     final blocked = await backend.simulateSend(
       to: _recipient,
@@ -366,7 +373,7 @@ void main() {
       asset: 'solana.mainnet.$_mint',
     );
     expect(blocked.willRevert, isTrue);
-    expect(simulatedTokenPrograms, [false, true, true]);
+    expect(simulatedTokenPrograms, [true, true]);
 
     final methods = requests.map((body) => body['method']);
     expect(methods, contains('simulateTransaction'));

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:libwallet/libwallet.dart';
 
-import 'web3_origin.dart';
 import 'web3_request_coordinator.dart';
 import 'libwallet_request_bridge.dart';
 
@@ -138,10 +137,7 @@ class WalletConnectBridge extends ChangeNotifier {
       return;
     }
     try {
-      await client.walletConnect.approveSession(
-        p.pairingTopic,
-        accounts: result.accounts,
-      );
+      await client.walletConnect.approveSession(p, accounts: result.accounts);
     } catch (e) {
       debugPrint('approveSession failed: $e');
     }
@@ -225,37 +221,31 @@ class WalletConnectBridge extends ChangeNotifier {
   }
 
   Future<void> _handleRequest(WcSessionRequest r) async {
-    final url = (r.peerMetadata['url'] as String?) ?? 'walletconnect:';
-    final origin = web3SecurityOrigin(url) ?? 'walletconnect://${r.topic}';
     try {
       final context = rootNavigatorKey.currentContext;
-      if (context == null) throw StateError('Wallet approval UI unavailable');
+      if (context == null) {
+        await client.walletConnect.respondError(
+          r.topic,
+          r.id,
+          message: 'Wallet approval UI unavailable',
+        );
+        return;
+      }
       final signingContext = backend.signingContext;
+      bool isCurrent() =>
+          context.mounted && backend.signingContext == signingContext;
       final approval = LibwalletRequestBridge(
         client: client,
         backend: backend,
         contextProvider: () => context,
-        requestIsCurrent: (_) =>
-            context.mounted && backend.signingContext == signingContext,
+        requestIsCurrent: (_) => isCurrent(),
       );
-      final result = await Web3RequestCoordinator.forClient(client).request(
-        origin: origin,
-        query: <String, dynamic>{'method': r.method, 'params': r.params},
-        isCurrent: () =>
-            context.mounted && backend.signingContext == signingContext,
-        approve: approval.handle,
-      );
-      await client.walletConnect.respond(r.topic, r.id, result);
+      await Web3RequestCoordinator.forClient(
+        client,
+      ).handleWalletConnect(r, isCurrent: isCurrent, approve: approval.handle);
     } catch (e) {
-      try {
-        await client.walletConnect.respondError(
-          r.topic,
-          r.id,
-          message: e.toString(),
-        );
-      } catch (err) {
-        debugPrint('respondError failed: $err');
-      }
+      // handle() has already published the error to the peer.
+      debugPrint('WalletConnect request failed: $e');
     }
   }
 

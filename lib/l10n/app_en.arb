@@ -311,6 +311,8 @@
   },
   "sendReviewSubtitle": "Please review the details before confirming this transaction.",
   "sendEstimatedNetworkFee": "Estimated network fee",
+  "sendTokenTransferFee": "Token transfer fee",
+  "sendRecipientAmount": "Recipient receives",
   "sendFeeUnavailable": "Unavailable",
   "@sendReviewSubtitle": {
     "description": "Subtitle under the review-sheet title."
@@ -2364,7 +2366,7 @@
   "wcSessionsSessionsSection": "Sessions",
   "wcSessionsEmpty": "No active sessions.",
   "wcProposalTitle": "WalletConnect session",
-  "wcProposalConnectingTo": "Connecting to",
+  "wcProposalConnectingTo": "App details (unverified)",
   "wcProposalRequested": "Requested",
   "wcProposalOptional": "Optional",
   "wcProposalAccountsToExpose": "Accounts to expose",

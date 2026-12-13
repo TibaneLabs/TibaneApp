@@ -14,11 +14,15 @@ class _Transport implements Transport {
     String verb, [
     Map<String, dynamic>? params,
   ]) async {
-    if (path == 'Web3:request') {
+    if (path == 'Web3:request' || path == 'WalletConnect:handle') {
       calls.add(params!);
       final gate = Completer<dynamic>();
       gates.add(gate);
       return gate.future;
+    }
+    if (path == 'WalletConnect:respondError') {
+      calls.add(params!);
+      return null;
     }
     if (path.endsWith(':reject')) {
       rejected.add(path);
@@ -37,6 +41,8 @@ class _Client implements LibwalletClient {
   @override
   late final web3 = Web3Api(transport);
   @override
+  late final walletConnect = WalletConnectApi(transport);
+  @override
   late final requests = RequestApi(transport);
   @override
   Stream<PendingRequest> get pendingRequests => pending.stream;
@@ -45,6 +51,60 @@ class _Client implements LibwalletClient {
 }
 
 void main() {
+  test(
+    'WalletConnect approvals belong to the session, even with a peer URL',
+    () async {
+      final client = _Client();
+      final coordinator = Web3RequestCoordinator.forClient(client);
+      addTearDown(() async {
+        Web3RequestCoordinator.disposeFor(client);
+        await client.pending.close();
+      });
+      final request = WcSessionRequest.fromJson({
+        'topic': 'session',
+        'id': 7,
+        'method': 'eth_sendTransaction',
+        'peerMetadata': {'url': 'https://app.test'},
+      });
+      final approvals = <String>[];
+      final handling = coordinator.handleWalletConnect(
+        request,
+        isCurrent: () => true,
+        approve: (prompt) async => approvals.add(prompt.id),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(client.transport.calls.single, {'Topic': 'session', 'Id': 7});
+      for (final (id, origin) in [
+        ('site', 'https://app.test'),
+        ('session', 'wc:session'),
+      ]) {
+        client.pending.add(
+          PendingRequest.fromJson({
+            'Id': id,
+            'Type': 'transaction_sign',
+            'Status': 'pending',
+            'Host': origin,
+          }),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(approvals, ['session']);
+      expect(client.transport.rejected, ['Request/site:reject']);
+      client.transport.gates.single.complete({'result': 'ok'});
+      await handling;
+      expect(client.transport.calls, hasLength(1));
+
+      await coordinator.handleWalletConnect(
+        request,
+        isCurrent: () => false,
+        approve: (_) async => fail('stale approval'),
+      );
+      expect(client.transport.calls.last['ID'], 7);
+      expect(client.transport.calls.last['Topic'], 'session');
+      expect(client.transport.gates, hasLength(1));
+    },
+  );
+
   test(
     'pending approvals stay with their source and web3 transports are serialized',
     () async {

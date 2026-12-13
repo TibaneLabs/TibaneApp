@@ -965,6 +965,7 @@ class _SendScreenState extends State<SendScreen> {
         asset: asset,
         keys: keys,
         maxPlan: maxPlan,
+        reviewed: sim,
         expectedAccountId: sourceId,
         expectedNetworkId: networkId,
       );
@@ -1502,6 +1503,11 @@ class SendReviewSheet extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             if (net != null) _networkCard(context, net!, l10n),
+            if (sim.transferFee case final fee? when !fee.isZero) ...[
+              _tokenAmountRow(context, l10n.sendTokenTransferFee, fee),
+              if (sim.recipientAmount case final received?)
+                _tokenAmountRow(context, l10n.sendRecipientAmount, received),
+            ],
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1607,6 +1613,33 @@ class SendReviewSheet extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _tokenAmountRow(BuildContext context, String label, Amount amount) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              '${formatExactTokenAmount(amount.value, amount.exp)} $symbol',
+              textAlign: TextAlign.right,
+              style: context.tibaneMono(fontSize: 13),
+            ),
+          ),
+        ],
       ),
     );
   }

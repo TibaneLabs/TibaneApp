@@ -286,7 +286,7 @@ void main() {
     }
   }
 
-  testWidgets('SPL fee is displayed in SOL, not the sent token', (
+  testWidgets('Token-2022 review separates the deduction, net and SOL fee', (
     tester,
   ) async {
     await _pump(
@@ -296,8 +296,13 @@ void main() {
         chain: 'solana',
         willRevert: false,
         fee: Amount(BigInt.from(12345), 9),
+        transferFee: Amount(BigInt.from(1), 9),
+        recipientAmount: Amount(BigInt.from(8927780), 9),
       ),
     );
+    expect(find.text('0.008927781 FLASH'), findsOneWidget);
+    expect(find.text('0.000000001 FLASH'), findsOneWidget);
+    expect(find.text('0.00892778 FLASH'), findsOneWidget);
     expect(find.text('0.000012345 SOL'), findsOneWidget);
   });
 

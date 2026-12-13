@@ -16,7 +16,7 @@ class _Client implements lw.LibwalletClient, lw.InfoApi {
 
   @override
   Future<lw.VersionInfo> versionInfo() async => const lw.VersionInfo(
-    version: '0.5.16',
+    version: lw.libwalletPackageVersion,
     gitTag: 'test-revision',
     dateTag: '20261205101010',
   );
@@ -76,7 +76,10 @@ void main() {
       expect(find.text('App version'), findsOneWidget);
       expect(find.text('9.8.7'), findsOneWidget);
       expect(find.text('LibWallet'), findsOneWidget);
-      expect(find.text(available ? '0.5.16' : 'unavailable'), findsOneWidget);
+      expect(
+        find.text(available ? lw.libwalletPackageVersion : 'unavailable'),
+        findsOneWidget,
+      );
       expect(find.text('test-revision'), findsNothing);
       expect(find.text('20261205101010'), findsNothing);
       expect(

@@ -55,6 +55,7 @@ class _Backend extends LibwalletBackend {
 
 Map<String, dynamic> _tx(String id, String from, String network, int hour) => {
   'id': id,
+  'cursor': 'cursor-$id',
   'from': from,
   'to': 'other',
   'network': network,
@@ -72,7 +73,7 @@ void main() {
             _tx('bsc', '0xABC', 'evm.56', 5),
           ],
           [
-            _tx('eth-2', '0xabc', 'evm.1', 4),
+            _tx('eth-2', '0xabc', 'evm.1', 5),
             _tx('other', '0xdef', 'evm.1', 3),
           ],
         ]);
@@ -84,9 +85,10 @@ void main() {
       );
       expect(page.items.map((t) => t.id), ['eth-1', 'eth-2']);
       expect(page.hasMore, true);
-      expect(page.before, DateTime(2026, 1, 1, 3).toIso8601String());
+      expect(page.before, 'cursor-other');
       expect(transport.calls, hasLength(2));
       expect(transport.calls.first['Network'], 'eth-mainnet');
+      expect(transport.calls.last['before'], 'cursor-bsc');
     },
   );
   test(

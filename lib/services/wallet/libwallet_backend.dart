@@ -3333,7 +3333,8 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       for (final tx in page.where(isMine)) {
         matches[tx.id.isNotEmpty ? tx.id : '${tx.network}:${tx.hash}'] = tx;
       }
-      final next = page.lastOrNull?.created?.toIso8601String();
+      // The native cursor disambiguates transactions with equal timestamps.
+      final next = page.lastOrNull?.cursor;
       more = page.length >= limit && next != null && next != cursor;
       cursor = next;
       if (!more || matches.length >= limit) break;
@@ -4123,6 +4124,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
   Future<Transaction> sendWithKeys({
     required String to,
     required Amount amount,
+    required TransactionSimulation reviewed,
     String? asset,
     required List<SigningKey> keys,
     MaxSendableResult? maxPlan,
@@ -4152,6 +4154,7 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
       amount: amount,
       asset: resolvedAsset,
       simulation: false,
+      reviewed: reviewed,
       maxPlan: maxPlan,
     );
     await client.transactions.validate(tx);

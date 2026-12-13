@@ -553,10 +553,10 @@ packages:
     dependency: "direct main"
     description:
       name: libwallet
-      sha256: "7c1d85e8023377f3a6f621faad44e756750d2b47cf194c2b5a0e314d3a1ea74c"
+      sha256: "3232ba2cf343be4364a808eca4fae2c6bbd87231948e1752c5e9d93e2f94bf85"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.16"
+    version: "0.5.19"
   lints:
     dependency: transitive
     description:

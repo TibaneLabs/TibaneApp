@@ -3,6 +3,34 @@ import 'package:libwallet/libwallet.dart';
 import 'package:tibaneapp/services/wallet/send_transaction.dart';
 
 void main() {
+  test(
+    'SPL signing preserves the reviewed deduction and zero priority fee',
+    () {
+      final preview = TransactionSimulation(
+        chain: 'solana',
+        willRevert: false,
+        transferFee: Amount(BigInt.from(12), 6),
+        computeUnitLimit: 120000,
+        computeUnitPrice: 0,
+      );
+      final tx = buildSendTransaction(
+        network: Network.fromJson({'Id': 'sol', 'Type': 'solana'}),
+        accountId: 'account',
+        senderAddress: 'sender',
+        recipient: 'recipient',
+        amount: Amount(BigInt.from(1200), 6),
+        asset: 'solana.mainnet.mint',
+        simulation: false,
+        reviewed: preview,
+      );
+      final signing = tx.withKeys([]).toJson();
+      expect(signing['transferFee'], preview.transferFee!.toJson());
+      expect(signing['computeUnitLimit'], 120000);
+      expect(signing['computeUnitPrice'], 0);
+      expect(signing.containsKey('priorityLevel'), isFalse);
+    },
+  );
+
   final bitcoin = Network(
     id: 'btc',
     type: NetworkType.bitcoin,
