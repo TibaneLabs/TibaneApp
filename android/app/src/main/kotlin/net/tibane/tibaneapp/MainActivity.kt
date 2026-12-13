@@ -83,6 +83,17 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
+        // Device-only storage: Auto Backup and device-to-device transfer skip
+        // noBackupFilesDir, for secrets that must never leave this phone.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "net.tibane.tibaneapp/device_storage")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "noBackupDir") {
+                    result.success(noBackupFilesDir.absolutePath)
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "net.tibane.tibaneapp/app_info")
             .setMethodCallHandler { call, result ->
                 if (call.method == "version") {

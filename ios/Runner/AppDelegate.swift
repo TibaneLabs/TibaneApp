@@ -28,6 +28,38 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackupFileSaver") {
       BackupFileSaver.register(with: registrar)
     }
+    // Device-only storage: a directory iCloud and Finder/iTunes backups skip,
+    // for secrets that must never leave this phone (the device share's
+    // password-protected fallback copy).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DeviceOnlyStorage") {
+      let channel = FlutterMethodChannel(
+        name: "net.tibane.tibaneapp/device_storage", binaryMessenger: registrar.messenger()
+      )
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "noBackupDir" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        do {
+          var dir = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true
+          ).appendingPathComponent("DeviceOnly", isDirectory: true)
+          try FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+          )
+          // Excluding the directory excludes everything in it. Re-applied on
+          // every call: a restore or migration can drop the attribute.
+          var values = URLResourceValues()
+          values.isExcludedFromBackup = true
+          try dir.setResourceValues(values)
+          result(dir.path)
+        } catch {
+          result(FlutterError(code: "no_backup_dir", message: nil, details: nil))
+        }
+      }
+    }
 
     // CatCard hardware wallet over USB-C, through its CCID smart-card reader
     // and CryptoTokenKit; see CatCardChannel.swift.

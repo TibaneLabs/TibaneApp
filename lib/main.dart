@@ -29,6 +29,7 @@ import 'services/token_meta_store.dart';
 import 'services/uk_compliance_service.dart';
 import 'services/wallet/biometric_migration_reminder.dart';
 import 'services/wallet/initial_backup_pending.dart';
+import 'utils/log.dart' show silenceDebugLogsInRelease;
 import 'services/wallet_service.dart';
 import 'theme/tibane_theme.dart';
 import 'widgets/cat_logo.dart';
@@ -37,6 +38,7 @@ import 'widgets/tibane_app_bar.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  silenceDebugLogsInRelease();
 
   SystemChrome.setSystemUIOverlayStyle(
     TibaneTheme.systemOverlay(Brightness.dark),

@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'device_share_blob_store.dart';
+
 /// At-rest storage for wallet secrets. The **device share** is keyed PER
 /// WALLET (schema v2) so the app can hold several wallets at once without
 /// one wallet's share clobbering another's. Two backends per entry:
@@ -16,10 +18,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///    `flutter_secure_storage`. Preferred read path when usable.
 /// 2. **Password-derived fallback** — the device share encrypted with
 ///    AES-GCM under a key derived from the wallet password (PBKDF2-HMAC-
-///    SHA256, 100k iterations), stored as a base64 blob in SharedPreferences.
-///    This is the only copy that survives an iOS restore-from-iCloud-Backup
-///    on a new device (Keychain `unlocked_this_device` items are excluded
-///    from iCloud Backup; the app sandbox / SharedPreferences is included).
+///    SHA256, 100k iterations), kept in device-only storage
+///    ([DeviceShareBlobStore]): a file iCloud / Google backups skip. The
+///    device share must never leave the phone, so a backup restored on a new
+///    device has no device share and goes through the 2FA re-setup (Password +
+///    RemoteKey reshare). Copies written by older builds to SharedPreferences
+///    (which backups include) are moved at startup.
 ///
 /// Schema v2 key layout (per wallet id):
 ///   OS keystore : `libw_device_share_<walletId>`
@@ -31,6 +35,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Optional normal-wallet biometric credentials use a separate, per-wallet
 /// vault in NormalWalletBiometrics; they never use the plaintext fallback.
 class SecureKeystore {
+  SecureKeystore({DeviceShareBlobStore? blobs})
+    : _blobs = blobs ?? DeviceShareBlobStore.platformDefault();
+
+  /// The password-protected fallback copies; device-only on mobile.
+  final DeviceShareBlobStore _blobs;
+
   // --- legacy schema-v1 single-slot keys (migration source only) ---
   static const _legacyDeviceShare = 'libw_device_share';
   static const _legacyFallbackBlob = 'libw_device_share_blob_v1';
@@ -49,7 +59,64 @@ class SecureKeystore {
   // --- per-wallet key builders (schema v2) ---
   static String _dsKey(String walletId) => 'libw_device_share_$walletId';
   static String _blobKey(String walletId) =>
-      'libw_device_share_blob_v1_$walletId';
+      PrefsDeviceShareBlobStore.key(walletId);
+  static const _blobKeyPrefix = 'libw_device_share_blob_v1_';
+
+  /// [walletId]'s fallback copy. A copy still in SharedPreferences (written
+  /// before it moved to device-only storage) is moved on first read.
+  Future<String?> _readBlob(String walletId) async {
+    final blob = await _blobs.read(walletId);
+    if (blob != null || !_blobs.deviceOnly) return blob;
+    final prefs = await SharedPreferences.getInstance();
+    final legacy = prefs.getString(_blobKey(walletId));
+    if (legacy == null) return null;
+    await _moveOutOfBackup(prefs, walletId, legacy);
+    return legacy;
+  }
+
+  Future<void> _writeBlob(String walletId, String blob) async {
+    await _blobs.write(walletId, blob);
+    if (_blobs.deviceOnly) {
+      await (await SharedPreferences.getInstance()).remove(_blobKey(walletId));
+    }
+  }
+
+  Future<void> _deleteBlob(String walletId) async {
+    await _blobs.delete(walletId);
+    await (await SharedPreferences.getInstance()).remove(_blobKey(walletId));
+  }
+
+  /// Verify-before-delete: the SharedPreferences copy goes only once the
+  /// device-only copy reads back identical.
+  Future<bool> _moveOutOfBackup(
+    SharedPreferences prefs,
+    String walletId,
+    String blob,
+  ) async {
+    try {
+      await _blobs.write(walletId, blob);
+      if (await _blobs.read(walletId) != blob) return false;
+      await prefs.remove(_blobKey(walletId));
+      return true;
+    } catch (e) {
+      debugPrint('[keystore] moving a device share out of backups failed: $e');
+      return false;
+    }
+  }
+
+  /// Move every fallback copy still in SharedPreferences (which iCloud and
+  /// Google backups include) to device-only storage. Idempotent; a copy that
+  /// can't be verified stays where it is and is retried on the next launch.
+  Future<void> moveFallbackCopiesOutOfBackups() async {
+    if (!_blobs.deviceOnly) return;
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().toList()) {
+      if (!key.startsWith(_blobKeyPrefix)) continue;
+      final blob = prefs.getString(key);
+      if (blob == null) continue;
+      await _moveOutOfBackup(prefs, key.substring(_blobKeyPrefix.length), blob);
+    }
+  }
 
   /// Non-biometric OS keystore options — encryption at rest, no user
   /// presence required. Used for the device share when [isSecureStorageUsable].
@@ -122,8 +189,7 @@ class SecureKeystore {
       );
     }
     final blob = await _encryptWithPassword(value, password);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_blobKey(walletId), blob);
+    await _writeBlob(walletId, blob);
   }
 
   /// Persist a device share without introducing an app-specific password.
@@ -154,8 +220,7 @@ class SecureKeystore {
     if (readBack != value) {
       throw StateError('Could not verify secure device storage');
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_blobKey(walletId));
+    await _deleteBlob(walletId);
   }
 
   /// Read [walletId]'s device-share private key. [password] is consulted
@@ -175,7 +240,7 @@ class SecureKeystore {
       if (v != null) return v;
     }
     final prefs = await SharedPreferences.getInstance();
-    var blob = prefs.getString(_blobKey(walletId));
+    var blob = await _readBlob(walletId);
     // Pre-migration safety: until v2 lands, fall back to the legacy
     // single-slot blob (it belongs to the active wallet).
     if (blob == null && prefs.getBool(_spSchemaV2) != true) {
@@ -204,8 +269,8 @@ class SecureKeystore {
         debugPrint('hasDeviceShare keystore read failed: $e');
       }
     }
+    if (await _readBlob(walletId) != null) return true;
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getString(_blobKey(walletId)) != null) return true;
     if (prefs.getBool(_spSchemaV2) != true &&
         prefs.getString(_legacyFallbackBlob) != null) {
       return true;
@@ -223,8 +288,7 @@ class SecureKeystore {
     } catch (_) {
       /* best-effort */
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_blobKey(walletId));
+    await _deleteBlob(walletId);
   }
 
   /// True when the **no-auth OS-keystore** copy of [walletId]'s device share
@@ -318,8 +382,11 @@ class SecureKeystore {
     // 2. Password-encrypted fallback blob (the iCloud-surviving copy).
     final legacyBlob = prefs.getString(_legacyFallbackBlob);
     if (legacyBlob != null) {
-      await prefs.setString(_blobKey(activeWalletId), legacyBlob);
-      if (prefs.getString(_blobKey(activeWalletId)) != legacyBlob) {
+      try {
+        await _writeBlob(activeWalletId, legacyBlob);
+        if (await _blobs.read(activeWalletId) != legacyBlob) verified = false;
+      } catch (e) {
+        debugPrint('[migration] fallback copy failed: $e');
         verified = false;
       }
     }

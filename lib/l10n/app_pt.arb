@@ -1579,5 +1579,8 @@
   "securityChangeContactSaveBackup": "Salve um novo backup agora. Não dependa de um backup anterior a esta alteração.",
   "securityChangeContactBackupUnverified": "O contato pode ter mudado, mas não foi possível verificar as novas chaves de assinatura. Mantenha esta carteira instalada e fale com o suporte antes de tentar novamente.",
   "accountAddImportWalletSubtitle": "Restaure uma carteira com a frase de recuperação ou um backup MPC do Tibane.",
-  "browserPayloadMoreBytes": "Mais {count} bytes não exibidos"
+  "browserPayloadMoreBytes": "Mais {count} bytes não exibidos",
+  "browserExternalTitle": "Abrir outro app?",
+  "browserExternalBody": "Esta página quer abrir um link fora do navegador. Abra somente se você esperava por isso.",
+  "browserExternalOpen": "Abrir"
 }

@@ -3050,5 +3050,8 @@
   "securityChangeContactBackupUnverified": "The contact may have changed, but the new signing keys could not be verified. Keep this wallet installed and contact support before trying again.",
   "accountAddImportWalletSubtitle": "Restore a wallet from a seed phrase or a Tibane MPC backup.",
   "browserPayloadMoreBytes": "{count} more bytes not shown",
-  "@browserPayloadMoreBytes": {"placeholders": {"count": {"type": "int"}}}
+  "@browserPayloadMoreBytes": {"placeholders": {"count": {"type": "int"}}},
+  "browserExternalTitle": "Open another app?",
+  "browserExternalBody": "This page wants to open a link outside the browser. Open it only if you expected it.",
+  "browserExternalOpen": "Open"
 }

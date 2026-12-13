@@ -26,3 +26,12 @@ void logError(String message, [Object? error, StackTrace? stackTrace]) {
   if (stackTrace != null) buffer.write('\n$stackTrace');
   debugPrint(buffer.toString());
 }
+
+/// `debugPrint` writes to the device log (Android logcat, the iOS unified log)
+/// in release builds too, where any app with log access, a bug report or a
+/// connected computer can read it. The wallet code traces errors, wallet and
+/// account ids, addresses and libwallet's own log lines through it, so a
+/// release build drops them all. Call once, first thing in `main`.
+void silenceDebugLogsInRelease({bool release = kReleaseMode}) {
+  if (release) debugPrint = (String? message, {int? wrapWidth}) {};
+}

@@ -18,6 +18,7 @@ import '../../services/uk_compliance_service.dart';
 import '../../services/wallet/libwallet_request_bridge.dart';
 import '../../services/wallet_service.dart';
 import '../../theme/tibane_theme.dart';
+import 'external_link.dart';
 
 const _kBridge = 'libwalletBridge';
 const _kProxyBridge = '__tibaneMainFrameBridge';
@@ -160,17 +161,34 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
   Future<NavigationDecision> _onNavigationRequest(NavigationRequest req) async {
     final uri = Uri.tryParse(req.url);
     if (uri == null) return NavigationDecision.prevent;
-    if (uri.scheme == 'http' ||
-        uri.scheme == 'https' ||
-        uri.scheme == 'about') {
-      return NavigationDecision.navigate;
+    switch (externalLinkPolicy(uri, mainFrame: req.isMainFrame)) {
+      case ExternalLinkPolicy.navigate:
+        return NavigationDecision.navigate;
+      case ExternalLinkPolicy.refuse:
+        return NavigationDecision.prevent;
+      case ExternalLinkPolicy.ask:
+        break;
     }
-    // mailto, tel, solana:, wallet:, intent:, ... → external
+    // mailto, tel, solana:, another wallet's link…: the page can't send the
+    // user to another app on its own. Ask, one prompt at a time, so a page
+    // can't loop prompts either.
+    if (_externalPrompt || !mounted || !widget.active) {
+      return NavigationDecision.prevent;
+    }
+    _externalPrompt = true;
     try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
+      final open = await confirmExternalLink(context, uri);
+      if (open && mounted) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+    } finally {
+      _externalPrompt = false;
+    }
     return NavigationDecision.prevent;
   }
+
+  bool _externalPrompt = false;
 
   Future<void> _onRpc(JavaScriptMessage msg) async {
     if (_client == null || !widget.active) return;

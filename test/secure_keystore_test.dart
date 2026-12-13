@@ -1,6 +1,19 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tibaneapp/services/wallet/device_share_blob_store.dart';
 import 'package:tibaneapp/services/wallet/secure_keystore.dart';
+
+/// A device-only store whose read-back can be made to fail, to check that a
+/// SharedPreferences copy is only removed once the new copy is verified.
+class _FlakyStore extends DeviceOnlyFileBlobStore {
+  _FlakyStore(super.directory);
+  bool corrupt = false;
+  @override
+  Future<String?> read(String walletId) async =>
+      corrupt ? 'corrupt' : super.read(walletId);
+}
 
 /// These tests run without a platform, so `flutter_secure_storage` is
 /// unavailable and `isSecureStorageUsable()` is false — the keystore
@@ -202,5 +215,86 @@ void main() {
         );
       },
     );
+  });
+
+  group('device-only fallback copy (mobile)', () {
+    late Directory dir;
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('tibane-device-only-');
+    });
+    tearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    test('new copies never reach SharedPreferences', () async {
+      final ks = SecureKeystore(
+        blobs: DeviceOnlyFileBlobStore(() async => dir),
+      );
+      await ks.writeDeviceShare(
+        walletId: 'wlt-A',
+        value: 'shareA',
+        password: 'pw',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getKeys().where((k) => k.contains('device_share')), isEmpty);
+      expect(dir.listSync().whereType<File>(), hasLength(1));
+      expect(
+        await ks.readDeviceShare(walletId: 'wlt-A', password: 'pw'),
+        'shareA',
+      );
+      await ks.deleteDeviceShare('wlt-A');
+      expect(dir.listSync().whereType<File>(), isEmpty);
+      expect(await ks.hasDeviceShare('wlt-A'), isFalse);
+    });
+
+    test('copies from older builds move out of backed-up storage', () async {
+      // Written the old way, into SharedPreferences.
+      await SecureKeystore(
+        blobs: PrefsDeviceShareBlobStore(),
+      ).writeDeviceShare(walletId: 'wlt-A', value: 'shareA', password: 'pw');
+      await SecureKeystore(
+        blobs: PrefsDeviceShareBlobStore(),
+      ).writeDeviceShare(walletId: 'wlt-B', value: 'shareB', password: 'pw');
+      final ks = SecureKeystore(
+        blobs: DeviceOnlyFileBlobStore(() async => dir),
+      );
+      await ks.moveFallbackCopiesOutOfBackups();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('libw_device_share_blob_v1_wlt-A'), isNull);
+      expect(prefs.getString('libw_device_share_blob_v1_wlt-B'), isNull);
+      expect(
+        await ks.readDeviceShare(walletId: 'wlt-A', password: 'pw'),
+        'shareA',
+      );
+      expect(
+        await ks.readDeviceShare(walletId: 'wlt-B', password: 'pw'),
+        'shareB',
+      );
+    });
+
+    test('a read moves a leftover copy too', () async {
+      await SecureKeystore(
+        blobs: PrefsDeviceShareBlobStore(),
+      ).writeDeviceShare(walletId: 'wlt-A', value: 'shareA', password: 'pw');
+      final ks = SecureKeystore(
+        blobs: DeviceOnlyFileBlobStore(() async => dir),
+      );
+      expect(
+        await ks.readDeviceShare(walletId: 'wlt-A', password: 'pw'),
+        'shareA',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('libw_device_share_blob_v1_wlt-A'), isNull);
+    });
+
+    test('an unverified move keeps the old copy', () async {
+      await SecureKeystore(
+        blobs: PrefsDeviceShareBlobStore(),
+      ).writeDeviceShare(walletId: 'wlt-A', value: 'shareA', password: 'pw');
+      final store = _FlakyStore(() async => dir)..corrupt = true;
+      await SecureKeystore(blobs: store).moveFallbackCopiesOutOfBackups();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('libw_device_share_blob_v1_wlt-A'), isNotNull);
+    });
   });
 }

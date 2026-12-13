@@ -697,6 +697,13 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     // One-shot, idempotent: move any legacy single-slot device share to the
     // active wallet's per-wallet keys before anything reads it.
     await _keystore.migrateToPerWalletV2(_walletId);
+    // The device share never leaves this phone: move fallback copies written
+    // by older builds out of SharedPreferences, which phone backups include.
+    try {
+      await _keystore.moveFallbackCopiesOutOfBackups();
+    } catch (e) {
+      debugPrint('[keystore] device-only migration deferred: $e');
+    }
     // One-shot: purge the removed legacy biometric password-cache (Phase 3b).
     await _keystore.purgeLegacyBiometricPassword();
     if (hasWallet) notifyListeners();
