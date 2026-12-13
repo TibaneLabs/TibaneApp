@@ -19,6 +19,10 @@ password). The app never custodies funds and is not in the transaction path.
 - **Staking**: ChiefStaker pools for the Tibane Thecat ($ChiefPussy) token.
 - **dApp browser**: in-app WebView with `window.ethereum` / `window.solana`
   injection via libwallet, plus a WalletConnect v2 hub.
+- **Security Center** under Settings brings together [app lock](docs/app-lock.md),
+  local recovery checks, site connections and on-demand EVM token approvals.
+  Disconnecting a site and revoking its on-chain spending permissions are
+  separate actions.
 - **In-app wallets**: create / import (mnemonic + probe + promote), export
   encrypted backup, biometric unlock, password rotation, device-share
   reshare, cloud backup via the system auto-backup directory.
@@ -66,6 +70,10 @@ Android Play Store credentials JSON is gitignored and must be provided
 locally.
 
 ## Contributing
+
+Use the [private reporting instructions](SECURITY.md) for security concerns.
+See the [control review](docs/wallet-security-framework.md) and
+[mobile release checklist](docs/mobile-release-assurance.md) for verification scope.
 
 Issues and PRs welcome. This is the public source for the
 [Tibane app](https://tibane.net) — open-sourced so the wallet code can be

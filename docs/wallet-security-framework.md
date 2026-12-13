@@ -2,7 +2,24 @@
 
 **14 December 2026 · [Tibane 0.1.14+98][app] (source revision `ca440e9`) · [libwallet 0.5.19][lw] · [Coinspect revision 9b70706][wsf]**
 
-## Release decision
+## Build 99 update
+
+[Source revision eb584b5](https://github.com/TibaneLabs/TibaneApp/tree/eb584b5bb36e5c0cfcec755f089d4303b025a18a) adds **Settings → Security Center**. The tables below retain the build 98 baseline and its original test results. The following evidence supplements that review.
+
+| Area | Behavior in build 99 | Verification boundary |
+| --- | --- | --- |
+| WSC 3.1 and 3.4 | The [Security Center](../lib/screens/settings/security_center_screen.dart) shows the configured lock mode and timeout, and offers **Lock now** when enabled. | [Widget tests](../test/security_center_test.dart) cover navigation and the selected wallet. Device authentication still needs hardware evidence. |
+| WSC 4.8 and WSB PERM-004 | Users can open the existing site and WalletConnect management screen from the selected wallet's connection summary. | Disconnecting a site leaves on-chain grants unchanged. |
+| WSB PERM-005 | [Token approvals](../lib/screens/wallet/token_allowances_screen.dart) offers an explicit EVM scan. It reports the account, network, block range and incomplete results. A revocation goes through fee review and a separate signing decision. | The screen explains that the query shares a public address with the RPC provider. The last scan is a session-only snapshot. [Local tests](../test/token_allowances_test.dart) cover scope and review. No live revocation was performed. |
+| WSC 7.4 | The [recovery check](../lib/services/wallet/backup_check.dart) compares encrypted local files and the wallet group manifest where applicable. Phrase and imported-key wallets get private readiness checklists. | [Matching files](../test/backup_check_test.dart) establish local consistency only. Password validity, off-device availability and successful recovery require separate evidence. |
+
+On Linux with Flutter 3.47.9, dependency lockfile enforcement, static analysis and the Android debug build succeeded. The Flutter suite passed 1,373 tests. The only failure was the app icon snapshot, with a 605-pixel difference. The generated PNG matched build 96 byte for byte. The reference image was left unchanged.
+
+Five additional [native EVM and ERC-20 cases](../test/multichain_transfer_audit_test.dart) passed with the Linux libwallet 0.5.19 binary and a loopback RPC fixture. For this run a temporary copy selected Linux and its shared library in place of the usual macOS target. The approval case used a view-only account and stopped at the revocation preview.
+
+Signed device builds, a complete Coinspect benchmark and independent cryptographic review remain pending. Use the [release evidence template](mobile-release-assurance.md) to track these separately.
+
+## Build 98 release decision
 
 The evidence supports specific claims about how Tibane asks for permission, previews a payment, protects recovery screens and keeps the device key on the device. **It does not establish a Coinspect score, certification or comparative rank.** The strongest evidence here is for local app behavior. A release decision also needs evidence from signed builds on devices and independent assurance about the cryptography.
 
