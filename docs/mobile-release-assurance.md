@@ -14,6 +14,26 @@ Use a fresh copy of this template for each release candidate. The [source review
 | Automated checks, results, exclusions and evidence links | |
 | Coinspect revision and applicable mobile or shared IDs | |
 
+## Run the Security Center smoke test
+
+Use a dedicated test device or emulator without personal wallets. Flutter installs a test build under the app’s package ID and may replace an existing installation.
+
+```sh
+flutter pub get --enforce-lockfile
+flutter test --no-pub test/security_center_smoke_test.dart
+flutter devices
+```
+
+Set `DEVICE_ID` to the identifier of the test device listed by Flutter, then run the mobile test.
+
+```sh
+flutter test --no-pub -d "$DEVICE_ID" integration_test/security_center_smoke_test.dart
+```
+
+The [shared scenario](../test/helpers/security_center_smoke.dart) opens Security Center from Settings, enables app lock, changes the idle timeout, locks and unlocks the UI, and declines a sample site connection after checking the displayed permissions. It uses simulated authentication, in-memory preferences, system fonts and a disconnected wallet.
+
+For build 99, the debug APK opened to onboarding offline on an Android 14 x86_64 emulator. The separate integration build passed the scenario on that emulator. Leave signed release, physical device and benchmark results pending until verified separately.
+
 ## Record actual device behavior
 
 Use physical devices with signed builds and disposable, unfunded test wallets. Include both fresh installations and upgrades from the previous release. Use test data only. Keep recovery screens, wallet identifiers, backups, credentials and unredacted logs out of recordings and reports. Record sensitive-screen observations in words.

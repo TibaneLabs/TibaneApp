@@ -193,6 +193,11 @@ List<String> get cjkFallback {
 }
 
 class TibaneTheme {
+  /// Offline UI tests use a system theme and skip font cache access for
+  /// detail text that would otherwise request its own Google Font.
+  @visibleForTesting
+  static bool useSystemDetailFont = false;
+
   static Widget _primaryButtonBackground(
     BuildContext context,
     Set<WidgetState> states,
@@ -454,6 +459,15 @@ TextStyle monoStyle({
   Color color = TibaneColors.text,
   FontWeight? fontWeight,
 }) {
+  if (TibaneTheme.useSystemDetailFont) {
+    return TextStyle(
+      fontSize: fontSize,
+      color: color,
+      fontWeight: fontWeight,
+      letterSpacing: 0,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
   return GoogleFonts.dmSans(
     fontSize: fontSize,
     color: color,
