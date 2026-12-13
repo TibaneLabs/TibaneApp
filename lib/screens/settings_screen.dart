@@ -9,6 +9,7 @@ import '../widgets/tibane_card.dart';
 import 'settings/connections_screen.dart';
 import 'settings/preferences_screen.dart';
 import 'settings/help_faq_screen.dart';
+import 'settings/security_center_screen.dart';
 import 'settings/security_privacy_screen.dart';
 import 'settings/wallets_accounts_screen.dart';
 import 'tools_screen.dart';
@@ -74,6 +75,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: l10n.settingsWalletsAccountsTitle,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const WalletsAccountsScreen()),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SettingsTile(
+            key: const Key('settings-security-center'),
+            icon: Icons.shield_outlined,
+            title: l10n.securityCenterTitle,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SecurityCenterScreen()),
             ),
           ),
           const SizedBox(height: 6),

@@ -24,6 +24,7 @@ import 'password_rotation.dart';
 import 'secure_keystore.dart';
 import 'normal_wallet_biometrics.dart';
 import 'send_transaction.dart';
+import 'token_allowances.dart';
 import 'wallet_group_store.dart';
 import 'logical_wallet.dart';
 import 'wallet_export_format.dart';
@@ -4166,6 +4167,25 @@ class LibwalletBackend extends ChangeNotifier implements WalletBackend {
     );
     await client.transactions.validate(tx);
     return client.transactions.signAndSendSimple(tx, keys: keys);
+  }
+
+  Future<Transaction> revokeAllowanceWithKeys({
+    required AllowanceRevocation reviewed,
+    required List<SigningKey> keys,
+    required bool Function() isCurrent,
+  }) async {
+    final client = await ensureClient();
+    if (!isCurrent() ||
+        !reviewed.canSign ||
+        _signingContexts[keys] != signingContext ||
+        allowanceScope(accountId, publicKey, currentNetwork) !=
+            reviewed.scope) {
+      throw StateError('wallet_operation_changed');
+    }
+    return client.transactions.signAndSendSimple(
+      reviewed.transaction,
+      keys: keys,
+    );
   }
 
   /// Sign [message] with pre-collected per-transaction [keys] (from the sign

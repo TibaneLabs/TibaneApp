@@ -53,9 +53,16 @@ void main() {
     final handling = bridge.handle(request);
     await tester.pumpAndSettle();
     expect(decodeTransactionPayload('evm', '0x00'), [0]);
-    // With no decoded effect the raw details start expanded, and the whole
-    // payload is shown as hex, never truncated.
-    expect(find.text('00'), findsOneWidget);
+    // With no decoded effects the raw details start expanded. The one-byte
+    // fixture is shown in full and can be collapsed and reopened.
+    final raw = find.text('00');
+    expect(raw, findsOneWidget);
+    await tester.tap(find.byType(ExpansionTile));
+    await tester.pumpAndSettle();
+    expect(raw, findsNothing);
+    await tester.tap(find.byType(ExpansionTile));
+    await tester.pumpAndSettle();
+    expect(raw, findsOneWidget);
     // Cancel the fixture; no request can be approved or signed.
     await tester.tap(find.byType(OutlinedButton));
     await tester.pumpAndSettle();
