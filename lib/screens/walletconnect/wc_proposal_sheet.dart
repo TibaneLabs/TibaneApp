@@ -5,6 +5,7 @@ import '../../l10n/l10n.dart';
 import '../../services/wallet/walletconnect_bridge.dart';
 import '../../theme/tibane_theme.dart';
 import '../../utils/context_extensions.dart';
+import '../browser/connect_consent.dart';
 
 class WcSessionApproveResult {
   final List<String> accounts; // CAIP-10 strings
@@ -42,19 +43,12 @@ class _WcProposalSheet extends StatefulWidget {
 }
 
 class _WcProposalSheetState extends State<_WcProposalSheet> {
-  late final Set<String> _selected;
-
-  @override
-  void initState() {
-    super.initState();
-    // Default to selecting every candidate — the dApp asked for them.
-    _selected = widget.candidates.map((c) => c.caip10).toSet();
-  }
+  final _selected = <String>{};
 
   @override
   Widget build(BuildContext context) {
     final p = widget.proposal;
-    final name = p.name.isNotEmpty ? p.name : '(unknown dApp)';
+    final name = p.name.isNotEmpty ? p.name : context.l10n.commonUnknown;
     final url = p.url;
     final required = p.proposal['requiredNamespaces'];
     final optional = p.proposal['optionalNamespaces'];
@@ -103,13 +97,16 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     url,
+                    textDirection: TextDirection.ltr,
                     style: context.tibaneMono(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: context.tibaneColors.textMuted,
                     ),
                   ),
                 ),
               const SizedBox(height: 16),
+              const ConnectionPermissions(),
+              const SizedBox(height: 8),
               if (required is Map && required.isNotEmpty) ...[
                 _SectionLabel(context.l10n.wcProposalRequested),
                 _NamespaceList(map: Map<String, dynamic>.from(required)),
@@ -121,7 +118,10 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                 const SizedBox(height: 8),
               ],
               const SizedBox(height: 4),
-              _SectionLabel(context.l10n.wcProposalAccountsToExpose),
+              Text(
+                context.l10n.connectConsentChoose,
+                style: context.textTheme.titleSmall,
+              ),
               if (widget.candidates.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -135,9 +135,6 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                 ),
               ...widget.candidates.map((c) {
                 final on = _selected.contains(c.caip10);
-                final preview = c.address.length > 14
-                    ? '${c.address.substring(0, 6)}…${c.address.substring(c.address.length - 6)}'
-                    : c.address;
                 return CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
@@ -151,13 +148,13 @@ class _WcProposalSheetState extends State<_WcProposalSheet> {
                     }
                   }),
                   title: Text(
-                    '${c.namespace.toUpperCase()} · ${c.chainId}',
+                    c.chainId,
                     style: context.tibaneMono(fontSize: 12),
                   ),
                   subtitle: Text(
-                    preview,
+                    c.address,
                     style: context.tibaneMono(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: context.tibaneColors.textMuted,
                     ),
                   ),
@@ -236,11 +233,11 @@ class _NamespaceList extends StatelessWidget {
         final spec = e.value is Map
             ? Map<String, dynamic>.from(e.value as Map)
             : const <String, dynamic>{};
-        final chains =
-            (spec['chains'] as List?)?.whereType<String>().toList() ?? const [];
-        final methods =
-            (spec['methods'] as List?)?.whereType<String>().toList() ??
-            const [];
+        final details = {
+          'chains': context.l10n.connectConsentNetworks,
+          'methods': context.l10n.connectConsentMethods,
+          'events': context.l10n.connectConsentEvents,
+        };
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Column(
@@ -253,28 +250,19 @@ class _NamespaceList extends StatelessWidget {
                   color: context.tibaneColors.text,
                 ),
               ),
-              if (chains.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    'chains: ${chains.join(', ')}',
+              for (final detail in details.entries)
+                if (spec[detail.key] case final List values
+                    when values.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(detail.value),
+                  Text(
+                    values.whereType<String>().join(', '),
                     style: context.tibaneMono(
-                      fontSize: 10,
+                      fontSize: 12,
                       color: context.tibaneColors.textMuted,
                     ),
                   ),
-                ),
-              if (methods.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    'methods: ${methods.join(', ')}',
-                    style: context.tibaneMono(
-                      fontSize: 10,
-                      color: context.tibaneColors.textMuted,
-                    ),
-                  ),
-                ),
+                ],
             ],
           ),
         );

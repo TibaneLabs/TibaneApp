@@ -96,8 +96,10 @@ class LibwalletRequestBridge {
     }
     final ok = await showConnectSheet(
       ctx,
-      host: req.host.isEmpty ? '(unknown)' : req.host,
+      host: req.host,
       accountAddress: addr,
+      accountId: accountId,
+      request: req,
     );
     if (!ok || !_isCurrent(req)) {
       await _reject(req.id);

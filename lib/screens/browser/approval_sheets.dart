@@ -7,15 +7,30 @@ import 'package:libwallet/libwallet.dart'
         Account,
         AddNetworkRequest,
         ChainSwitchRequest,
+        ConnectRequest,
         MessageSignRequest,
         Network,
         WatchAssetRequest;
-import 'package:libwallet/libwallet.dart' show TransactionSignRequest;
+import 'package:libwallet/libwallet.dart'
+    show
+        Amount,
+        Asset,
+        NetworkType,
+        PendingRequest,
+        TransactionSignRequest,
+        TxSignEffect,
+        TypedDataSummary,
+        TypedDataToken;
+import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/balances_store.dart';
 import '../../theme/tibane_theme.dart';
 import '../../utils/context_extensions.dart';
 import '../../utils/amount.dart';
+import 'connect_consent.dart';
+
+part 'signing_review.dart';
 
 Future<bool> showTransactionSignSheet(
   BuildContext context, {
@@ -28,51 +43,13 @@ Future<bool> showTransactionSignSheet(
       req.willRevert || req.warnings.any((warning) => warning.isBlocking);
   return await _show(
         context,
-        title: req.decodedMethod.isEmpty
-            ? l10n.activityDetailsTitle
-            : req.decodedMethod.replaceAll('_', ' '),
-        host: req.host,
+        title: l10n.browserReviewTransferCall,
+        host: req.host.isEmpty ? l10n.commonUnknown : req.host,
         approveLabel: l10n.actionApprove,
         canApprove: !blocking,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _KeyValue(l10n.browserApprovalAccount, accountAddress),
-            if (req.networkName.isNotEmpty)
-              _KeyValue(l10n.labelNetwork, req.networkName),
-            for (final effect in req.effects) ...[
-              const Divider(),
-              Text(effect.type.replaceAll('_', ' ')),
-              if (effect.from.isNotEmpty)
-                _KeyValue(l10n.labelFrom, effect.from),
-              if (effect.to.isNotEmpty) _KeyValue(l10n.labelTo, effect.to),
-              if (effect.token.isNotEmpty)
-                _KeyValue(l10n.browserApprovalTokenId, effect.token),
-              if (effect.amount.isNotEmpty)
-                _KeyValue(l10n.browserBaseUnits, effect.amount),
-            ],
-            if (req.feeAmount.isNotEmpty &&
-                BigInt.tryParse(req.feeAmount) != null)
-              _KeyValue(
-                l10n.activityFee,
-                '${formatExactTokenAmount(BigInt.parse(req.feeAmount), req.feeDecimals)} ${req.feeSymbol}',
-              ),
-            if (req.effects.isEmpty)
-              _WarningRow(text: l10n.browserUnknownEffects),
-            for (final warning in req.warnings)
-              _WarningRow(text: warning.message),
-            if (req.willRevert)
-              _WarningRow(
-                text: req.revertReason.isEmpty
-                    ? l10n.activityFailed
-                    : req.revertReason,
-              ),
-            ExpansionTile(
-              title: Text(l10n.browserApprovalPayload),
-              children: [SelectableText(_previewPayload(payload))],
-            ),
-          ],
-        ),
+        requireReview: true,
+        request: req,
+        body: _transactionBody(context, req, payload, accountAddress),
       ) ??
       false;
 }
@@ -81,14 +58,34 @@ Future<bool> showConnectSheet(
   BuildContext context, {
   required String host,
   required String accountAddress,
+  String? accountId,
+  ConnectRequest? request,
 }) async {
   final l10n = context.l10n;
+  final origin = request?.isWalletConnect == true
+      ? host
+      : request?.origin ?? host;
+  final blocked =
+      origin.isEmpty || (request != null && connectionBlocked(request));
   return await _show(
         context,
         title: l10n.browserApprovalConnectTitle,
-        host: host,
+        host: origin.isEmpty ? l10n.commonUnknown : origin,
         approveLabel: l10n.actionConnect,
-        body: _KeyValue(l10n.browserApprovalAccount, accountAddress),
+        canApprove: !blocked,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (request != null)
+              ConnectionIdentity(request: request, accountId: accountId),
+            _KeyValue(l10n.browserApprovalAccount, accountAddress),
+            const SizedBox(height: 16),
+            ConnectionPermissions(
+              disclosure: request?.disclosure,
+              permissions: request?.requestedPermissions ?? const [],
+            ),
+          ],
+        ),
       ) ??
       false;
 }
@@ -105,6 +102,7 @@ Future<bool> showSignSheet(
   return await _show(
         context,
         title: verb,
+        requireReview: true,
         host: host,
         approveLabel: l10n.actionApprove,
         body: Column(
@@ -152,7 +150,7 @@ Future<bool> showMessageSignSheet(
   required String accountAddress,
 }) async {
   final l10n = context.l10n;
-  final host = req.host.isEmpty ? '(unknown)' : req.host;
+  final host = req.host.isEmpty ? l10n.commonUnknown : req.host;
   final verb = _verbForMethod(l10n, req.method);
   final Widget body;
   if (req.structuredData != null) {
@@ -165,7 +163,10 @@ Future<bool> showMessageSignSheet(
   return await _show(
         context,
         title: verb,
+        requireReview: true,
         host: host,
+        request: req,
+        canApprove: !req.warnings.any((warning) => warning.isBlocking),
         approveLabel: l10n.actionSign,
         body: body,
       ) ??
@@ -204,6 +205,7 @@ Widget _typedDataBody(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _KeyValue(l10n.browserApprovalAccount, accountAddress),
+      if (req.typedDataSummary case final summary?) _TypedSummary(summary),
       if (contractLabel.isNotEmpty) ...[
         const SizedBox(height: 12),
         _KeyValue(l10n.labelContract, contractLabel),
@@ -256,6 +258,15 @@ Widget _siweBody(
         const SizedBox(height: 8),
         _KeyValue(l10n.browserApprovalExpires, f['expirationtime']!),
       ],
+      if (req.messageText.isNotEmpty || req.messageBytes.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        _SectionLabel(l10n.browserApprovalMessage),
+        SelectableText(
+          req.messageText.isNotEmpty
+              ? req.messageText
+              : _previewPayload(req.messageBytes),
+        ),
+      ],
       if (req.warnings.isNotEmpty) ...[
         const SizedBox(height: 14),
         for (final w in req.warnings) _WarningRow(text: w.message),
@@ -307,13 +318,7 @@ String _previewPayload(Uint8List bytes) {
     final text = utf8.decode(bytes, allowMalformed: false);
     if (text.runes.every(_isPrintable)) return text;
   } catch (_) {}
-  final n = bytes.length.clamp(0, 128);
-  final hex = bytes
-      .sublist(0, n)
-      .map((b) => b.toRadixString(16).padLeft(2, '0'))
-      .join(' ');
-  final tail = bytes.length > n ? '  …(+${bytes.length - n} bytes)' : '';
-  return '${bytes.length} bytes\n$hex$tail';
+  return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
 }
 
 bool _isPrintable(int rune) =>
@@ -326,6 +331,8 @@ Future<bool?> _show(
   required String approveLabel,
   required Widget body,
   bool canApprove = true,
+  bool requireReview = false,
+  PendingRequest? request,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -334,81 +341,106 @@ Future<bool?> _show(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(ctx).height * .88,
-      ),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: 20 + ctx.keyboardInset,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.tibaneColors.textDim,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+    builder: (ctx) {
+      final peer = request?.isWalletConnect == true
+          ? request?.claimedPeer
+          : null;
+      final content = Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.tibaneColors.textDim,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(title, style: ctx.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(
-                host,
-                style: TextStyle(
-                  color: context.tibaneColors.textMuted,
-                  fontSize: 13,
-                ),
+            ),
+            const SizedBox(height: 16),
+            Text(title, style: ctx.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              host,
+              style: TextStyle(
+                color: context.tibaneColors.textMuted,
+                fontSize: 13,
               ),
-              const SizedBox(height: 16),
-              body,
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: context.tibaneColors.textMuted,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: Text(ctx.l10n.actionReject),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: canApprove
-                          ? () => Navigator.pop(ctx, true)
-                          : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: context.tibaneColors.orange,
-                        foregroundColor: TibaneColors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: Text(
-                        approveLabel,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            ),
+            const SizedBox(height: 16),
+            if (peer != null &&
+                (peer.name.isNotEmpty || peer.url.isNotEmpty)) ...[
+              _WarningRow(text: ctx.l10n.wcProposalConnectingTo),
+              if (peer.name.isNotEmpty) Text(peer.name),
+              if (peer.url.isNotEmpty) Text(peer.url),
+              const Divider(height: 24),
             ],
-          ),
+            body,
+            const SizedBox(height: 20),
+          ],
         ),
-      ),
-    ),
+      );
+      Widget actions(bool reviewed) => Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.tibaneColors.textMuted,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text(ctx.l10n.actionReject),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(
+              onPressed: canApprove && reviewed
+                  ? () => Navigator.pop(ctx, true)
+                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: context.tibaneColors.orange,
+                foregroundColor: TibaneColors.black,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: Text(
+                approveLabel,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ],
+      );
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * .88,
+        ),
+        child: requireReview && canApprove
+            ? _ReviewViewport(content: content, actions: actions)
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    content,
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        0,
+                        20,
+                        20 + ctx.keyboardInset,
+                      ),
+                      child: actions(true),
+                    ),
+                  ],
+                ),
+              ),
+      );
+    },
   );
 }
 
