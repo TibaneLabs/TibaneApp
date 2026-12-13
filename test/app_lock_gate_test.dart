@@ -101,6 +101,49 @@ void main() {
     await _dispose(tester, lock);
   });
 
+  testWidgets('manual lock waits for a deliberate unlock tap', (tester) async {
+    final auth = FakeAppLockAuthenticator();
+    final lock = AppLockController(authenticator: auth);
+    await lock.load();
+    await _pump(tester, lock);
+    await tester.pumpAndSettle();
+    expect(auth.calls, 1);
+    lock.lockNow();
+    await tester.pumpAndSettle();
+    expect(find.text('Private account view'), findsNothing);
+    expect(auth.calls, 1);
+    await tester.tap(find.byKey(const Key('app-lock-unlock')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, 2);
+    expect(find.text('Private account view'), findsOneWidget);
+    await _dispose(tester, lock);
+  });
+
+  testWidgets('idle timeout follows touches and survives restart', (
+    tester,
+  ) async {
+    final auth = FakeAppLockAuthenticator();
+    final lock = AppLockController(authenticator: auth);
+    await lock.load();
+    await _pump(tester, lock);
+    await tester.pumpAndSettle();
+    expect(lock.idleMinutes, 5);
+    await lock.setIdleMinutes(1);
+    await tester.pump(const Duration(seconds: 50));
+    await tester.tap(find.text('Private account view'));
+    await tester.pump(const Duration(seconds: 50));
+    expect(lock.blocksContent, isFalse);
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(lock.needsUnlock, isTrue);
+    expect(auth.calls, 1);
+    await _dispose(tester, lock);
+    final restored = AppLockController(authenticator: auth);
+    await restored.load();
+    expect(restored.idleMinutes, 1);
+    restored.dispose();
+  });
+
   testWidgets(
     'a cancelled prompt stays locked without an automatic retry loop',
     (tester) async {

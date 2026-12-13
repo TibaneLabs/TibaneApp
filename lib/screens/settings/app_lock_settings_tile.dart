@@ -166,6 +166,35 @@ class _AppLockSettingsTileState extends State<AppLockSettingsTile>
                   ],
                 ),
               ),
+              if (lock.enabled) ...[
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.appLockIdle),
+                  trailing: DropdownButton<int>(
+                    key: const Key('app-lock-idle'),
+                    value: lock.idleMinutes,
+                    items: [
+                      for (final minutes in AppLockController.idleOptions)
+                        DropdownMenuItem(
+                          value: minutes,
+                          child: Text(l10n.appLockMinutes(minutes)),
+                        ),
+                    ],
+                    onChanged: canChange
+                        ? (minutes) {
+                            if (minutes != null) lock.setIdleMinutes(minutes);
+                          }
+                        : null,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('app-lock-now'),
+                  icon: const Icon(Icons.lock_outline),
+                  onPressed: canChange ? lock.lockNow : null,
+                  label: Text(l10n.appLockNow),
+                ),
+              ],
               if (failure != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

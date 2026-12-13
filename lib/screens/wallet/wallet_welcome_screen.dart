@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/app_lock_controller.dart';
 import '../../theme/tibane_theme.dart';
+import '../settings/app_lock_settings_tile.dart';
 import 'add_hardware_wallet_screen.dart';
 import '../../widgets/cat_logo.dart';
 import 'inapp_import_screen.dart';
@@ -26,6 +29,7 @@ class WalletWelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final lock = context.watch<AppLockController?>();
     final buttonStyle = FilledButton.styleFrom(
       backgroundColor: context.tibaneColors.orange,
       foregroundColor: TibaneColors.black,
@@ -94,6 +98,24 @@ class WalletWelcomeScreen extends StatelessWidget {
                     icon: const Icon(Icons.usb),
                     label: Text(l10n.hwAddTitle, textAlign: TextAlign.center),
                   ),
+                  if (!showBackButton &&
+                      lock != null &&
+                      lock.ready &&
+                      !lock.enabled)
+                    TextButton.icon(
+                      key: const Key('welcome-app-lock'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AppLockSettingsScreen(controller: lock),
+                        ),
+                      ),
+                      icon: const Icon(Icons.lock_outline, size: 18),
+                      label: Text(
+                        l10n.appLockRecommend,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                 ],
               ),
             ),

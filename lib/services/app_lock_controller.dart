@@ -92,6 +92,11 @@ class AppLockController extends ChangeNotifier {
        _writeMode = writeMode ?? _writePreference;
 
   static const preferenceKey = 'app_lock_enabled_v1';
+  static const idlePreferenceKey = 'app_lock_idle_minutes_v1';
+  static const idleOptions = [1, 5, 10, 15];
+  static const defaultIdleMinutes = 5;
+  int _idleMinutes = defaultIdleMinutes;
+  bool _explicitUnlock = false;
   final AppLockAuthenticator _auth;
   final Future<AppLockMode> Function() _readMode;
   final Future<void> Function(AppLockMode) _writeMode;
@@ -117,6 +122,8 @@ class AppLockController extends ChangeNotifier {
   bool get blocksContent => !_ready || (enabled && (_locked || _shield));
   bool get privacyOnly => _ready && enabled && !_locked && _shield;
   int get lockSession => _epoch;
+  int get idleMinutes => _idleMinutes;
+  bool get requiresUnlockTap => _explicitUnlock;
   AppLockFailure? get failure => _failure;
 
   static Future<AppLockMode> _readPreference() async {
@@ -166,7 +173,13 @@ class AppLockController extends ChangeNotifier {
     notifyListeners();
     try {
       final value = await _readMode();
+      final savedMinutes = (await SharedPreferences.getInstance()).get(
+        idlePreferenceKey,
+      );
       if (_disposed) return;
+      _idleMinutes = savedMinutes is int && idleOptions.contains(savedMinutes)
+          ? savedMinutes
+          : defaultIdleMinutes;
       _mode = value;
       _locked = enabled;
       _ready = true;
@@ -206,6 +219,7 @@ class AppLockController extends ChangeNotifier {
       if (_disposed || epoch != _epoch || _background) return;
       if (ok) {
         _locked = false;
+        _explicitUnlock = false;
       } else {
         _failure = AppLockFailure.authentication;
       }
@@ -267,6 +281,44 @@ class AppLockController extends ChangeNotifier {
         _failure = AppLockFailure.authentication;
       }
       return false;
+    } finally {
+      _busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Manual and idle locks wait for a tap so Face ID cannot immediately
+  /// reopen the screen while the user is still looking at the phone.
+  void lockNow() {
+    if (_disposed || !_ready || !enabled || _locked) return;
+    _epoch++;
+    _locked = true;
+    _explicitUnlock = true;
+    _failure = null;
+    if (_busy) unawaited(_cancel());
+    notifyListeners();
+  }
+
+  Future<void> setIdleMinutes(int minutes) async {
+    if (_disposed ||
+        !enabled ||
+        blocksContent ||
+        _busy ||
+        !idleOptions.contains(minutes) ||
+        minutes == _idleMinutes) {
+      return;
+    }
+    _busy = true;
+    _failure = null;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setInt(idlePreferenceKey, minutes)) {
+        throw StateError('idle_preference_not_saved');
+      }
+      _idleMinutes = minutes;
+    } catch (_) {
+      _failure = AppLockFailure.saving;
     } finally {
       _busy = false;
       if (!_disposed) notifyListeners();

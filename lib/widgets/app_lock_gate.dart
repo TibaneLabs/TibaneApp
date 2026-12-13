@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
 import '../services/app_lock_controller.dart';
@@ -19,11 +20,25 @@ class AppLockGate extends StatefulWidget {
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   int? _lastAutoAttempt;
   bool _scheduled = false;
+  Timer? _idle;
+
+  void _activity() {
+    final lock = widget.controller;
+    _idle?.cancel();
+    if (!lock.enabled || lock.blocksContent || lock.busy) return;
+    _idle = Timer(Duration(minutes: lock.idleMinutes), lock.lockNow);
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent) _activity();
+    return false;
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKey);
     widget.controller.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -51,6 +66,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   void _changed() {
     if (!mounted) return;
+    _activity();
     if (widget.controller.blocksContent) {
       FocusManager.instance.primaryFocus?.unfocus();
     }
@@ -61,6 +77,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       if (!mounted) return;
       final lock = widget.controller;
       if (!lock.needsUnlock ||
+          lock.requiresUnlockTap ||
           !lock.foreground ||
           lock.busy ||
           _lastAutoAttempt == lock.lockSession) {
@@ -74,6 +91,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _idle?.cancel();
+    HardwareKeyboard.instance.removeHandler(_onKey);
     widget.controller.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -93,7 +112,12 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               excluding: lock.blocksContent,
               child: Offstage(
                 offstage: lock.blocksContent,
-                child: widget.child,
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (_) => _activity(),
+                  onPointerSignal: (_) => _activity(),
+                  child: widget.child,
+                ),
               ),
             ),
           ),
