@@ -23,7 +23,7 @@ class NativeLibrariesTest(unittest.TestCase):
         self.pins = {}
         self.entries = {}
         for abi, arch in inventory.ABIS.items():
-            path = f"{abi}/liblibwallet-android-{arch}-v0.5.19.so"
+            path = f"{abi}/liblibwallet-android-{arch}-v0.5.20.so"
             data = f"unstripped {arch}".encode()
             (self.inputs / abi).mkdir(parents=True)
             (self.inputs / path).write_bytes(data)
@@ -83,8 +83,8 @@ class DependencyTest(unittest.TestCase):
             (root / ".dart_tool/package_config.json").write_text(json.dumps(config))
             package = root / "mock"
             package.mkdir()
-            (package / "pubspec.yaml").write_text("version: 0.5.19\n")
-            data = b'{"version":"0.5.19","assets":{}}'
+            (package / "pubspec.yaml").write_text("version: 0.5.20\n")
+            data = b'{"version":"0.5.20","assets":{}}'
             manifest = package / "native_checksums.json"
             manifest.write_bytes(data)
             with patch.object(inventory, "MANIFEST_SHA256", inventory.digest(data)):

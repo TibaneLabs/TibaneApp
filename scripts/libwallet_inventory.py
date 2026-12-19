@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline evidence for Tibane's libwallet 0.5.19 integration. Python 3.11+."""
+"""Offline evidence for Tibane's libwallet 0.5.20 integration. Python 3.11+."""
 
 import argparse
 import hashlib
@@ -17,13 +17,13 @@ from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.5.19"
+VERSION = "0.5.20"
 # Review these together when the dependency changes. The native manifest is
 # generated at publication and is absent from the upstream Git tree.
-REVISION = "66634a5e56972495b27a164e5535739abecad8d8"
-PUB_SHA256 = "3232ba2cf343be4364a808eca4fae2c6bbd87231948e1752c5e9d93e2f94bf85"
-MANIFEST_SHA256 = "9ddde7162b6cf514dbc9281a47ff3afa49f536d22d16296ce352a6e39db0d46b"
-POD_CHECKSUM = "cfca70d676e0cfa95d2fbc6554cb8ad2820d99ce"
+REVISION = "7b21bda57572a0f5f53519e1acb7a49425e9d565"
+PUB_SHA256 = "556f8de3afe63d701b607de96d082ab732c59bc924274f88595e53061005880d"
+MANIFEST_SHA256 = "a7925348ba7e73fcf0b656e78c7780b0c29b7ad136716a30e32edc92890a51b5"
+POD_CHECKSUM = "882484a8e8b423831aaf4cb772df9b620bf1fdfd"
 ABIS = {"arm64-v8a": "arm64", "armeabi-v7a": "arm", "x86_64": "x64"}
 
 

@@ -34,6 +34,7 @@ enum WalletErrorKey {
   promotionIdentityChanged,
   swapsUnsupportedNetwork,
   swapServiceUnavailable,
+  swapSecurityRefused,
   swapRejected,
   invalidSwapRequest,
   swapsTemporarilyUnavailable,
@@ -161,6 +162,8 @@ class WalletError {
         return l10n.walletErrorSwapsUnsupportedNetwork;
       case WalletErrorKey.swapServiceUnavailable:
         return l10n.walletErrorSwapServiceUnavailable;
+      case WalletErrorKey.swapSecurityRefused:
+        return l10n.walletErrorSwapSecurityRefused;
       case WalletErrorKey.swapRejected:
         return l10n.walletErrorSwapRejected;
       case WalletErrorKey.invalidSwapRequest:
@@ -227,6 +230,17 @@ class WalletError {
   }
 
   static WalletError _fromLibwalletException(LibwalletException e) {
+    // libwallet refused to sign for the user's safety (403, `rule` set).
+    // Not an outage: retrying the same quote fails the same way.
+    if (isSecurityRefusal(e)) {
+      return WalletError(
+        message:
+            'Swap refused: the transaction did not match the quote. Nothing was sent.',
+        raw: _rawOf(e),
+        code: e.code,
+        key: WalletErrorKey.swapSecurityRefused,
+      );
+    }
     // Stable transport/RPC codes we can trust win over message text.
     if (_silentCodes.contains(e.code)) {
       return WalletError(
@@ -282,6 +296,11 @@ class WalletError {
     }
     return null;
   }
+
+  /// True when libwallet declined to sign for the user's safety.
+  static bool isSecurityRefusal(Object e) =>
+      e is LibwalletException &&
+      (e.isSecurityRefusal || e.message.startsWith('security_refused'));
 
   @override
   String toString() =>

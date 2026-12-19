@@ -139,6 +139,8 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   bool _swapping = false;
   bool _reviewingSwap = false;
   String? _error;
+  // Public support report for a libwallet security refusal (has the address).
+  String? _errorReport;
 
   // Output token metadata cache (for decimals)
   int _outputDecimals = 9;
@@ -308,6 +310,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         _quoteOutUi = null;
         _quoteError = null;
         _error = null;
+        _errorReport = null;
         _loadingQuote = false;
         _loadingMax = false;
         _maxSpendableRaw = null;
@@ -337,6 +340,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         _quoteOutUi = null;
         _quoteError = null;
         _error = null;
+        _errorReport = null;
         _amountController.clear();
       });
     }
@@ -550,6 +554,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     setState(() {
       _loadingHoldings = true;
       _error = null;
+      _errorReport = null;
     });
 
     try {
@@ -870,6 +875,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         _loadingQuote = false;
         _quoteError = null;
         _error = null;
+        _errorReport = null;
         _hasQuote = false;
         _lwQuote = null;
         _jupiterQuote = null;
@@ -1054,6 +1060,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     setState(() {
       _swapping = true;
       _error = null;
+      _errorReport = null;
     });
 
     try {
@@ -1154,6 +1161,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       if (!mounted) return;
       setState(() {
         _error = walletErrorMessageForContext(context, e);
+        _errorReport = WalletError.isSecurityRefusal(e)
+            ? (e as lw.LibwalletException).supportReport
+            : null;
       });
     } finally {
       if (mounted) {
@@ -1255,6 +1265,16 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     return _jupiter.executeSwap(
       signedTransactionBase64: signedBase64,
       requestId: q.requestId,
+    );
+  }
+
+  Future<void> _copyErrorReport() async {
+    final report = _errorReport;
+    if (report == null) return;
+    await Clipboard.setData(ClipboardData(text: report));
+    if (!mounted) return;
+    context.showSnackBar(
+      SnackBar(content: Text(context.l10n.swapCopyReportDone)),
     );
   }
 
@@ -1573,6 +1593,16 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                    if (_error != null && _errorReport != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: TextButton.icon(
+                          key: const Key('swap-copy-report'),
+                          onPressed: _copyErrorReport,
+                          icon: const Icon(Icons.copy, size: 16),
+                          label: Text(l10n.swapCopyReport),
                         ),
                       ),
 

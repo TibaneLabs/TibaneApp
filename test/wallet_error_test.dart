@@ -251,6 +251,54 @@ void main() {
         );
       });
     }
+    for (final language in ['en', 'pt', 'fr', 'ja']) {
+      test(
+        'swap security refusals are not shown as an outage in $language',
+        () async {
+          final l10n = await AppLocalizations.delegate.load(Locale(language));
+          const wallet = 'So1anaWa11etAddre55xxxxxxxxxxxxxxxxxxxxxxxx';
+          const refusal = LibwalletException(
+            code: '403',
+            message:
+                'security_refused: SOL transfer to $wallet foreign account',
+            details: {
+              'kind': 'security_refusal',
+              'rule': 'solana.sol_transfer_foreign',
+            },
+          );
+          for (final error in <Object>[
+            refusal,
+            // Older payloads without details still carry the prefix.
+            const LibwalletException(
+              code: '403',
+              message: 'security_refused: SOL transfer to $wallet',
+            ),
+          ]) {
+            expect(WalletError.isSecurityRefusal(error), isTrue);
+            final mapped = WalletError.from(error);
+            expect(mapped.key, WalletErrorKey.swapSecurityRefused);
+            expect(
+              mapped.localizedMessage(l10n),
+              l10n.walletErrorSwapSecurityRefused,
+            );
+            expect(mapped.localizedMessage(l10n), isNot(contains(wallet)));
+          }
+          expect(
+            refusal.supportReport,
+            contains('solana.sol_transfer_foreign'),
+          );
+          const outage = LibwalletException(
+            code: '502',
+            message: 'provider_unavailable: upstream timeout',
+          );
+          expect(WalletError.isSecurityRefusal(outage), isFalse);
+          expect(
+            WalletError.from(outage).key,
+            isNot(WalletErrorKey.swapSecurityRefused),
+          );
+        },
+      );
+    }
     const raw =
         'env error: rest Crypto/Okx:quote error: OKX API error 51006 '
         'on GET /api/v6/dex/aggregator/quote: Input value is too low. '
