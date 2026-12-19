@@ -1,4 +1,4 @@
-# Cryptography review handoff for libwallet 0.5.20
+# Cryptography review handoff for libwallet 0.5.21
 
 This packet identifies the components and binaries a reviewer should receive. Use the [mobile release record](mobile-release-assurance.md) for device behavior, release decisions and follow-up owners. **Independent assessment remains pending.**
 
@@ -6,12 +6,12 @@ This packet identifies the components and binaries a reviewer should receive. Us
 
 | Component | Reference |
 | --- | --- |
-| Tibane source baseline | The commit that moves the app to libwallet 0.5.20, on top of [Build 100, commit aa56bb8](https://github.com/TibaneLabs/TibaneApp/tree/aa56bb8a53810f5d58e0ab39055ccfb924bf08c8). Use the build commit that follows it for a store candidate. |
-| Upstream source | [KarpelesLab/libwallet at 7b21bda](https://github.com/KarpelesLab/libwallet/tree/7b21bda57572a0f5f53519e1acb7a49425e9d565), tag v0.5.20 |
-| [Pub package](https://pub.dev/packages/libwallet/versions/0.5.20) | The [app lockfile](../pubspec.lock) pins the archive SHA-256 to `556f8de3afe63d701b607de96d082ab732c59bc924274f88595e53061005880d`. |
-| Published native manifest | The resolved package's `native_checksums.json` has SHA-256 `a7925348ba7e73fcf0b656e78c7780b0c29b7ad136716a30e32edc92890a51b5`. The [build hook](https://github.com/KarpelesLab/libwallet/blob/7b21bda57572a0f5f53519e1acb7a49425e9d565/dart/hook/build.dart) describes how the published package supplies these pins. |
-| [Rust lockfile](https://github.com/KarpelesLab/libwallet/blob/7b21bda57572a0f5f53519e1acb7a49425e9d565/rust/Cargo.lock) | SHA-256 `b42ecb0912531c9a656e9f739f1c0cc9b58818e4b1a6b89c4538ee6e74ff0179`. Its 150 records include purecrypto 0.10.7, bottlers 0.1.5, tsslib 0.2.18 and outscript 0.2.8 and 0.4.2. Record the actual target and enabled features separately. |
-| [iOS pod lock](../ios/Podfile.lock) | libwallet 0.5.20, spec checksum `882484a8e8b423831aaf4cb772df9b620bf1fdfd`. The device static archive and final signed build have separate identities. |
+| Tibane source baseline | The commit that moves the app to libwallet 0.5.21, on top of [Build 101, commit 0ee8891](https://github.com/TibaneLabs/TibaneApp/tree/0ee889123a5351dcc234674d5b2a0eedc60cc095). Use the build commit that follows it for a store candidate. |
+| Upstream source | [KarpelesLab/libwallet at 0eb0968](https://github.com/KarpelesLab/libwallet/tree/0eb0968c4ea61c509e667813669967589d013c54), tag v0.5.21 |
+| [Pub package](https://pub.dev/packages/libwallet/versions/0.5.21) | The [app lockfile](../pubspec.lock) pins the archive SHA-256 to `ca81a4206e4512d0a14b6848879535a3f009073fc4a7db3c6c3030c14e407894`. |
+| Published native manifest | The resolved package's `native_checksums.json` has SHA-256 `51bf442b3961e89a2a7bc024cfedad83d71f4a3277ceea9b146cb92f8264a806`. The [build hook](https://github.com/KarpelesLab/libwallet/blob/0eb0968c4ea61c509e667813669967589d013c54/dart/hook/build.dart) describes how the published package supplies these pins. |
+| [Rust lockfile](https://github.com/KarpelesLab/libwallet/blob/0eb0968c4ea61c509e667813669967589d013c54/rust/Cargo.lock) | SHA-256 `135f3f51a798e6e776738bb36bbfd677538b107c259eb6bf27310bfe15bd43af`. Its 150 records include purecrypto 0.10.7, bottlers 0.1.5, tsslib 0.2.18 and outscript 0.2.8 and 0.4.2. Record the actual target and enabled features separately. |
+| [iOS pod lock](../ios/Podfile.lock) | libwallet 0.5.21, spec checksum `72c6d15dc65ddd1c0a9843d028b6ee3a6c574282`. The device static archive and final signed build have separate identities. |
 
 ## Generate evidence offline
 
@@ -41,21 +41,21 @@ The tool checks the package ID and version against the app, checks each unstripp
 
 ### Observed debug build
 
-A local universal debug APK, built on macOS from the libwallet 0.5.20 change before the build-number bump, reported `net.tibane.tibaneapp` version 0.1.14+100 and had SHA-256 `13d7f7e09eda30f482e712aef39c0b3527a752ae9a567c8ce26f8386eac301ec`. It used the macOS (`darwin-x86_64`) NDK 28.2.13676358 `llvm-strip` and build-tools 36.0.0 `aapt`. All three stripped outputs matched the corresponding APK entry.
+A local universal debug APK, built on macOS from the libwallet 0.5.21 change before the build-number bump, reported `net.tibane.tibaneapp` version 0.1.14+101 and had SHA-256 `361804703d4a13c839e1d14af3be9563806613155de9a2091555a8be04142c16`. It used the macOS (`darwin-x86_64`) NDK 28.2.13676358 `llvm-strip` and build-tools 36.0.0 `aapt`. All three stripped outputs matched the corresponding APK entry.
 
 | ABI | Input SHA-256 | Packaged SHA-256 |
 | --- | --- | --- |
-| arm64-v8a | `233b5e39b073350d122bb326ef0cb7c81369d5aa5c65cdba6985a937056eb647` | `e9a50aaff6062b86cebf0a7cea9e0e63142461a2c111ba856712ff3b30844a47` |
-| armeabi-v7a | `fe4b3b2ac71a8d6f70d02a30e1a469b70b9b347dffa95797d69df6de42e1e847` | `fb26a57c6c55a0027b9a8d29bcef649fc235d1c698a6805938a42ae67300f37e` |
-| x86_64 | `e2eacb3c510c080de6521fc87164b452a36b190e78cc2f786fec928d08305df3` | `e2c9c8e2174747356c25005a50e3559877a4330a79f0dc43ed1336a4c57fdd18` |
+| arm64-v8a | `a0bfcc7db6ae6789f18410d95bc7fadfe451241fe23ef6b0dd39e728794ab14b` | `62039d915e8acf5b2be5c28f6bedb7f0e7523d38c690495666b7a81e525e2f05` |
+| armeabi-v7a | `2c393490e651abf8770ff3ae062475836e0d6d1be766cae9121c08ca3395edf8` | `a07f3596b3ea2ce63853d166f0e57dc5306f1b4505237c0ec0dba5da580f137d` |
+| x86_64 | `0536fd10c18d7ae968a6ec4f076dd8a06cf6f9fbff9d1ab521ad21f7f46918c5` | `abf0418c1a3d723dd25b8bf72b5c15b0c4f094da274c8f7c17dc62b65bf6f070` |
 
-The separately downloaded [Pub archive](https://pub.dev/api/archives/libwallet-0.5.20.tar.gz) matched the lockfile hash above. The [iOS ARM64 archive](https://github.com/KarpelesLab/libwallet/releases/download/v0.5.20/liblibwallet-ios-arm64.a) matched the native manifest SHA-256 `f4960cb310b83305b0142314786030deeba93cb94c0c81052300b7c83153cecd`. Confirm the actual device build links that input when reviewing its signed artifact.
+The separately downloaded [Pub archive](https://pub.dev/api/archives/libwallet-0.5.21.tar.gz) matched the lockfile hash above. The [iOS ARM64 archive](https://github.com/KarpelesLab/libwallet/releases/download/v0.5.21/liblibwallet-ios-arm64.a) matched the native manifest SHA-256 `b493f7d07e6819e340371f23fdf084bd59ed07cf66cf57cfec84773978334991`. Confirm the actual device build links that input when reviewing its signed artifact.
 
 The source revision in each report identifies the checkout at measurement time. Bind the actual candidate to its source with a clean build record from CI, including commit, toolchain, target features, package provenance and signing identity. These measurements leave the provenance of any future store build and the relationship between the upstream Rust source and its published binary to be verified.
 
 ## Independent reviewer brief
 
-1. **Signing and key lifecycle.** Cover key creation and derivation, sealing and recovery, threshold signing, device authorization and transaction encoding. Account for both outscript versions in the lockfile. Identify which components are actually linked for each target. Use [libwallet's stated review scope](https://github.com/KarpelesLab/libwallet/blob/v0.5.20/docs/wallet-security-framework.md#g15-third-party-crypto-audit) as context.
+1. **Signing and key lifecycle.** Cover key creation and derivation, sealing and recovery, threshold signing, device authorization and transaction encoding. Account for both outscript versions in the lockfile. Identify which components are actually linked for each target. Use [libwallet's stated review scope](https://github.com/KarpelesLab/libwallet/blob/v0.5.21/docs/wallet-security-framework.md#g15-third-party-crypto-audit) as context.
 2. **App integration.** Trace responsibility across [signing policy](../lib/services/wallet/signing.dart), [device storage](../lib/services/wallet/secure_keystore.dart), [biometric authorization](../lib/services/wallet/normal_wallet_biometrics.dart), Dart bindings and platform code. Include the relationship between the user-approved transaction and its final native representation.
 3. **Evidence and conclusions.** Provide the reviewer with the exact source references, JSON reports, retained build inputs and restricted build records. Request a signed or otherwise attributable report listing independence, scope, exclusions, component revisions, artifact hashes, conclusions and any items requiring follow-up. Track the review of any revised candidate separately.
 

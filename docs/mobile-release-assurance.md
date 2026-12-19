@@ -58,7 +58,7 @@ Attach a copy of the [Coinspect mobile evidence worksheet](coinspect-mobile-evid
 
 ## Independent review
 
-Use the [cryptography review handoff](crypto-review-handoff.md) to generate an inventory for the exact candidate. Give the reviewer the source revisions, dependency lockfiles, native build provenance, architecture and supported wallet types. Use the [libwallet 0.5.20 assessment][libwallet] as background and identify any differences in the candidate.
+Use the [cryptography review handoff](crypto-review-handoff.md) to generate an inventory for the exact candidate. Give the reviewer the source revisions, dependency lockfiles, native build provenance, architecture and supported wallet types. Use the [libwallet 0.5.21 assessment][libwallet] as background and identify any differences in the candidate.
 
 Request a written assessment covering these responsibilities.
 
@@ -74,5 +74,5 @@ Record the release owner, decision date, artifact identifiers, outstanding work,
 
 [wsc]: https://github.com/coinspect/wallet-security-framework/tree/9b707066ffb37182683bd4e36f19cfd891694a54/WSC
 [wsb]: https://github.com/coinspect/wallet-security-framework/tree/9b707066ffb37182683bd4e36f19cfd891694a54/WSB
-[libwallet]: https://github.com/KarpelesLab/libwallet/blob/v0.5.20/docs/wallet-security-framework.md
-[crypto]: https://github.com/KarpelesLab/libwallet/blob/v0.5.20/docs/wallet-security-framework.md#g15-third-party-crypto-audit
+[libwallet]: https://github.com/KarpelesLab/libwallet/blob/v0.5.21/docs/wallet-security-framework.md
+[crypto]: https://github.com/KarpelesLab/libwallet/blob/v0.5.21/docs/wallet-security-framework.md#g15-third-party-crypto-audit

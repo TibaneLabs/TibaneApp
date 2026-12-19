@@ -136,6 +136,8 @@ void main() {
           ],
           'getTransaction' => {
             'meta': {'err': null},
+            'version':
+                (body['params'] as List)[1]['maxSupportedTransactionVersion'],
           },
           _ => throw StateError('Unexpected method: $method'),
         };
@@ -169,6 +171,11 @@ void main() {
     expect(
       (await service.getParsedTransaction('test-signature'))!['meta']['err'],
       isNull,
+    );
+    // A v1 transaction must not be refused by the node.
+    expect(
+      (await service.getParsedTransaction('test-signature'))!['version'],
+      1,
     );
     expect(methods.last, 'getTransaction');
     service.dispose();

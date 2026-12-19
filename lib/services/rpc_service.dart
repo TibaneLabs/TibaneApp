@@ -73,7 +73,9 @@ class RpcService {
       {
         'encoding': 'jsonParsed',
         'commitment': 'confirmed',
-        'maxSupportedTransactionVersion': 0,
+        // Solana v1 (SIMD-0385) transactions are live on mainnet; asking for
+        // version 0 makes the node refuse them, as libwallet's sync does too.
+        'maxSupportedTransactionVersion': 1,
       },
     ]);
     return result == null ? null : Map<String, dynamic>.from(result as Map);
