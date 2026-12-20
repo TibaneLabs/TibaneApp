@@ -60,7 +60,8 @@ class MpcActivationWarningScreen extends StatelessWidget {
     return _BackupNoticeScreen(
       title: l10n.mpcActivationBackupWarningTitle,
       body: body ?? l10n.mpcActivationBackupWarningBody,
-      primaryLabel: l10n.actionConfirm,
+      acknowledgement: l10n.mpcBackupAcknowledgement,
+      primaryLabel: l10n.mpcBackupUnderstand,
       secondaryLabel: l10n.actionCancel,
       onPrimary: () => Navigator.of(context).pop(true),
       onSecondary: () => Navigator.of(context).pop(false),
@@ -73,6 +74,7 @@ class _BackupNoticeScreen extends StatelessWidget {
   const _BackupNoticeScreen({
     required this.title,
     required this.body,
+    this.acknowledgement,
     required this.primaryLabel,
     this.secondaryLabel,
     required this.onPrimary,
@@ -82,6 +84,7 @@ class _BackupNoticeScreen extends StatelessWidget {
 
   final String title;
   final String body;
+  final String? acknowledgement;
   final String primaryLabel;
   final String? secondaryLabel;
   final VoidCallback onPrimary;
@@ -154,6 +157,26 @@ class _BackupNoticeScreen extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: compactHeight ? 14 : 18),
+                  if (acknowledgement case final text?) ...[
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * 0.45,
+                      ),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: Text(
+                          text,
+                          style: TextStyle(
+                            color: context.tibaneColors.text,
+                            fontSize: compactHeight ? 15 : 17.1,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: compactHeight ? 12 : 16),
+                  ],
                   GradientButton(
                     label: primaryLabel,
                     expanded: true,

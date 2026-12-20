@@ -3035,6 +3035,8 @@
   "mpcDeviceResetBackupWarningBody": "Once the device-key reset is complete, your previous backup will no longer work.\n\nAfter the reset, export and save a new backup file. You will need this new backup to restore your wallet in the future.",
   "mpcActivationBackupWarningTitle": "You will need a new backup",
   "mpcActivationBackupWarningBody": "Once 2FA activation is complete, your previous backup will no longer work.\n\nAfter activation, export and save a new backup file. You will need this new backup to restore your wallet in the future.",
+  "mpcBackupAcknowledgement": "Confirm that you understand you will need to save a new backup after this action.",
+  "mpcBackupUnderstand": "I understand",
   "walletTokenSearchHint": "ticker, name or CA",
   "securityMpcWalletTitle": "MPC Wallet",
   "securityMpcWalletsOnly": "MPC wallets only",
