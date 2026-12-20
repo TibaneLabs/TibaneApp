@@ -375,7 +375,28 @@ class _InAppImportPrivateKeyScreenState
         ),
         const SizedBox(height: 8),
         SegmentedButton<PrivateKeyImportChain>(
+          key: const Key('import-account-network-selector'),
           showSelectedIcon: false,
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? context.tibaneColors.orange.withValues(alpha: 0.16)
+                  : context.tibaneColors.inset,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? context.tibaneColors.orange
+                  : context.tibaneColors.textMuted,
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(
+                color: context.tibaneColors.orange.withValues(alpha: 0.40),
+              ),
+            ),
+            overlayColor: WidgetStatePropertyAll(
+              context.tibaneColors.orange.withValues(alpha: 0.10),
+            ),
+          ),
           segments: [
             for (final chain in PrivateKeyImportChain.values)
               ButtonSegment(
@@ -460,17 +481,27 @@ class _InAppImportPrivateKeyScreenState
           ),
         ),
         const SizedBox(height: 14),
-        TextField(
-          controller: _nameCtrl,
-          textInputAction: TextInputAction.next,
-          maxLines: 1,
-          style: TextStyle(color: context.tibaneColors.text, fontSize: 16),
-          decoration: InputDecoration(
-            hintText: l10n.accountSwitcherAccountName,
-            hintStyle: TextStyle(
-              color: context.tibaneColors.textMuted,
-              fontSize: 16,
+        ExcludeSemantics(
+          child: Text(
+            l10n.accountSwitcherAccountName,
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : context.tibaneColors.text,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: l10n.accountSwitcherAccountName,
+          child: TextField(
+            key: const ValueKey('private-key-account-name'),
+            controller: _nameCtrl,
+            textInputAction: TextInputAction.next,
+            maxLines: 1,
+            style: TextStyle(color: context.tibaneColors.text, fontSize: 16),
           ),
         ),
         if (_error != null) ...[

@@ -1592,6 +1592,8 @@
   "mpcDeviceResetBackupWarningBody": "この端末の鍵の置き換えが完了すると、以前のバックアップは使えなくなります。\n\n置き換えの後、新しいバックアップファイルをエクスポートして保存してください。今後ウォレットを復元するには、この新しいバックアップが必要です。",
   "mpcActivationBackupWarningTitle": "新しいバックアップが必要です",
   "mpcActivationBackupWarningBody": "2FAによる有効化が完了すると、以前のバックアップは使えなくなります。\n\n有効化の後、新しいバックアップファイルをエクスポートして保存してください。今後ウォレットを復元するには、この新しいバックアップが必要です。",
+  "mpcBackupAcknowledgement": "この操作の後に新しいバックアップを保存する必要があることを確認してください。",
+  "mpcBackupUnderstand": "理解しました",
   "walletTokenSearchHint": "ティッカー、名前、またはCA",
   "securityMpcWalletTitle": "MPCウォレット",
   "securityMpcWalletsOnly": "MPCウォレット専用です",

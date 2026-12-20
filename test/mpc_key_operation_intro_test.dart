@@ -152,7 +152,17 @@ void main() {
             expect(find.text(paragraph), findsOneWidget);
           }
           expect(accepted, isNull);
-          final confirm = find.text(l10n.actionConfirm);
+          final confirm = find.text(l10n.mpcBackupUnderstand);
+          final acknowledgement = find.text(l10n.mpcBackupAcknowledgement);
+          expect(acknowledgement.hitTestable(), findsOneWidget);
+          expect(
+            tester.widget<Text>(acknowledgement).style?.fontWeight,
+            FontWeight.w700,
+          );
+          expect(
+            tester.getBottomLeft(acknowledgement).dy,
+            lessThan(tester.getTopLeft(confirm).dy),
+          );
           expect(confirm.hitTestable(), findsOneWidget);
           expect(find.text(l10n.actionCancel).hitTestable(), findsOneWidget);
           await tester.tap(confirm);
@@ -195,7 +205,7 @@ void main() {
           find
               .text(
                 contactWarning
-                    ? l10n.actionConfirm
+                    ? l10n.mpcBackupUnderstand
                     : l10n.postCreateBackupButton,
               )
               .hitTestable(),
@@ -206,6 +216,7 @@ void main() {
           contactWarning ? findsOneWidget : findsNothing,
         );
         if (!contactWarning) {
+          expect(find.text(l10n.mpcBackupAcknowledgement), findsNothing);
           expect(find.byType(TextButton), findsNothing);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();

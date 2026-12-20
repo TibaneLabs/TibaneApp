@@ -290,7 +290,7 @@ void main() {
           addTearDown(tester.view.resetViewInsets);
           await _tap(tester, l10n.inappUnlockSetupTitle);
           await _toBackupWarning(tester);
-          await _tap(tester, l10n.actionConfirm);
+          await _tap(tester, l10n.mpcBackupUnderstand);
           await tester.enterText(
             find.byKey(const Key('recovery-password-input')),
             'fixture-password',
@@ -353,7 +353,7 @@ void main() {
             findsOneWidget,
           );
           expect(backend.transport.codesSent, 0);
-          await _tap(tester, l10n.actionConfirm);
+          await _tap(tester, l10n.mpcBackupUnderstand);
           expect(
             find.text(l10n.inappUnlockSingleDeviceWarning),
             findsOneWidget,
@@ -481,7 +481,7 @@ void main() {
       final l10n = await _pump(tester, backend);
       await _tap(tester, l10n.inappUnlockSetupTitle);
       await _toBackupWarning(tester);
-      await _tap(tester, l10n.actionConfirm);
+      await _tap(tester, l10n.mpcBackupUnderstand);
       await tester.enterText(find.byType(TextField), 'wrong-password');
       await _tap(tester, l10n.inappUnlockSendCode);
       expect(find.text(l10n.walletErrorIncorrectPassword), findsOneWidget);

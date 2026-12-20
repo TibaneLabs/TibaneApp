@@ -1592,6 +1592,8 @@
   "mpcDeviceResetBackupWarningBody": "Quando a substituição da chave deste aparelho for concluída, seu backup anterior não funcionará mais.\n\nApós a substituição, exporte e salve um novo arquivo de backup. Você precisará desse novo backup para restaurar sua carteira no futuro.",
   "mpcActivationBackupWarningTitle": "Você precisará de um novo backup",
   "mpcActivationBackupWarningBody": "Quando a ativação 2FA for concluída, seu backup anterior não funcionará mais.\n\nApós a ativação, exporte e salve um novo arquivo de backup. Você precisará desse novo backup para restaurar sua carteira no futuro.",
+  "mpcBackupAcknowledgement": "Confirme que você entende que precisará salvar um novo backup após esta ação.",
+  "mpcBackupUnderstand": "Eu entendo",
   "walletTokenSearchHint": "ticker, nome ou CA",
   "securityMpcWalletTitle": "Carteira MPC",
   "securityMpcWalletsOnly": "Somente carteiras MPC",

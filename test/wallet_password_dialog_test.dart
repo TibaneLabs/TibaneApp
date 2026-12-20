@@ -703,8 +703,8 @@ void main() {
       expect(find.text(l10n.mpcActivationBackupWarningTitle), findsOneWidget);
       expect(find.byType(InAppUnlockScreen), findsNothing);
       expect(backend.recoveredWallet, isNull);
-      await tester.ensureVisible(find.text(l10n.actionConfirm));
-      await tester.tap(find.text(l10n.actionConfirm));
+      await tester.ensureVisible(find.text(l10n.mpcBackupUnderstand));
+      await tester.tap(find.text(l10n.mpcBackupUnderstand));
       await tester.pumpAndSettle();
       expect(
         tester

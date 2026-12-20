@@ -1592,6 +1592,8 @@
   "mpcDeviceResetBackupWarningBody": "Une fois la clé de cet appareil remplacée, votre ancienne sauvegarde ne fonctionnera plus.\n\nAprès le remplacement, exportez et enregistrez un nouveau fichier de sauvegarde. Vous aurez besoin de cette nouvelle sauvegarde pour restaurer votre portefeuille à l'avenir.",
   "mpcActivationBackupWarningTitle": "Vous aurez besoin d'une nouvelle sauvegarde",
   "mpcActivationBackupWarningBody": "Une fois l'activation 2FA terminée, votre ancienne sauvegarde ne fonctionnera plus.\n\nAprès l'activation, exportez et enregistrez un nouveau fichier de sauvegarde. Vous aurez besoin de cette nouvelle sauvegarde pour restaurer votre portefeuille à l'avenir.",
+  "mpcBackupAcknowledgement": "Confirmez que vous devrez créer une nouvelle sauvegarde après cette action.",
+  "mpcBackupUnderstand": "Je comprends",
   "walletTokenSearchHint": "ticker, nom ou adresse",
   "securityMpcWalletTitle": "Portefeuille MPC",
   "securityMpcWalletsOnly": "Réservé aux portefeuilles MPC",

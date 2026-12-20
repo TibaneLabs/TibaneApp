@@ -12,7 +12,11 @@ import 'package:tibaneapp/services/wallet/logical_wallet.dart';
 import 'package:tibaneapp/services/wallet/unified_account.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
 
-Future<void> _pumpImport(WidgetTester tester, {String language = 'en'}) async {
+Future<void> _pumpImport(
+  WidgetTester tester, {
+  String language = 'en',
+  Brightness brightness = Brightness.dark,
+}) async {
   tester.view.physicalSize = const Size(750, 1334);
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.resetPhysicalSize);
@@ -20,7 +24,9 @@ Future<void> _pumpImport(WidgetTester tester, {String language = 'en'}) async {
   await tester.pumpWidget(
     MaterialApp(
       locale: Locale(language),
-      theme: TibaneTheme.darkTheme,
+      theme: brightness == Brightness.dark
+          ? TibaneTheme.darkTheme
+          : TibaneTheme.lightTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: const InAppImportPrivateKeyScreen(),
@@ -31,6 +37,65 @@ Future<void> _pumpImport(WidgetTester tester, {String language = 'en'}) async {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final brightness in Brightness.values) {
+    testWidgets('account name stays above its field in ${brightness.name}', (
+      tester,
+    ) async {
+      await _pumpImport(tester, brightness: brightness);
+      final label = find.text('Account name');
+      final field = find.byKey(const ValueKey('private-key-account-name'));
+      expect(label, findsOneWidget);
+      expect(
+        tester.widget<Text>(label).style?.color,
+        brightness == Brightness.dark
+            ? Colors.white
+            : tester.element(label).tibaneColors.text,
+      );
+      expect(tester.widget<TextField>(field).decoration?.hintText, isNull);
+      expect(
+        tester.getBottomLeft(label).dy,
+        lessThan(tester.getTopLeft(field).dy),
+      );
+      await tester.enterText(field, 'My account');
+      expect(find.text('My account'), findsOneWidget);
+      expect(label, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'the private key network selector uses orange in ${brightness.name}',
+      (tester) async {
+        await _pumpImport(tester, brightness: brightness);
+        final finder = find.byKey(const Key('import-account-network-selector'));
+        final palette = tester.element(finder).tibaneColors;
+        final selector = tester.widget<SegmentedButton<PrivateKeyImportChain>>(
+          finder,
+        );
+        expect(selector.showSelectedIcon, isFalse);
+        expect(selector.selected, {PrivateKeyImportChain.solana});
+        const selected = {WidgetState.selected};
+        expect(
+          selector.style!.backgroundColor!.resolve(selected),
+          palette.orange.withValues(alpha: 0.16),
+        );
+        expect(
+          selector.style!.foregroundColor!.resolve(selected),
+          palette.orange,
+        );
+        expect(selector.style!.backgroundColor!.resolve({}), palette.inset);
+        await tester.tap(find.text('Ethereum'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<SegmentedButton<PrivateKeyImportChain>>(finder)
+              .selected,
+          {PrivateKeyImportChain.ethereum},
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'import confirmation only offers Done without MPC or backup warning',
