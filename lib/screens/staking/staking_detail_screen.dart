@@ -125,6 +125,7 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final wallet = context.watch<WalletService>();
+    final stake = _userStake?.owner == wallet.publicKey ? _userStake : null;
 
     return Scaffold(
       backgroundColor: context.tibaneColors.background,
@@ -253,7 +254,7 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
               if (wallet.isConnected) ...[
                 _UserStakeSection(
                   pool: pool,
-                  userStake: _userStake,
+                  userStake: stake,
                   loading: _loadingStake,
                   pendingRewards: _pendingRewards,
                   weightPercent: _weightPercent,
@@ -261,17 +262,24 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
                 const SizedBox(height: 20),
 
                 // Weight milestones
-                if (_userStake != null && _userStake!.amount > BigInt.zero) ...[
+                if (!_loadingStake &&
+                    stake != null &&
+                    stake.amount > BigInt.zero) ...[
                   _WeightMilestonesSection(
                     pool: pool,
                     weightPercent: _weightPercent,
                   ),
                   const SizedBox(height: 20),
+                ],
 
-                  // Actions
+                if (!_loadingStake &&
+                    stake != null &&
+                    (stake.amount > BigInt.zero ||
+                        stake.hasUnstakeRequest)) ...[
                   _ActionsSection(
                     pool: pool,
-                    userStake: _userStake!,
+                    userStake: stake,
+                    busy: _staking,
                     pendingRewards: _pendingRewards,
                     unstakeController: _unstakeController,
                     onAction: (action, {BigInt? amount}) =>
@@ -281,9 +289,10 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
                 ],
 
                 // Close stake account (empty stake, no pending unstake)
-                if (_userStake != null &&
-                    _userStake!.amount == BigInt.zero &&
-                    !_userStake!.hasUnstakeRequest) ...[
+                if (!_loadingStake &&
+                    stake != null &&
+                    stake.amount == BigInt.zero &&
+                    !stake.hasUnstakeRequest) ...[
                   SecondaryButton(
                     label: l10n.stakingCloseStakeAccount,
                     icon: Icons.delete_outline,
@@ -519,15 +528,20 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
 
   Future<void> _handleAction(String action, {BigInt? unstakeAmount}) async {
     final wallet = context.read<WalletService>();
-    if (!wallet.isConnected) return;
-    if (!mounted) return;
+    final user = wallet.publicKey;
+    if (!mounted || _staking || !wallet.isConnected || user == null) return;
+    if (action == 'completeUnstake' &&
+        (_userStake?.owner != user ||
+            _userStake?.isReadyToWithdraw(pool, DateTime.now()) != true)) {
+      return;
+    }
 
     setState(() => _staking = true);
 
     try {
       final blockhash = await _rpc.getLatestBlockhash();
       final tokenProgramId = await _getTokenProgram();
-      final user = wallet.publicKey!;
+      if (!mounted || wallet.publicKey != user) return;
 
       final instructions = <SolanaInstruction>[];
 
@@ -537,7 +551,13 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
           if (amountText.isEmpty) return;
           final amount = parseTokenAmount(amountText, pool.tokenDecimals);
           if (amount == null || amount <= BigInt.zero) return;
-          if (amount < pool.minStakeAmount) {
+          final beneficiary = _beneficiaryController.text.trim();
+          final livePool = await _rpc.getStakingPool(pool.address);
+          if (!mounted || wallet.publicKey != user) return;
+          if (livePool == null || livePool.mint != pool.mint) {
+            throw StateError('Could not read the current staking pool');
+          }
+          if (amount < livePool.minStakeAmount) {
             if (mounted) {
               final l10n = context.l10n;
               context.showSnackBar(
@@ -545,7 +565,7 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
                   content: Text(
                     l10n.stakingBelowMinimum(
                       formatTokenAmount(
-                        pool.minStakeAmount,
+                        livePool.minStakeAmount,
                         pool.tokenDecimals,
                       ),
                       pool.tokenSymbol ?? '',
@@ -556,7 +576,9 @@ class _StakingDetailScreenState extends State<StakingDetailScreen>
             }
             return;
           }
-          final beneficiary = _beneficiaryController.text.trim();
+          if (livePool.needsSyncBeforeStake(DateTime.now())) {
+            instructions.add(createSyncPoolIx(pool: pool.address));
+          }
           if (beneficiary.length >= 32) {
             instructions.add(
               createStakeOnBehalfIx(
@@ -778,7 +800,8 @@ class _UserStakeSection extends StatelessWidget {
       );
     }
 
-    if (userStake == null || userStake!.amount == BigInt.zero) {
+    if (userStake == null ||
+        (userStake!.amount == BigInt.zero && !userStake!.hasUnstakeRequest)) {
       return TibaneCard(
         child: Column(
           children: [
@@ -892,10 +915,15 @@ class _UserStakeSection extends StatelessWidget {
                 Builder(
                   builder: (context) {
                     final l10n = context.l10n;
-                    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-                    final elapsed = now - userStake!.unstakeRequestTime.toInt();
+                    final now = DateTime.now();
+                    final elapsed =
+                        now.millisecondsSinceEpoch ~/ 1000 -
+                        userStake!.unstakeRequestTime.toInt();
                     final required = pool.unstakeCooldownSeconds.toInt();
-                    final cooldownDone = required == 0 || elapsed >= required;
+                    final cooldownDone = userStake!.isReadyToWithdraw(
+                      pool,
+                      now,
+                    );
                     final progress = required > 0
                         ? (elapsed / required).clamp(0.0, 1.0)
                         : 1.0;
@@ -995,6 +1023,7 @@ class _UserStakeSection extends StatelessWidget {
 class _ActionsSection extends StatelessWidget {
   final StakingPool pool;
   final UserStake userStake;
+  final bool busy;
   final BigInt pendingRewards;
   final TextEditingController unstakeController;
   final void Function(String, {BigInt? amount}) onAction;
@@ -1002,6 +1031,7 @@ class _ActionsSection extends StatelessWidget {
   const _ActionsSection({
     required this.pool,
     required this.userStake,
+    required this.busy,
     required this.pendingRewards,
     required this.unstakeController,
     required this.onAction,
@@ -1089,7 +1119,7 @@ class _ActionsSection extends StatelessWidget {
           GradientButton(
             label: l10n.stakingClaimRewards(formatSol(pendingRewards)),
             icon: Icons.diamond,
-            onPressed: () => onAction('claim'),
+            onPressed: busy ? null : () => onAction('claim'),
             expanded: true,
           ),
           const SizedBox(height: 12),
@@ -1100,10 +1130,10 @@ class _ActionsSection extends StatelessWidget {
           Builder(
             builder: (context) {
               final l10n = context.l10n;
-              final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-              final elapsed = now - userStake.unstakeRequestTime.toInt();
-              final required = pool.unstakeCooldownSeconds.toInt();
-              final cooldownDone = required == 0 || elapsed >= required;
+              final cooldownDone = userStake.isReadyToWithdraw(
+                pool,
+                DateTime.now(),
+              );
 
               return TibaneCard(
                 child: Column(
@@ -1118,7 +1148,7 @@ class _ActionsSection extends StatelessWidget {
                             icon: cooldownDone
                                 ? Icons.lock_open
                                 : Icons.hourglass_top,
-                            onPressed: cooldownDone
+                            onPressed: cooldownDone && !busy
                                 ? () async {
                                     final amountStr = formatTokenAmount(
                                       userStake.unstakeRequestAmount,
@@ -1144,7 +1174,9 @@ class _ActionsSection extends StatelessWidget {
                           child: SecondaryButton(
                             label: l10n.actionCancel,
                             icon: Icons.cancel_outlined,
-                            onPressed: () => onAction('cancelUnstake'),
+                            onPressed: busy
+                                ? null
+                                : () => onAction('cancelUnstake'),
                           ),
                         ),
                       ],

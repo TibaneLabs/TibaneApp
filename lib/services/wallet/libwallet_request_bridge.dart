@@ -98,7 +98,6 @@ class LibwalletRequestBridge {
       ctx,
       host: req.host,
       accountAddress: addr,
-      accountId: accountId,
       request: req,
     );
     if (!ok || !_isCurrent(req)) {

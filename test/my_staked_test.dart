@@ -10,14 +10,19 @@ import 'package:provider/provider.dart';
 import 'package:tibaneapp/constants/solana_constants.dart';
 import 'package:tibaneapp/l10n/gen/app_localizations.dart';
 import 'package:tibaneapp/models/staking_pool.dart';
+import 'package:tibaneapp/models/token_account.dart';
+import 'package:tibaneapp/screens/staking/my_staked_screen.dart';
+import 'package:tibaneapp/screens/staking/staking_detail_screen.dart';
 import 'package:tibaneapp/screens/staking/staking_pools_screen.dart';
 import 'package:tibaneapp/services/chiefstaker_api.dart';
 import 'package:tibaneapp/services/rpc_service.dart';
 import 'package:tibaneapp/services/solana_common.dart';
+import 'package:tibaneapp/services/staker_instructions.dart';
 import 'package:tibaneapp/services/staking_positions.dart';
 import 'package:tibaneapp/services/uk_compliance_service.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
+import 'package:tibaneapp/widgets/gradient_button.dart';
 
 String _key(int value) =>
     base58Encode(Uint8List.fromList(List.filled(32, value)));
@@ -25,7 +30,7 @@ String _key(int value) =>
 final _owner = _key(1);
 final _poolAddress = _key(2);
 
-StakingPool _pool() => StakingPool(
+StakingPool _pool({int cooldown = 0, int baseTime = 0}) => StakingPool(
   address: _poolAddress,
   mint: wsolMint,
   tokenVault: _key(3),
@@ -33,27 +38,29 @@ StakingPool _pool() => StakingPool(
   totalStaked: BigInt.from(1000000),
   sumStakeExp: BigInt.zero,
   tauSeconds: BigInt.from(100),
-  baseTime: BigInt.zero,
+  baseTime: BigInt.from(baseTime),
   accRewardPerWeightedShare: BigInt.from(1000000000) * BigInt.from(1000000000),
   lastUpdateTime: BigInt.zero,
   bump: 0,
   lastSyncedLamports: BigInt.zero,
   minStakeAmount: BigInt.zero,
   lockDurationSeconds: BigInt.zero,
-  unstakeCooldownSeconds: BigInt.zero,
+  unstakeCooldownSeconds: BigInt.from(cooldown),
   initialBaseTime: BigInt.zero,
 );
 
-UserStake _stake(String owner) => UserStake(
+UserStake _stake(String owner, {int? requestedAt}) => UserStake(
   owner: owner,
   pool: _poolAddress,
-  amount: BigInt.from(1000000),
+  amount: requestedAt == null ? BigInt.from(1000000) : BigInt.zero,
   stakeTime: BigInt.zero,
   expStartFactor: BigInt.zero,
   rewardDebt: BigInt.zero,
   bump: 0,
-  unstakeRequestAmount: BigInt.zero,
-  unstakeRequestTime: BigInt.zero,
+  unstakeRequestAmount: requestedAt == null
+      ? BigInt.zero
+      : BigInt.from(2500000),
+  unstakeRequestTime: BigInt.from(requestedAt ?? 0),
   lastStakeTime: BigInt.zero,
   baseTimeSnapshot: BigInt.zero,
   totalRewardsClaimed: BigInt.zero,
@@ -72,18 +79,34 @@ class _Directory extends ChiefStakerApi {
 }
 
 class _Rpc extends RpcService {
-  _Rpc() : super.real();
+  _Rpc({this.requestedAt, this.cooldown = 0}) : super.real();
+  final int? requestedAt;
+  final int cooldown;
+  int poolBaseTime = 0;
   final owners = <String>[];
   SolanaSignatureStatus status = SolanaSignatureStatus.confirmed;
 
   @override
   Future<List<UserStake>> getUserStakes(String owner) async {
     owners.add(owner);
-    return owner == _owner ? [_stake(owner)] : [];
+    return owner == _owner ? [_stake(owner, requestedAt: requestedAt)] : [];
   }
 
   @override
-  Future<StakingPool?> getStakingPool(String address) async => _pool();
+  Future<StakingPool?> getStakingPool(String address) async =>
+      _pool(cooldown: cooldown, baseTime: poolBaseTime);
+  @override
+  Future<({Uint8List? data, BigInt lamports, String? owner})?>
+  getAccountInfoFull(String address) async =>
+      (data: null, lamports: BigInt.zero, owner: token2022ProgramId);
+  @override
+  Future<UserStake?> getUserStake(String pool, String owner) async =>
+      owner == _owner ? _stake(owner, requestedAt: requestedAt) : null;
+  @override
+  Future<List<TokenAccount>> getTokenAccountsByOwner(
+    String owner, {
+    bool token2022 = false,
+  }) async => [];
   @override
   Future<String> getLatestBlockhash() async => _key(5);
   @override
@@ -121,6 +144,164 @@ class _Wallet extends WalletService {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  for (final (aged, onBehalf) in [
+    (true, false),
+    (true, true),
+    (false, false),
+  ]) {
+    testWidgets(
+      'stake rebases when needed (aged: $aged, on behalf: $onBehalf)',
+      (tester) async {
+        final wallet = _Wallet();
+        final compliance = UkComplianceService();
+        final rpc = _Rpc();
+        RpcService.testInstance = rpc;
+        addTearDown(() {
+          RpcService.testInstance = null;
+          wallet.dispose();
+          compliance.dispose();
+        });
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<WalletService>.value(value: wallet),
+              ChangeNotifierProvider<UkComplianceService>.value(
+                value: compliance,
+              ),
+            ],
+            child: MaterialApp(
+              theme: TibaneTheme.darkTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StakingDetailScreen(pool: _pool()..tokenSymbol = 'FIX'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (!aged) {
+          rpc.poolBaseTime = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        }
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(StakingDetailScreen)),
+        );
+        Finder field(String hint) => find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField && widget.decoration?.hintText == hint,
+        );
+        final amountField = field(l10n.stakingAmountToStake);
+        await tester.ensureVisible(amountField);
+        await tester.enterText(amountField, '1');
+        final beneficiary = _key(8);
+        if (onBehalf) {
+          final beneficiaryField = field(l10n.stakingStakeForAnotherWallet);
+          await tester.ensureVisible(beneficiaryField);
+          await tester.enterText(beneficiaryField, beneficiary);
+        }
+      await tester.pumpAndSettle();
+        final submit = find.widgetWithText(
+          GradientButton,
+          l10n.stakingStakeButton,
+        );
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+
+        final amount = BigInt.from(1000000);
+        expect(
+          wallet.sent.single,
+          buildTransaction(
+            recentBlockhash: _key(5),
+            feePayer: _owner,
+            instructions: [
+              if (aged) createSyncPoolIx(pool: _poolAddress),
+              if (onBehalf)
+                createStakeOnBehalfIx(
+                  pool: _poolAddress,
+                  mint: wsolMint,
+                  staker: _owner,
+                  beneficiary: beneficiary,
+                  amount: amount,
+                  tokenProgramId: token2022ProgramId,
+                )
+              else
+                createStakeIx(
+                  pool: _poolAddress,
+                  mint: wsolMint,
+                  user: _owner,
+                  amount: amount,
+                  tokenProgramId: token2022ProgramId,
+                ),
+            ],
+          ),
+        );
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
+  for (final ready in [true, false]) {
+    testWidgets('full unstake shows correct withdrawal state (ready: $ready)', (
+      tester,
+    ) async {
+      final wallet = _Wallet();
+      final compliance = UkComplianceService();
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final rpc = _Rpc(requestedAt: ready ? now - 120 : now, cooldown: 60);
+      RpcService.testInstance = rpc;
+      addTearDown(() {
+        RpcService.testInstance = null;
+        wallet.dispose();
+        compliance.dispose();
+      });
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WalletService>.value(value: wallet),
+            ChangeNotifierProvider<UkComplianceService>.value(
+              value: compliance,
+            ),
+          ],
+          child: MaterialApp(
+            theme: TibaneTheme.darkTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MyStakedScreen(directory: [_pool()..tokenSymbol = 'FIX']),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final label = ready ? 'Complete Unstake' : 'Unstake';
+      expect(find.text('Unstake request: 2.5 FIX'), findsOneWidget);
+      expect(
+        find.text('Ready to Withdraw'),
+        ready ? findsOneWidget : findsNothing,
+      );
+      final open = find.widgetWithText(OutlinedButton, label);
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.text('You have no stake in this pool'), findsNothing);
+      final action = find.widgetWithText(
+        SecondaryButton,
+        ready ? 'Complete Unstake' : 'Cooling down...',
+      );
+      await tester.ensureVisible(action);
+      expect(
+        tester.widget<SecondaryButton>(action).onPressed,
+        ready ? isNotNull : isNull,
+      );
+      if (ready) {
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(find.text('Complete unstake?'), findsOneWidget);
+      }
+      expect(wallet.sent, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test(
     'queries stakes by owner without a data size filter and validates ownership',

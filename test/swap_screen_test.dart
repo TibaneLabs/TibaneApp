@@ -54,15 +54,10 @@ final _ethNetwork = lw.Network(
 const _usdcContract = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 
 class _Transport implements lw.Transport {
-  BigInt maxAmount = BigInt.from(3024662);
   BigInt tokenMaxAmount = BigInt.from(1000000000);
-  int? maxDecimals;
-  bool failMax = false;
-  String maxStatus = '';
-  Map<String, dynamic>? maxParams;
+  int nativeMaxRequests = 0;
   Map<String, dynamic>? quoteParams;
   lw.SwapError? quoteError;
-  Completer<void>? maxGate;
   Completer<void>? tokenMaxGate;
   Completer<void>? exactQuoteGate;
   int tokenMaxRequests = 0;
@@ -77,24 +72,8 @@ class _Transport implements lw.Transport {
       return {'available': true, 'network': 'solana.mainnet'};
     }
     if (path == 'Swap:maxSpendable') {
-      maxParams = params;
-      await maxGate?.future;
-      if (failMax) throw StateError('MAX RPC unavailable');
-      final attempts =
-          await request('Swap:quotes', verb, {
-                ...?params,
-                'amountIn': maxAmount.toString(),
-              })
-              as Map;
-      final quote = Map<String, dynamic>.from(
-        attempts['attempts'][0]['quote'] as Map,
-      );
-      quote['status'] = maxStatus;
-      if (maxDecimals != null) quote['amountIn']['e'] = maxDecimals;
-      quote['statusMessage'] = maxStatus.isEmpty
-          ? ''
-          : 'Not enough balance for fees';
-      return quote;
+      nativeMaxRequests++;
+      throw StateError('MAX RPC unavailable');
     }
     if (path == 'Swap:quotes') {
       quoteParams = params;
@@ -570,7 +549,8 @@ void main() {
     tester,
   ) async {
     final wallet = await _pump(tester, lamports: 5959822);
-    await tester.tap(find.text('MAX'));
+    await tester.tap(find.text('50%'));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     final oldQuote = wallet.backend.client.transport.quoteParams;
     expect(oldQuote, isNotNull);
@@ -628,89 +608,68 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets('MAX keeps exact fee-adjusted SOL amount without rounding up', (
-    tester,
-  ) async {
-    final wallet = await _pump(tester, lamports: 5959822);
-    await tester.tap(find.text('MAX'));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('swap-amount-input')))
-          .controller!
-          .text,
-      '0.003024662',
-    );
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('swap-submit')),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<GradientButton>(find.byKey(const Key('swap-submit')))
-          .onPressed,
-      isNotNull,
-    );
-    expect(
-      wallet.backend.client.transport.maxParams!['from'],
-      'fixture-solana-account',
-    );
-    expect(wallet.backend.client.transport.maxParams!['slippageBps'], 100);
-  });
+  for (final (balance, exact) in [
+    (1000000000, '1'),
+    (520000000, '0.52'),
+    (5959822, '0.005959822'),
+  ]) {
+    testWidgets('SOL MAX fills $exact immediately and preserves it', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(393, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final wallet = await _pump(tester, lamports: balance);
+      final transport = wallet.backend.client.transport;
+      final max = find.byKey(const Key('swap-percent-100'));
+      await tester.tap(max);
+      await tester.pump();
+      final input = find.byKey(const Key('swap-amount-input'));
+      expect(tester.widget<TextField>(input).controller!.text, exact);
+      expect(transport.nativeMaxRequests, 0);
+      expect(transport.quoteParams, isNull);
+      expect(
+        find.descendant(
+          of: max,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+      final l10n = AppLocalizations.of(tester.element(find.byType(SwapScreen)));
+      final submit = find.byKey(const Key('swap-submit'));
+      await tester.ensureVisible(submit);
+      expect(find.text(l10n.swapReserveNetworkFee('SOL')), findsOneWidget);
+      expect(tester.widget<GradientButton>(submit).onPressed, isNull);
 
-  testWidgets('MAX does not fall back to the full SOL balance on RPC failure', (
+      await tester.enterText(input, '0.001');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(transport.quoteParams!['amountIn'], '1000000');
+      expect(tester.widget<GradientButton>(submit).onPressed, isNotNull);
+    });
+  }
+
+  testWidgets('native quote with insufficient fee room cannot be reviewed', (
     tester,
   ) async {
-    final wallet = await _pump(tester, lamports: 5959822);
-    wallet.backend.client.transport.failMax = true;
-    await tester.tap(find.text('MAX'));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('swap-amount-input')))
-          .controller!
-          .text,
-      isEmpty,
+    await tester.binding.setSurfaceSize(const Size(393, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final wallet = await _pump(tester, lamports: 520000000);
+    wallet.backend.client.transport.networkFee = {'v': '5', 'e': 6};
+    await tester.enterText(
+      find.byKey(const Key('swap-amount-input')),
+      '0.519999999',
     );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(SwapScreen)));
-    await tester.scrollUntilVisible(
-      find.text(l10n.swapMaxAmountUnavailable),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text(l10n.swapMaxAmountUnavailable), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('MAX explains when balance cannot cover fees', (tester) async {
-    final wallet = await _pump(tester, lamports: 5000);
-    wallet.backend.client.transport.maxStatus = 'balance_too_small';
-    await tester.tap(find.text('MAX'));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('swap-amount-input')))
-          .controller!
-          .text,
-      isEmpty,
-    );
-    await tester.scrollUntilVisible(
-      find.text("You don't have enough balance to cover this transaction."),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(
-      find.text("You don't have enough balance to cover this transaction."),
-      findsOneWidget,
-    );
+    expect(find.text(l10n.swapReserveNetworkFee('SOL')), findsOneWidget);
+    final submit = find.byKey(const Key('swap-submit'));
+    await tester.ensureVisible(submit);
+    expect(tester.widget<GradientButton>(submit).onPressed, isNull);
   });
 
   testWidgets('SPL MAX uses the full exact token balance', (tester) async {
     final wallet = await _pump(tester, lamports: 5959822, input: _flashMint);
-    wallet.backend.client.transport.maxAmount = BigInt.from(1000000000);
-    wallet.backend.client.transport.failMax = true;
     await tester.tap(find.text('MAX'));
     await tester.pumpAndSettle();
     expect(
@@ -720,7 +679,7 @@ void main() {
           .text,
       '1000',
     );
-    expect(wallet.backend.client.transport.maxParams, isNull);
+    expect(wallet.backend.client.transport.nativeMaxRequests, 0);
   });
 
   testWidgets('SPL MAX preserves six fractional digits through quote request', (
@@ -748,7 +707,7 @@ void main() {
     expect(wallet.backend.client.transport.tokenMaxRequests, 0);
     expect(params['tokenIn']['address'], _flashMint);
     expect(params['tokenIn']['decimals'], 6);
-    expect(wallet.backend.client.transport.maxParams, isNull);
+    expect(wallet.backend.client.transport.nativeMaxRequests, 0);
     await tester.enterText(
       find.byKey(const Key('swap-amount-input')),
       '70645.495480',
@@ -789,7 +748,7 @@ void main() {
       await tester.pump();
       expect(transport.quoteParams!['amountIn'], '70645495481');
       expect(transport.quoteParams!['from'], 'fixture-solana-account');
-      expect(transport.maxParams, isNull);
+      expect(transport.nativeMaxRequests, 0);
       expect(transport.tokenMaxRequests, 0);
       expect(tester.widget<GradientButton>(submit).onPressed, isNull);
       exact.complete();
@@ -833,21 +792,27 @@ void main() {
     expect(tester.widget<GradientButton>(submit).onPressed, isNull);
   });
 
-  testWidgets('native MAX accepts a normalized Amount exponent', (
+  testWidgets('ETH MAX uses the exact balance and reserves gas separately', (
     tester,
   ) async {
-    final wallet = await _pump(tester, lamports: 5959822);
-    wallet.backend.client.transport.maxAmount = BigInt.from(3);
-    wallet.backend.client.transport.maxDecimals = 3;
+    final wallet = await _pump(
+      tester,
+      lamports: 520000000000000001,
+      input: 'NATIVE',
+      ethereum: true,
+    );
     await tester.tap(find.text('MAX'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('swap-amount-input')))
           .controller!
           .text,
-      '0.003',
+      '0.520000000000000001',
     );
+    expect(wallet.backend.client.transport.nativeMaxRequests, 0);
+    final l10n = AppLocalizations.of(tester.element(find.byType(SwapScreen)));
+    expect(find.text(l10n.swapReserveNetworkFee('ETH')), findsOneWidget);
   });
 
   testWidgets('amount preset highlights only the applied shortcut', (
@@ -888,12 +853,12 @@ void main() {
     expect(decorationFor(100).border, Border.all(color: TibaneColors.orange));
   });
 
-  testWidgets('late MAX response does not overwrite a newer percentage', (
+  testWidgets('a slow token MAX quote does not overwrite a newer percentage', (
     tester,
   ) async {
-    final wallet = await _pump(tester, lamports: 5959822);
+    final wallet = await _pump(tester, lamports: 5959822, input: _flashMint);
     final gate = Completer<void>();
-    wallet.backend.client.transport.maxGate = gate;
+    wallet.backend.client.transport.exactQuoteGate = gate;
     final size = tester.getSize(find.byKey(const Key('swap-percent-100')));
     await tester.tap(find.text('MAX'));
     await tester.pump();
@@ -907,7 +872,7 @@ void main() {
           .widget<TextField>(find.byKey(const Key('swap-amount-input')))
           .controller!
           .text,
-      '0.001489955',
+      '250',
     );
   });
   for (final balance in [0, 5000000, 10000000, 16621000]) {

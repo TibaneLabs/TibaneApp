@@ -341,6 +341,9 @@ class _MyStakedScreenState extends State<MyStakedScreen> {
       position.stake.amount,
       pool.tokenDecimals,
     );
+    final stake = position.stake;
+    final hasUnstakeRequest = stake.hasUnstakeRequest;
+    final readyToWithdraw = stake.isReadyToWithdraw(pool, DateTime.now());
     return TibaneCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,7 +366,25 @@ class _MyStakedScreenState extends State<MyStakedScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Text(l10n.stakingStakedAmount(amount, symbol)),
+          if (stake.amount > BigInt.zero || !hasUnstakeRequest)
+            Text(l10n.stakingStakedAmount(amount, symbol)),
+          if (hasUnstakeRequest) ...[
+            Text(
+              l10n.stakingUnstakeRequest(
+                '${formatExactTokenAmount(stake.unstakeRequestAmount, pool.tokenDecimals)} $symbol',
+              ),
+            ),
+            Text(
+              readyToWithdraw
+                  ? l10n.stakingReadyToWithdraw
+                  : l10n.stakingCoolingDown,
+              style: TextStyle(
+                color: readyToWithdraw
+                    ? context.tibaneColors.cyan
+                    : context.tibaneColors.textMuted,
+              ),
+            ),
+          ],
           Text('${l10n.stakingPendingRewards}: ${_sol(position.rewards)}'),
           const SizedBox(height: 8),
           Wrap(
@@ -381,7 +402,13 @@ class _MyStakedScreenState extends State<MyStakedScreen> {
                         );
                         if (mounted) await _refresh();
                       },
-                child: Text(l10n.stakingStakeButton),
+                child: Text(
+                  readyToWithdraw
+                      ? l10n.stakingCompleteUnstake
+                      : hasUnstakeRequest
+                      ? l10n.stakingUnstakeTitle
+                      : l10n.stakingStakeButton,
+                ),
               ),
               FilledButton(
                 onPressed: disabled || position.rewards <= BigInt.zero

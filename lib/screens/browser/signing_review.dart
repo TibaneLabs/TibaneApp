@@ -3,10 +3,17 @@ part of 'approval_sheets.dart';
 /// The controls stay in view so a long request can always be declined.
 /// Re-evaluate the end after a resize or expansion of the raw details.
 class _ReviewViewport extends StatefulWidget {
-  const _ReviewViewport({required this.content, required this.actions});
+  const _ReviewViewport({
+    required this.content,
+    required this.actions,
+    required this.canApprove,
+    required this.requireReview,
+  });
 
   final Widget content;
   final Widget Function(bool reviewed) actions;
+  final bool canApprove;
+  final bool requireReview;
 
   @override
   State<_ReviewViewport> createState() => _ReviewViewportState();
@@ -19,12 +26,19 @@ class _ReviewViewportState extends State<_ReviewViewport> {
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_measure);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    if (widget.requireReview && widget.canApprove) {
+      _controller.addListener(_measure);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
   }
 
   void _measure() {
-    if (!mounted || !_controller.hasClients) return;
+    if (!mounted ||
+        !widget.requireReview ||
+        !widget.canApprove ||
+        !_controller.hasClients) {
+      return;
+    }
     final reachedEnd = _controller.position.extentAfter < 1;
     if (_reviewed != reachedEnd) setState(() => _reviewed = reachedEnd);
   }
@@ -56,7 +70,7 @@ class _ReviewViewportState extends State<_ReviewViewport> {
           padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + context.keyboardInset),
           child: Column(
             children: [
-              if (!_reviewed)
+              if (widget.requireReview && widget.canApprove && !_reviewed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
@@ -65,7 +79,7 @@ class _ReviewViewportState extends State<_ReviewViewport> {
                     textAlign: TextAlign.center,
                   ),
                 ),
-              widget.actions(_reviewed),
+              widget.actions(!widget.requireReview || _reviewed),
             ],
           ),
         ),
@@ -235,6 +249,17 @@ class _ReviewAssets {
   String _key(String address) =>
       network?.type == NetworkType.evm ? address.toLowerCase() : address;
 
+  String? formattedAmount(String units, String token) {
+    final asset = _byAddress[_key(token)];
+    return token == 'NATIVE'
+        ? _scaledAmount(
+            units,
+            network?.currencyDecimals,
+            network?.currencySymbol ?? '',
+          )
+        : _scaledAmount(units, asset?.amount.exp, asset?.symbol ?? '');
+  }
+
   Widget amount(
     AppLocalizations l10n,
     String units, {
@@ -245,8 +270,7 @@ class _ReviewAssets {
     final asset = _byAddress[_key(token)];
     final native = token == 'NATIVE';
     final decimals = native ? network?.currencyDecimals : asset?.amount.exp;
-    final symbol = native ? network?.currencySymbol : asset?.symbol;
-    final formatted = _scaledAmount(units, decimals, symbol ?? '');
+    final formatted = formattedAmount(units, token);
     if (formatted == null) {
       return label == null
           ? _KeyValue(l10n.browserBaseUnits, units)
@@ -276,6 +300,19 @@ class _ReviewAssets {
     );
   }
 }
+
+bool _isTransferEffect(TxSignEffect effect) =>
+    effect.isNative ||
+    effect.isSplTransfer ||
+    effect.isErc20Transfer ||
+    effect.isBitcoinOutput ||
+    effect.type == 'nft_transfer';
+
+bool _isReadableEffect(TxSignEffect effect) =>
+    _isTransferEffect(effect) ||
+    effect.isErc20Approve ||
+    effect.type == 'nft_approve' ||
+    effect.type == 'nft_approval_for_all';
 
 Widget _transactionBody(
   BuildContext context,
@@ -312,6 +349,10 @@ Widget _transactionBody(
   final details = <String, dynamic>{
     if (tx.isNotEmpty) 'evmTransaction': tx,
     if (args.isNotEmpty) 'decodedArgs': args,
+    if (effects.any((effect) => !_isReadableEffect(effect)))
+      'effects': rawEffects,
+    if (req.effectsUnavailable.isNotEmpty)
+      'effectsUnavailable': req.effectsUnavailable,
   };
   final showApproval =
       req.decodedMethod == 'erc20_approve' &&
@@ -333,19 +374,68 @@ Widget _transactionBody(
             effect.amount == tx['value'] &&
             effect.to.toLowerCase() == tx['to']?.toString().toLowerCase(),
       );
+  final onlyEffect = effects.length == 1 ? effects.single : null;
+  final summary =
+      onlyEffect != null &&
+          !showApproval &&
+          !req.willRevert &&
+          req.effectsUnavailable.isEmpty &&
+          _isTransferEffect(onlyEffect) &&
+          onlyEffect.type != 'nft_transfer' &&
+          (_sameAddress(onlyEffect.from, account, network) !=
+              _sameAddress(onlyEffect.to, account, network))
+      ? assets.formattedAmount(
+          onlyEffect.amount,
+          onlyEffect.isNative || onlyEffect.isBitcoinOutput
+              ? 'NATIVE'
+              : onlyEffect.token,
+        )
+      : null;
+  final networkName =
+      network?.type == NetworkType.solana &&
+          network?.chainId == 'mainnet' &&
+          network?.testNet == false
+      ? 'Solana Mainnet'
+      : req.networkName.isNotEmpty
+      ? req.networkName
+      : network?.name.isNotEmpty == true
+      ? network!.name
+      : req.networkId;
+  final networkIcon = network == null ? null : networkLogoAsset(network);
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _KeyValue(l10n.browserApprovalAccount, account),
-      if (req.networkName.isNotEmpty || req.networkId.isNotEmpty)
-        _KeyValue(
-          l10n.labelNetwork,
-          req.networkName.isNotEmpty ? req.networkName : req.networkId,
+      if (summary != null) ...[
+        Text(
+          _sameAddress(onlyEffect!.from, account, network)
+              ? l10n.browserReviewOutgoing
+              : l10n.browserReviewIncoming,
+          textAlign: TextAlign.center,
+          style: context.textTheme.titleMedium,
         ),
-      if (network != null && network.chainId.isNotEmpty)
-        _KeyValue(l10n.browserApprovalChainId, network.chainId),
-      if (req.decodedMethod.isNotEmpty)
-        _KeyValue(l10n.browserReviewMethod, req.decodedMethod),
+        const SizedBox(height: 4),
+        Text(
+          summary,
+          textAlign: TextAlign.center,
+          style: context.textTheme.headlineSmall,
+        ),
+        const Divider(height: 24),
+      ],
+      if (networkName.isNotEmpty)
+        _TransactionReviewRow(
+          l10n.labelNetwork,
+          networkName,
+          icon: networkIcon,
+        ),
+      _TransactionReviewRow(
+        l10n.browserApprovalAccount,
+        abbreviateAccountAddress(account),
+        semanticsValue: account,
+      ),
+      _TransactionReviewRow(
+        l10n.sendEstimatedNetworkFee,
+        fee ?? l10n.sendFeeUnavailable,
+      ),
       if (tx['to'] case final String to when to.isNotEmpty && !nativeTransfer)
         _KeyValue(l10n.labelTo, to),
       if (tx['value'] case final String value
@@ -356,8 +446,6 @@ Widget _transactionBody(
           token: 'NATIVE',
           label: l10n.browserReviewCurrentValue,
         ),
-      if (effects.isEmpty || req.effectsUnavailable.isNotEmpty)
-        _WarningRow(text: l10n.browserUnknownEffects),
       if (req.willRevert)
         _WarningRow(
           text: req.revertReason.isEmpty
@@ -382,7 +470,15 @@ Widget _transactionBody(
           args,
         ),
       for (final (index, effect) in effects.indexed)
-        _effectBody(context, assets, account, effect, extra[index]),
+        if (_isReadableEffect(effect))
+          _effectBody(
+            context,
+            assets,
+            account,
+            effect,
+            index < extra.length ? extra[index] : const {},
+            amountInSummary: index == 0 && summary != null,
+          ),
       for (final change in req.balanceChanges)
         if (_sameAddress(change.address, account, network))
           assets.amount(
@@ -392,25 +488,88 @@ Widget _transactionBody(
             label: l10n.browserReviewDelta,
           ),
       const Divider(height: 24),
-      _KeyValue(l10n.sendEstimatedNetworkFee, fee ?? l10n.sendFeeUnavailable),
-      if (limit != null) _KeyValue(l10n.browserReviewGasLimit, '$limit'),
-      if (price != null)
-        _KeyValue(
-          capped ? l10n.browserReviewGasCap : l10n.browserReviewGasRate,
-          '$price',
-        ),
-      if (priority != null) _KeyValue(l10n.browserReviewGasTip, '$priority'),
-      if (payload.isNotEmpty || details.isNotEmpty)
-        ExpansionTile(
-          initiallyExpanded: effects.isEmpty,
-          title: Text(l10n.browserApprovalPayload),
-          children: [
-            if (details.isNotEmpty) _StructBox(map: details),
-            if (payload.isNotEmpty) SelectableText(_previewPayload(payload, l10n)),
+      _WarningRow(text: l10n.browserApproveTrustedSite),
+      const Divider(height: 24),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        title: Text(l10n.browserReviewTechnicalDetails),
+        children: [
+          _KeyValue(l10n.browserApprovalAccount, account),
+          if (network != null && network.chainId.isNotEmpty)
+            _KeyValue(l10n.browserApprovalChainId, network.chainId),
+          if (req.decodedMethod.isNotEmpty && req.decodedMethod != 'unknown')
+            _KeyValue(l10n.browserReviewMethod, req.decodedMethod),
+          if (limit != null) _KeyValue(l10n.browserReviewGasLimit, '$limit'),
+          if (price != null)
+            _KeyValue(
+              capped ? l10n.browserReviewGasCap : l10n.browserReviewGasRate,
+              '$price',
+            ),
+          if (priority != null)
+            _KeyValue(l10n.browserReviewGasTip, '$priority'),
+          if (details.isNotEmpty) _StructBox(map: details),
+          if (payload.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _SectionLabel(l10n.browserApprovalPayload),
+            SelectableText(_previewPayload(payload, l10n)),
           ],
-        ),
+        ],
+      ),
     ],
   );
+}
+
+class _TransactionReviewRow extends StatelessWidget {
+  const _TransactionReviewRow(
+    this.label,
+    this.value, {
+    this.icon,
+    this.semanticsValue,
+  });
+
+  final String label;
+  final String value;
+  final String? icon;
+  final String? semanticsValue;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(color: context.tibaneColors.textMuted),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (icon != null) ...[
+                  Image.asset(icon!, width: 18, height: 18),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    semanticsLabel: semanticsValue,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 bool _sameAddress(String address, String account, Network? network) =>
@@ -424,8 +583,9 @@ Widget _effectBody(
   _ReviewAssets assets,
   String account,
   TxSignEffect effect,
-  Map extra,
-) {
+  Map extra, {
+  bool amountInSummary = false,
+}) {
   final l10n = context.l10n;
   final approval = effect.isErc20Approve;
   final nftApproval =
@@ -447,15 +607,17 @@ Widget _effectBody(
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Divider(height: 24),
-      Text(title, style: context.textTheme.titleMedium),
+      if (!amountInSummary) ...[
+        const Divider(height: 24),
+        Text(title, style: context.textTheme.titleMedium),
+      ],
       if (approval && effect.amount != '0') Text(l10n.browserReviewGrantBody),
       if (approval && _unlimited(effect.amount))
         _WarningRow(text: l10n.browserReviewUnlimited),
       if (effect.token.isNotEmpty) _KeyValue(l10n.labelContract, effect.token),
       if (extra['tokenId'] != null)
         _KeyValue(l10n.browserApprovalTokenId, extra['tokenId'].toString()),
-      if (effect.amount.isNotEmpty)
+      if (effect.amount.isNotEmpty && !amountInSummary)
         assets.amount(
           l10n,
           effect.amount,

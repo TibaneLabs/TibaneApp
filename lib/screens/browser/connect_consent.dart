@@ -9,10 +9,9 @@ bool connectionBlocked(ConnectRequest request) =>
     request.originWarnings.any((warning) => warning.isBlocking);
 
 class ConnectionIdentity extends StatelessWidget {
-  const ConnectionIdentity({super.key, required this.request, this.accountId});
+  const ConnectionIdentity({super.key, required this.request});
 
   final ConnectRequest request;
-  final String? accountId;
 
   @override
   Widget build(BuildContext context) {
@@ -22,15 +21,6 @@ class ConnectionIdentity extends StatelessWidget {
     final peer = wc ? request.claimedPeer : null;
     final blocked = connectionBlocked(request);
     final reference = request.lookalikeOf;
-    final recognized =
-        !wc &&
-        !blocked &&
-        request.originTrusted &&
-        request.originClassification == OriginClassification.trusted;
-    // A revoked grant counts as new. No browsing history is required.
-    final newGrant = accountId == null
-        ? request.alreadyConnectedIds.isEmpty
-        : !request.alreadyConnectedIds.contains(accountId);
     final (title, color) = switch (request.originClassification) {
       _ when blocked => (l10n.connectConsentBlocked, colors.error),
       _ when wc => (l10n.wcProposalConnectingTo, colors.warning),
@@ -40,8 +30,7 @@ class ConnectionIdentity extends StatelessWidget {
             : l10n.connectConsentSimilar,
         colors.error,
       ),
-      _ when recognized => (l10n.connectConsentKnown, colors.cyan),
-      _ => (l10n.connectConsentUnknown, colors.warning),
+      _ => (l10n.connectConsentCheckAddress, colors.textMuted),
     };
     final similar =
         !wc &&
@@ -74,8 +63,6 @@ class ConnectionIdentity extends StatelessWidget {
             if (peer.name.isNotEmpty) Text(peer.name),
             if (peer.url.isNotEmpty) Text(peer.url),
           ],
-          if (recognized && request.knownName?.isNotEmpty == true)
-            Text(request.knownName!),
           if (similar && reference != null) ...[
             Text(reference.name),
             Text(reference.origin, style: context.tibaneMono()),
@@ -89,9 +76,9 @@ class ConnectionIdentity extends StatelessWidget {
             const SizedBox(height: 8),
             Text(warning, style: TextStyle(color: colors.warning)),
           ],
-          if (newGrant && !wc && !blocked) ...[
+          if (similar) ...[
             const SizedBox(height: 8),
-            Text(l10n.connectConsentNew),
+            Text(l10n.connectConsentCheckAddress),
           ],
         ],
       ),
