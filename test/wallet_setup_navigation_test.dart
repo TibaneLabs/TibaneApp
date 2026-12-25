@@ -249,6 +249,10 @@ void main() {
     final originalGreetingBounds = tester.getRect(greeting);
     final originalCreate = tester.getRect(create);
     final locales = AppLocalizations.supportedLocales;
+    expect(
+      lookupAppLocalizations(const Locale('es')).walletSetupGreeting,
+      'Bienvenido',
+    );
     final start = locales.indexOf(startLocale);
     final originalGreeting = lookupAppLocalizations(
       startLocale,

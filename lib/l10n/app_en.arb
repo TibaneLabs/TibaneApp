@@ -152,6 +152,10 @@
   "@languageNameFrench": {
     "description": "Endonym for French. Keep as 'Français' in every locale."
   },
+  "languageNameSpanish": "Español",
+  "@languageNameSpanish": {
+    "description": "Endonym for Spanish. Keep as 'Español' in every locale."
+  },
   "languageNameJapanese": "日本語",
   "@languageNameJapanese": {
     "description": "Endonym for Japanese. Keep as '日本語' in every locale."

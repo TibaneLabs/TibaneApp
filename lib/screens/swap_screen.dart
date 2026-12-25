@@ -156,6 +156,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   static const _slippagePresets = <int>[50, 100, 300];
   static const _quoteTimeout = Duration(seconds: 15);
   static const _tokenMaxQuoteTimeout = Duration(seconds: 6);
+  static final _solMaxReserve = BigInt.from(15000000); // 0.015 SOL
 
   ({int percent, String text, String? maxPair})? _amountPreset;
   int _quoteRequest = 0;
@@ -679,8 +680,8 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       _quoteOutUi = null;
     });
 
-    // LibWallet's native swaps are wallet-funded. MAX still fills the whole
-    // balance, but that exact amount leaves nothing for the network fee.
+    // Wallet-funded swaps still need a reserve when the full native balance
+    // is entered manually or the network has no fixed MAX reserve.
     if (wallet.kind == WalletKind.inapp &&
         input.mint == _nativeMint &&
         rawAmount == input.balance) {
@@ -874,7 +875,11 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     if (input == null) return;
     _amountFocus.unfocus();
     final pair = _swapPairKey;
-    final raw = input.balance * BigInt.from(percent) ~/ BigInt.from(100);
+    final raw = percent == 100 && _isSolana && input.mint == _nativeMint
+        ? (input.balance > _solMaxReserve
+              ? input.balance - _solMaxReserve
+              : BigInt.zero)
+        : input.balance * BigInt.from(percent) ~/ BigInt.from(100);
     final text = formatExactTokenAmount(raw, input.decimals);
     if (_amountController.text == text) {
       _onAmountChanged();

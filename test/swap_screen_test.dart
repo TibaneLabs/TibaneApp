@@ -608,25 +608,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  for (final (balance, exact) in [
-    (1000000000, '1'),
-    (520000000, '0.52'),
-    (5959822, '0.005959822'),
+  for (final (balance, expectedLamports, exact) in [
+    (1000000000, 985000000, '0.985'),
+    (520000000, 505000000, '0.505'),
+    (20959822, 5959822, '0.005959822'),
+    (15000000, 0, '0'),
+    (5959822, 0, '0'),
   ]) {
-    testWidgets('SOL MAX fills $exact immediately and preserves it', (
+    testWidgets('SOL MAX reserves fees and fills $exact from $balance', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(393, 1100));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final wallet = await _pump(tester, lamports: balance);
       final transport = wallet.backend.client.transport;
+      final quoteGate = Completer<void>();
+      transport.exactQuoteGate = quoteGate;
       final max = find.byKey(const Key('swap-percent-100'));
       await tester.tap(max);
       await tester.pump();
       final input = find.byKey(const Key('swap-amount-input'));
       expect(tester.widget<TextField>(input).controller!.text, exact);
       expect(transport.nativeMaxRequests, 0);
-      expect(transport.quoteParams, isNull);
+      expect(
+        transport.quoteParams?['amountIn'],
+        expectedLamports == 0 ? isNull : expectedLamports.toString(),
+      );
       expect(
         find.descendant(
           of: max,
@@ -637,14 +644,17 @@ void main() {
       final l10n = AppLocalizations.of(tester.element(find.byType(SwapScreen)));
       final submit = find.byKey(const Key('swap-submit'));
       await tester.ensureVisible(submit);
-      expect(find.text(l10n.swapReserveNetworkFee('SOL')), findsOneWidget);
+      expect(find.text(l10n.swapReserveNetworkFee('SOL')), findsNothing);
       expect(tester.widget<GradientButton>(submit).onPressed, isNull);
 
-      await tester.enterText(input, '0.001');
-      await tester.pump(const Duration(milliseconds: 600));
+      quoteGate.complete();
       await tester.pumpAndSettle();
-      expect(transport.quoteParams!['amountIn'], '1000000');
-      expect(tester.widget<GradientButton>(submit).onPressed, isNotNull);
+      expect(tester.widget<TextField>(input).controller!.text, exact);
+      expect(find.text(l10n.swapReserveNetworkFee('SOL')), findsNothing);
+      expect(
+        tester.widget<GradientButton>(submit).onPressed,
+        expectedLamports == 0 ? isNull : isNotNull,
+      );
     });
   }
 

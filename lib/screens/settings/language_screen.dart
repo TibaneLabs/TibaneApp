@@ -11,6 +11,8 @@ import '../../widgets/tibane_card.dart';
 String languageDisplayName(AppLocalizations l10n, Locale? locale) {
   if (locale == null) return l10n.languageSystemDefault;
   switch (locale.languageCode) {
+    case 'es':
+      return l10n.languageNameSpanish;
     case 'fr':
       return l10n.languageNameFrench;
     case 'ja':

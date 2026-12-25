@@ -12,7 +12,8 @@ void main() {
   const dir = 'lib/l10n';
 
   Set<String> keysOf(String path) {
-    final map = jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+    final map =
+        jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
     // Skip ARB metadata: "@@locale", "@@last_modified", and every "@key" entry.
     return map.keys.where((k) => !k.startsWith('@')).toSet();
   }
@@ -21,7 +22,7 @@ void main() {
     final en = keysOf('$dir/app_en.arb');
     expect(en, isNotEmpty);
 
-    for (final locale in const ['fr', 'ja', 'pt']) {
+    for (final locale in const ['es', 'fr', 'ja', 'pt']) {
       final keys = keysOf('$dir/app_$locale.arb');
       expect(
         en.difference(keys),
