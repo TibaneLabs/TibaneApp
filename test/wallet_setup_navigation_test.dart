@@ -179,14 +179,19 @@ void main() {
                 tester.getBottomLeft(greeting).dy,
             closeTo(20, 0.001),
           );
-          for (final key in [
-            'wallet-welcome-create',
-            'wallet-welcome-import',
+          for (final (key, label) in [
+            ('wallet-welcome-create', l10n.actionCreate),
+            ('wallet-welcome-import', l10n.actionImport),
           ]) {
-            final button = tester.widget<FilledButton>(find.byKey(Key(key)));
+            final target = find.byKey(Key(key));
+            final button = tester.widget<FilledButton>(target);
+            expect((button.child as Text).data, label);
+            if (scale == 1) {
+              expect(tester.getSize(target).height, 62);
+            }
             expect(
               button.style!.textStyle!.resolve({})!.fontSize,
-              closeTo(18 * 1.15, 0.001),
+              closeTo(20.7 * 1.15, 0.001),
             );
           }
           if (size.height == 852 && scale == 1) {

@@ -16,6 +16,7 @@ import 'package:tibaneapp/screens/wallet/inapp_import_screen.dart';
 import 'package:tibaneapp/screens/wallet/receive_screen.dart';
 import 'package:tibaneapp/screens/wallet/wallet_create_options_screen.dart';
 import 'package:tibaneapp/screens/wallet/widgets/account_switcher_sheet.dart';
+import 'package:tibaneapp/screens/wallet/widgets/account_switcher_view_model.dart';
 import 'package:tibaneapp/screens/wallet/widgets/orange_network_mark.dart';
 import 'package:tibaneapp/services/wallet/unified_account.dart';
 import 'package:tibaneapp/services/wallet/accounts_service.dart';
@@ -631,6 +632,139 @@ void main() {
       expect(find.byType(AccountSwitcherSheet), findsNothing);
     },
   );
+
+  for (final (chain, curve, chainId) in [
+    ('solana', 'ed25519', 'mainnet'),
+    ('ethereum', 'secp256k1', '1'),
+  ]) {
+    testWidgets('standalone $chain import has only one top-level row', (
+      tester,
+    ) async {
+      final account = UnifiedAccount(
+        backend: AccountBackend.inapp,
+        chain: chain,
+        address: 'sample-imported-address-for-display-testing',
+        label: 'Imported account',
+        accountName: 'Imported account',
+        walletId: 'private-key-wallet',
+        accountId: 'private-key-account',
+      );
+      Wallet fixture(
+        String id,
+        String name, {
+        int threshold = 1,
+        List<WalletKey> keys = const [],
+      }) => Wallet(
+        id: id,
+        name: name,
+        curve: curve,
+        threshold: threshold,
+        gen: 0,
+        pubkey: '',
+        chaincode: '',
+        created: DateTime.utc(2026),
+        modified: DateTime.utc(2026),
+        keys: keys,
+      );
+      var opened = 0;
+      final service = await _open(
+        tester,
+        accounts: [account, ..._accounts],
+        wallets: {
+          'wallet': fixture('wallet', 'Main wallet'),
+          'private-key-wallet': fixture(
+            'private-key-wallet',
+            account.accountName,
+            threshold: 0,
+            keys: const [
+              WalletKey(
+                id: 'test-key',
+                wallet: 'private-key-wallet',
+                type: 'StoreKey',
+                key: '',
+                gen: 0,
+              ),
+            ],
+          ),
+        },
+        onOpenWallet: () => opened++,
+      );
+      final importedRow = find.byKey(
+        const ValueKey('account-switcher-account-private-key-account'),
+      );
+      final walletRow = find.byKey(
+        const ValueKey('account-switcher-wallet-wallet'),
+      );
+      expect(find.text(account.accountName), findsOneWidget);
+      expect(
+        find.byKey(
+          const ValueKey('account-switcher-wallet-private-key-wallet'),
+        ),
+        findsNothing,
+      );
+      expect(
+        tester.getTopLeft(importedRow).dx,
+        tester.getTopLeft(walletRow).dx,
+      );
+      expect(
+        tester.getSize(importedRow).width,
+        tester.getSize(walletRow).width,
+      );
+      expect(
+        find.descendant(
+          of: importedRow,
+          matching: find.text(abbreviateAccountAddress(account.address)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<OrangeNetworkMark>(
+              find.descendant(
+                of: importedRow,
+                matching: find.byType(OrangeNetworkMark),
+              ),
+            )
+            .chain,
+        chain,
+      );
+      expect(
+        find.descendant(
+          of: importedRow,
+          matching: find.byIcon(Icons.check_circle),
+        ),
+        findsOneWidget,
+      );
+      final groups = walletAccountGroups(service, 'Unnamed');
+      // The selected signer is restored on startup without an explicit focus.
+      expect(service.focusedWalletAccountId, isNull);
+      expect(
+        focusedAdditionalWalletAccount(
+          service,
+          activeWalletGroup(service, groups),
+        ),
+        account,
+      );
+
+      await tester.tap(walletRow);
+      await tester.pumpAndSettle();
+      expect(
+        focusedAdditionalWalletAccount(
+          service,
+          activeWalletGroup(service, groups),
+        ),
+        isNull,
+      );
+      await tester.tap(find.text('Open accounts'));
+      await tester.pumpAndSettle();
+      await tester.tap(importedRow);
+      await tester.pumpAndSettle();
+      expect(service.focusedWalletAccountId, account.id);
+      expect(service.libwallet.currentNetwork?.chainId, chainId);
+      expect(opened, 1);
+      expect(find.byType(AccountSwitcherSheet), findsNothing);
+    });
+  }
 
   testWidgets(
     'sidebar keeps derived and attached accounts visible without an expander',
