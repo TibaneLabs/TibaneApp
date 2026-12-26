@@ -17,6 +17,7 @@ class AccountSwitcherGroup {
   final String? preferenceId;
   final List<UnifiedAccount> mainAccounts;
   final List<UnifiedAccount> additionalAccounts;
+  final bool isStandalonePrivateKey;
 
   const AccountSwitcherGroup({
     required this.id,
@@ -25,6 +26,7 @@ class AccountSwitcherGroup {
     required this.additionalAccounts,
     this.preferenceId,
     this.managedType,
+    this.isStandalonePrivateKey = false,
   });
 
   String get managedName =>
@@ -44,9 +46,16 @@ class AccountSwitcherGroup {
 UnifiedAccount? focusedAdditionalWalletAccount(
   WalletService wallet,
   AccountSwitcherGroup? group,
-) => group?.focusableAccounts
-    .where((account) => account.id == wallet.focusedWalletAccountId)
-    .firstOrNull;
+) {
+  if (group == null) return null;
+  // A standalone import has no wallet overview to fall back to on launch.
+  final accountId = group.isStandalonePrivateKey
+      ? wallet.currentAccount?.id
+      : wallet.focusedWalletAccountId;
+  return group.focusableAccounts
+      .where((account) => account.id == accountId)
+      .firstOrNull;
+}
 
 String additionalAccountDisplayName(
   WalletService wallet,
@@ -136,6 +145,9 @@ List<AccountSwitcherGroup> buildAccountGroups({
         walletName: root.name.trim().isEmpty ? unnamedLabel : root.name.trim(),
         managedType: logicalWallet.managedType(attachedWalletParents),
         preferenceId: walletGroups[root.id] ?? root.id,
+        isStandalonePrivateKey:
+            logicalWallet.wallets.length == 1 &&
+            walletContentsKind(root) == WalletContentsKind.imported,
         mainAccounts:
             walletAccounts
                 .where(

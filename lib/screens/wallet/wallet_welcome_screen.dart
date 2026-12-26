@@ -1,14 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
-import '../../services/app_lock_controller.dart';
 import '../../theme/tibane_theme.dart';
-import '../settings/app_lock_settings_tile.dart';
-import 'add_hardware_wallet_screen.dart';
 import '../../widgets/cat_logo.dart';
+import 'add_hardware_wallet_screen.dart';
 import 'inapp_import_screen.dart';
 import 'wallet_create_options_screen.dart';
 
@@ -29,15 +26,14 @@ class WalletWelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final lock = context.watch<AppLockController?>();
     final buttonStyle = FilledButton.styleFrom(
       backgroundColor: context.tibaneColors.orange,
       foregroundColor: TibaneColors.black,
-      minimumSize: const Size.fromHeight(56),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      minimumSize: const Size.fromHeight(62),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       shape: const StadiumBorder(),
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontSize: 20.7,
+        fontSize: 20.7 * 1.15,
         fontWeight: FontWeight.w600,
         letterSpacing: 0,
       ),
@@ -70,7 +66,7 @@ class WalletWelcomeScreen extends StatelessWidget {
                         _open(context, const WalletCreateOptionsScreen()),
                     style: buttonStyle,
                     child: Text(
-                      l10n.inappCreateButton,
+                      l10n.actionCreate,
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -80,7 +76,7 @@ class WalletWelcomeScreen extends StatelessWidget {
                     onPressed: () => _open(context, const InAppImportScreen()),
                     style: buttonStyle,
                     child: Text(
-                      l10n.inappImportTitle,
+                      l10n.actionImport,
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -98,24 +94,6 @@ class WalletWelcomeScreen extends StatelessWidget {
                     icon: const Icon(Icons.usb),
                     label: Text(l10n.hwAddTitle, textAlign: TextAlign.center),
                   ),
-                  if (!showBackButton &&
-                      lock != null &&
-                      lock.ready &&
-                      !lock.enabled)
-                    TextButton.icon(
-                      key: const Key('welcome-app-lock'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              AppLockSettingsScreen(controller: lock),
-                        ),
-                      ),
-                      icon: const Icon(Icons.lock_outline, size: 18),
-                      label: Text(
-                        l10n.appLockRecommend,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
                 ],
               ),
             ),

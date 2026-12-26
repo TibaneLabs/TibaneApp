@@ -275,23 +275,26 @@ class _AccountSwitcherSheetState extends State<AccountSwitcherSheet> {
   }) {
     final selectedAccount = selected ? focused : null;
     return [
-      _WalletTile(
-        id: group.id,
-        name: group.walletName,
-        chains: group.mainAccounts.map((account) => account.chain).toSet(),
-        selected: selected && selectedAccount == null,
-        onTap: _switching
-            ? null
-            : () => _select(
-                wallet,
-                group.mainAccounts.firstOrNull ?? group.accounts.first,
-              ),
-      ),
+      if (!group.isStandalonePrivateKey)
+        _WalletTile(
+          id: group.id,
+          name: group.walletName,
+          chains: group.mainAccounts.map((account) => account.chain).toSet(),
+          selected: selected && selectedAccount == null,
+          onTap: _switching
+              ? null
+              : () => _select(
+                  wallet,
+                  group.mainAccounts.firstOrNull ?? group.accounts.first,
+                ),
+        ),
       for (final account in group.focusableAccounts.where(
         (account) => !wallet.accountsService.isHiddenInSidebar(account),
       ))
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12),
+          padding: group.isStandalonePrivateKey
+              ? EdgeInsets.zero
+              : const EdgeInsetsDirectional.only(start: 12),
           child: _WalletTile(
             id: account.id,
             rowKey: ValueKey('account-switcher-account-${account.id}'),

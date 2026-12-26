@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tibaneapp/l10n/gen/app_localizations.dart';
 import 'package:tibaneapp/screens/settings/security_privacy_screen.dart';
+import 'package:tibaneapp/screens/wallet/wallet_welcome_screen.dart';
 import 'package:tibaneapp/services/app_lock_controller.dart';
 import 'package:tibaneapp/services/wallet_service.dart';
 import 'package:tibaneapp/theme/tibane_theme.dart';
@@ -47,6 +48,33 @@ Future<void> _pump(
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('first launch does not show an app lock shortcut', (
+    tester,
+  ) async {
+    final lock = AppLockController(authenticator: FakeAppLockAuthenticator());
+    addTearDown(lock.dispose);
+    await lock.load();
+    expect(lock.ready, isTrue);
+    expect(lock.enabled, isFalse);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppLockController>.value(
+        value: lock,
+        child: MaterialApp(
+          theme: TibaneTheme.darkTheme,
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const WalletWelcomeScreen(showBackButton: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('wallet-welcome-create')), findsOneWidget);
+    expect(find.byKey(const Key('wallet-welcome-import')), findsOneWidget);
+    expect(find.byKey(const Key('wallet-welcome-hardware')), findsOneWidget);
+    expect(find.byKey(const Key('welcome-app-lock')), findsNothing);
+  });
 
   testWidgets(
     'global app lock is available with no wallet and does not require a wallet password',
