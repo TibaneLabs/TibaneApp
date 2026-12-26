@@ -13,11 +13,18 @@ void main() {
 
   final contactWords = {
     'en': RegExp('email|phone|contact'),
+    'es': RegExp('correo|teléfono|contacto'),
     'pt': RegExp('e-mail|celular|contato'),
     'fr': RegExp('e-mail|téléphone|contact'),
     'ja': RegExp('登録'),
   };
-  const codeWords = {'en': 'code', 'pt': 'código', 'fr': 'code', 'ja': 'コード'};
+  const codeWords = {
+    'en': 'code',
+    'es': 'código',
+    'pt': 'código',
+    'fr': 'code',
+    'ja': 'コード',
+  };
   for (final locale in AppLocalizations.supportedLocales) {
     final language = locale.languageCode;
     test('standard MPC restore requirements are explicit in $language', () {

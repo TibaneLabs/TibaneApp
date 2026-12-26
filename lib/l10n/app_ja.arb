@@ -52,6 +52,7 @@
   "sendReceiptFailedTitle": "送信に失敗しました",
   "sendReceiptFailedBody": "ネットワークでこの送金を完了できませんでした。",
   "browserApproveTrustedSite": "信頼できるサイトの場合のみ承認してください。",
+  "browserUnknownEffects": "この取引のすべての影響を確認できませんでした。信頼できるサイトの場合のみ承認してください。",
   "browserBaseUnits": "数量（最小単位）",
   "walletPasswordUpdateIncomplete": "パスワードの変更が完了していません。両方を保管し、同じ旧パスワードと新パスワードで再試行してください。",
   "walletOperationChanged": "アカウントまたはネットワークが変更されました。取引を再確認してください。",

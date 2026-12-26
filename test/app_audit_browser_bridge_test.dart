@@ -56,11 +56,16 @@ void main() {
     // With no decoded effects the raw details start expanded. The one-byte
     // fixture is shown in full and can be collapsed and reopened.
     final raw = find.text('00');
+    final details = find.text(
+      AppLocalizations.of(context).browserReviewTechnicalDetails,
+    );
     expect(raw, findsOneWidget);
-    await tester.tap(find.byType(ExpansionTile));
+    await tester.ensureVisible(details);
+    await tester.tap(details);
     await tester.pumpAndSettle();
     expect(raw, findsNothing);
-    await tester.tap(find.byType(ExpansionTile));
+    await tester.ensureVisible(details);
+    await tester.tap(details);
     await tester.pumpAndSettle();
     expect(raw, findsOneWidget);
     // Cancel the fixture; no request can be approved or signed.

@@ -288,7 +288,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.browserReviewZero), findsOneWidget);
       expect(find.text(l10n.browserReviewGrantBody), findsNothing);
-      expect(find.text(l10n.browserApproveTrustedSite), findsOneWidget);
+      expect(find.text(l10n.browserUnknownEffects), findsOneWidget);
       expect(find.text(_spender), findsOneWidget);
       await _decline(tester, l10n.actionReject, result);
     },
@@ -310,16 +310,18 @@ void main() {
       expect(find.text(_origin), findsOneWidget);
       expect(find.text(abbreviateAccountAddress(_account)), findsOneWidget);
       expect(find.text(l10n.sendFeeUnavailable), findsOneWidget);
-      expect(find.text(l10n.browserApproveTrustedSite), findsOneWidget);
+      expect(find.text(l10n.browserUnknownEffects), findsOneWidget);
+      expect(find.text(l10n.browserApproveTrustedSite), findsNothing);
       expect(find.text('unknown'), findsNothing);
       expect(find.text('Action not identified'), findsNothing);
-      expect(find.textContaining('ab ab ab'), findsNothing);
+      // Nothing was decoded, so the raw details start open.
+      expect(find.textContaining('ab ab ab'), findsOneWidget);
       expect(find.text(l10n.browserReviewScroll), findsNothing);
       expect(tester.widget<FilledButton>(approve).onPressed, isNotNull);
       await tester.ensureVisible(details);
       await tester.tap(details);
       await tester.pumpAndSettle();
-      expect(find.textContaining('ab ab ab'), findsOneWidget);
+      expect(find.textContaining('ab ab ab'), findsNothing);
       expect(tester.widget<FilledButton>(approve).onPressed, isNotNull);
       await tester.tap(approve);
       await tester.pumpAndSettle();

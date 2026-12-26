@@ -66,6 +66,7 @@
   "sendReceiptFailedTitle": "Send failed",
   "sendReceiptFailedBody": "The network could not complete this transfer.",
   "browserApproveTrustedSite": "Only approve if you trust this site.",
+  "browserUnknownEffects": "We could not verify all effects of this transaction. Only approve if you trust this site.",
   "browserBaseUnits": "Amount (base units)",
   "walletPasswordUpdateIncomplete": "The password update is incomplete. Keep both passwords and retry with the same old and new passwords.",
   "walletOperationChanged": "The account or network changed. Review the transaction again.",

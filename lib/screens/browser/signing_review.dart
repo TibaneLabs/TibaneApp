@@ -374,6 +374,12 @@ Widget _transactionBody(
             effect.amount == tx['value'] &&
             effect.to.toLowerCase() == tx['to']?.toString().toLowerCase(),
       );
+  // Say so when the effects are missing, partial or not shown above, and
+  // open the raw details when nothing at all could be decoded.
+  final unverified =
+      effects.isEmpty ||
+      req.effectsUnavailable.isNotEmpty ||
+      effects.any((effect) => !_isReadableEffect(effect));
   final onlyEffect = effects.length == 1 ? effects.single : null;
   final summary =
       onlyEffect != null &&
@@ -488,9 +494,14 @@ Widget _transactionBody(
             label: l10n.browserReviewDelta,
           ),
       const Divider(height: 24),
-      _WarningRow(text: l10n.browserApproveTrustedSite),
+      _WarningRow(
+        text: unverified
+            ? l10n.browserUnknownEffects
+            : l10n.browserApproveTrustedSite,
+      ),
       const Divider(height: 24),
       ExpansionTile(
+        initiallyExpanded: effects.isEmpty,
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 8),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,

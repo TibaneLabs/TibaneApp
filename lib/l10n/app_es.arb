@@ -53,6 +53,7 @@
   "sendReceiptFailedTitle": "Falló el envío",
   "sendReceiptFailedBody": "La red no pudo completar esta transferencia.",
   "browserApproveTrustedSite": "Aprueba solo si confías en este sitio.",
+  "browserUnknownEffects": "No pudimos verificar todos los efectos de esta transacción. Aprueba solo si confías en este sitio.",
   "browserBaseUnits": "Monto (unidades de base)",
   "walletPasswordUpdateIncomplete": "El cambio de contraseña no se completó. Conserva ambas contraseñas y vuelve a intentarlo con las mismas contraseñas anterior y nueva.",
   "walletOperationChanged": "La cuenta o la red cambiaron. Revisar la transacción de nuevo.",
