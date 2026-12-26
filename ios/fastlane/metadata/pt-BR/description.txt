@@ -32,7 +32,7 @@ NAVEGADOR DE DAPPS
 - Abra qualquer dApp da Solana no navegador do app.
 - Assine com a carteira que você já configurou.
 
-Disponível em português, inglês, francês e japonês.
+Disponível em português, inglês, espanhol, francês e japonês.
 
 Código aberto. Criado pela Tibane Labs, uma equipe de pesquisa em Solana que leva o nome do gato que deu início a tudo.
 

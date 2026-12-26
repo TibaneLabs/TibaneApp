@@ -1,26 +1,24 @@
-Uma grande atualização: carteiras de hardware, novas ferramentas para Solana e uma carteira redesenhada.
+Uma atualização focada em segurança, com revisões mais claras antes de enviar ou assinar.
 
-CARTEIRAS DE HARDWARE
-- Suporte a Ledger, incluindo atualização de firmware, verificação de autenticidade e gerenciamento de apps.
-- Carteiras CatCard (cartão inteligente) via USB.
-- Assinadores offline por QR codes animados.
+SEGURANÇA
+- Central de segurança: o status do dispositivo, da carteira e das conexões em um só lugar.
+- Permissões de tokens: revise e revogue permissões de gasto em redes EVM.
+- Verificar recuperação: uma lista para confirmar que seus backups estão em ordem.
+- Bloqueio do app: bloqueie agora ou automaticamente após inatividade.
+- As telas de recuperação ficam ocultas durante a gravação de tela.
 
-NOVAS FERRAMENTAS PARA SOLANA
-- Venda em lote: venda vários tokens por SOL de uma só vez.
-- Recuperar SOL: feche contas de token vazias e receba de volta o aluguel.
-- Meus stakes: todas as suas posições ChiefStaker em um só lugar.
-- Selo de verificação em tokens conhecidos.
+ENVIO E ASSINATURA
+- A revisão do envio mostra o histórico do destinatário e alertas sobre o endereço.
+- Os pedidos de sites explicam permissões, mudanças nos ativos e limites de gasto antes da sua aprovação.
+- O MAX do swap mantém SOL suficiente para as taxas, e os erros estão mais claros.
 
 CARTEIRA
-- Contas agrupadas por carteira, com opções para mostrar ou ocultar.
-- Guia passo a passo para criar uma carteira MPC.
-- Melhorias nas contas Bitcoin e EVM.
-- Envie com um toque para as contas das suas outras carteiras.
-- O swap mostra os saldos dos dois lados, com cotações MAX mais precisas.
-- Visão de lucros e perdas, e histórico de atividades redesenhado.
-- Bloqueio opcional com o código do iPhone.
+- Recuperar fundos: traga fundos de outra carteira com a frase de recuperação, a chave privada ou o arquivo keystore.
+- Oculte saldos e escolha quais moedas mostrar.
+- Orientações mais claras sobre backup e recuperação MPC.
+- Staking: correções nas retiradas, e Meus stakes mostra quando você pode retirar.
+- Aparência clara ou escura.
 
 E MAIS
-- Disponível em francês, japonês e português.
-- Requer iOS 15 ou posterior.
+- Agora disponível em espanhol.
 - Muitas melhorias de design e correções de bugs.

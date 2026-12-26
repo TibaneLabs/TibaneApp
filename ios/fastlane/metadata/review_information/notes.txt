@@ -3,7 +3,7 @@ Tibane is a non-custodial Solana wallet and toolset. No account or login is requ
 Most of the app (Home, Staking pool browsing, Token info, dApp browser) is fully accessible without setting up a wallet.
 
 To exercise the in-app wallet creation/recovery flow:
-- Open the Wallet tab and tap "Create wallet" or "Recover wallet".
+- Open the Wallet tab and tap "Create" or "Import".
 - When prompted for a phone number, use the test number: +1 (404) 555-1234
 - The OTP code for that test number is: 000000
 

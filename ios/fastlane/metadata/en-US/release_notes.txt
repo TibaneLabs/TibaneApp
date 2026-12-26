@@ -1,26 +1,24 @@
-A big update: hardware wallets, new Solana tools, and a redesigned wallet.
+A security-focused update, with clearer reviews before you send or sign.
 
-HARDWARE WALLETS
-- Ledger support, including firmware updates, genuine check, and app management.
-- CatCard smart-card wallets over USB.
-- Air-gapped signers via animated QR codes.
+SECURITY
+- Security Center: device, wallet, and connection status in one place.
+- Token approvals: review and revoke spending permissions on EVM networks.
+- Recovery check: a checklist to confirm your backups are in order.
+- App lock: lock now, or automatically after inactivity.
+- Recovery screens are hidden during screen recording.
 
-NEW SOLANA TOOLS
-- Bulk Sell: sell several tokens for SOL at once.
-- Reclaim SOL: close empty token accounts and recover their rent.
-- My Staked: all your ChiefStaker positions in one place.
-- Verified badges on known tokens.
+SENDING AND SIGNING
+- Send review shows recipient history and address warnings.
+- Site requests explain permissions, asset changes, and spending limits before you approve.
+- Swap MAX keeps enough SOL for fees, and errors are clearer.
 
 WALLET
-- Accounts grouped by wallet, with options to show or hide them.
-- Step-by-step guide for creating an MPC wallet.
-- Improved Bitcoin and EVM account handling.
-- Send to your other wallets' accounts in one tap.
-- Swap shows balances on both sides, with more accurate MAX quotes.
-- Profit and loss view, and a redesigned activity history.
-- Optional app lock with your iPhone passcode.
+- Recover funds: move funds in from another wallet with its recovery phrase, private key, or keystore file.
+- Hide balances and choose which coins to show.
+- Clearer MPC backup and recovery guidance.
+- Staking: withdrawal fixes, and My Staked shows when you can withdraw.
+- Light and dark appearance.
 
 ALSO
-- Available in French, Japanese, and Portuguese.
-- Requires iOS 15 or later.
+- Now available in Spanish.
 - Many design improvements and bug fixes.

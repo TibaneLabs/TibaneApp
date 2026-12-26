@@ -1,0 +1,41 @@
+Tibane reúne en una sola app rápida todo lo que importa para quienes usan Solana a fondo: una billetera no custodial, intercambios de tokens, un explorador de staking con estadísticas de los pools en vivo, herramientas para limpiar tu billetera y recuperar SOL, e información de tokens con sus principales holders, capitalización de mercado y suministro.
+
+BILLETERA
+- No custodial: tú mantienes el control de tus claves.
+- Crea una billetera MPC con configuración guiada o usa una frase de recuperación clásica.
+- Billeteras de hardware: Ledger, CatCard y firmantes aislados por códigos QR.
+- Solana primero, con cuentas de Bitcoin y EVM en la misma app.
+- Saldos en vivo, total del portafolio, ganancias y pérdidas, e historial completo de actividad.
+- Insignia de verificación en tokens conocidos.
+- Centro de seguridad, revisión de aprobaciones de tokens y comprobación de tus copias de seguridad.
+- Bloqueo opcional de la app con Face ID, Touch ID o el código de tu iPhone.
+
+INTERCAMBIO Y VENTA MASIVA
+- Intercambia tokens de Solana con la mejor cotización disponible.
+- Venta masiva: vende varios tokens por SOL en un solo flujo.
+
+POOLS DE STAKING
+- Explora todos los pools de ChiefStaker: total en staking, recompensas, número de miembros.
+- Consulta las estadísticas completas de un pool: peso, decaimiento (tau), hitos.
+- Mi staking: todas tus posiciones y recompensas pendientes en un solo lugar, con Reclamar todo en un toque.
+
+LIMPIEZA Y RECUPERACIÓN DE SOL
+- Recuperar SOL: cierra cuentas de token vacías y recupera su depósito (unos 0,002 SOL cada una).
+- Incinerador: quema tokens basura, NFT y dominios .sol sin usar.
+- Modo patrocinado: un relay paga la comisión de red, con propina ajustable.
+
+INFORMACIÓN DE TOKENS
+- Consulta cualquier token SPL: suministro, capitalización de mercado, cantidad quemada, decimales.
+- Principales holders con porcentajes en la cadena.
+- Dirección de mint que se copia con un toque.
+
+NAVEGADOR DE DAPPS
+- Abre cualquier dApp de Solana desde el navegador integrado.
+- Firma con la billetera que ya tienes configurada.
+
+Disponible en español, inglés, francés, japonés y portugués.
+
+Código abierto. Creado por Tibane Labs, un equipo de investigación de Solana que lleva el nombre de la gata con la que empezó todo.
+
+Privacidad: https://tibane.net/app/privacy
+Código fuente: https://tibane.net

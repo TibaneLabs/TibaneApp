@@ -284,7 +284,16 @@ class _ShellWithRunnerState extends State<_ShellWithRunner> {
     await _wait(400);
 
     // 8) Wallet creation/import entry point.
-    _push(const WalletWelcomeScreen());
+    // The greeting rotates through every language each second; hold it on
+    // the app language for the capture.
+    _push(
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: const WalletWelcomeScreen(),
+        ),
+      ),
+    );
     await _wait(900);
     await _captureAt(8);
     _pop();

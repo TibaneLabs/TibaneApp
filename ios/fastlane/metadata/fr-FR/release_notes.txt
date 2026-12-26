@@ -1,26 +1,24 @@
-Une grosse mise à jour : portefeuilles matériels, nouveaux outils Solana et portefeuille repensé.
+Une mise à jour axée sur la sécurité, avec des vérifications plus claires avant d'envoyer ou de signer.
 
-PORTEFEUILLES MATÉRIELS
-- Prise en charge de Ledger, avec mises à jour du firmware, vérification d'authenticité et gestion des applications.
-- Portefeuilles CatCard (carte à puce) en USB.
-- Signataires hors ligne par QR codes animés.
+SÉCURITÉ
+- Centre de sécurité : l'état de l'appareil, du portefeuille et des connexions au même endroit.
+- Autorisations de jetons : consultez et révoquez les permissions de dépense sur les réseaux EVM.
+- Vérifier la récupération : une liste de contrôle pour vous assurer que vos sauvegardes sont en ordre.
+- Verrouillage de l'application : immédiat, ou automatique après une période d'inactivité.
+- Les écrans de récupération sont masqués pendant l'enregistrement de l'écran.
 
-NOUVEAUX OUTILS SOLANA
-- Vente groupée : vendez plusieurs tokens contre du SOL en une fois.
-- Récupérer des SOL : fermez les comptes de tokens vides et récupérez leur loyer.
-- Mes positions : tous vos stakes ChiefStaker au même endroit.
-- Badges de vérification sur les tokens connus.
+ENVOI ET SIGNATURE
+- La vérification d'un envoi affiche l'historique du destinataire et les alertes sur l'adresse.
+- Les demandes des sites expliquent les permissions, les changements d'actifs et les limites de dépense avant votre approbation.
+- Le MAX du swap conserve assez de SOL pour les frais, et les erreurs sont plus claires.
 
 PORTEFEUILLE
-- Comptes regroupés par portefeuille, avec options pour les afficher ou les masquer.
-- Guide pas à pas pour créer un portefeuille MPC.
-- Meilleure gestion des comptes Bitcoin et EVM.
-- Envoi en un geste vers les comptes de vos autres portefeuilles.
-- Le swap affiche les soldes des deux côtés, avec des cotations MAX plus précises.
-- Vue des plus-values et moins-values, et historique des activités repensé.
-- Verrouillage facultatif avec le code de votre iPhone.
+- Récupérer des fonds : transférez les fonds d'un autre portefeuille avec sa phrase de récupération, sa clé privée ou son fichier keystore.
+- Masquez les soldes et choisissez les jetons à afficher.
+- Consignes de sauvegarde et de récupération MPC plus claires.
+- Staking : corrections des retraits, et Mes positions indique quand vous pouvez retirer.
+- Apparence claire ou sombre.
 
 ET AUSSI
-- Disponible en français, japonais et portugais.
-- iOS 15 ou ultérieur requis.
+- Désormais disponible en espagnol.
 - Nombreuses améliorations visuelles et corrections de bugs.

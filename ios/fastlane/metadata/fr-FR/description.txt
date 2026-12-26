@@ -32,7 +32,7 @@ NAVIGATEUR DAPP
 - Lancez n'importe quelle dApp Solana depuis le navigateur intégré.
 - Signez avec le portefeuille que vous avez déjà configuré.
 
-Disponible en français, anglais, japonais et portugais.
+Disponible en français, anglais, espagnol, japonais et portugais.
 
 Open source. Développé par Tibane Labs, une équipe de recherche Solana qui doit son nom au chat à l'origine de tout.
 

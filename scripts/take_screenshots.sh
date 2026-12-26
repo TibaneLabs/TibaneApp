@@ -9,7 +9,7 @@
 #   ./scripts/take_screenshots.sh "iPad Pro 13-inch (M4)"
 #   ./scripts/take_screenshots.sh <UDID> ipad                             # explicit prefix when device is a UDID
 #   ./scripts/take_screenshots.sh <UDID> iphone
-#   ./scripts/take_screenshots.sh "iPhone 17 Pro Max" iphone ja         # app language (en, fr, ja, pt)
+#   ./scripts/take_screenshots.sh "iPhone 17 Pro Max" iphone ja         # app language (en, fr, ja, pt, es)
 
 set -e
 
@@ -18,13 +18,14 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 DEFAULT_DEVICE="iPhone 16 Pro Max"
 DEVICE="${1:-$DEFAULT_DEVICE}"
 PREFIX_OVERRIDE="${2:-}"   # optional: "ipad" or "iphone"
-APP_LOCALE="${3:-en}"      # app language: en, fr, ja, pt
+APP_LOCALE="${3:-en}"      # app language: en, fr, ja, pt, es
 # App Store Connect folder for each app language.
 case "$APP_LOCALE" in
     en) STORE_LOCALE="en-US" ;;
     fr) STORE_LOCALE="fr-FR" ;;
     ja) STORE_LOCALE="ja" ;;
     pt) STORE_LOCALE="pt-BR" ;;
+    es) STORE_LOCALE="es-MX" ;;
     *) echo "Unknown locale: $APP_LOCALE"; exit 1 ;;
 esac
 SCREENSHOTS_DIR="$PROJECT_DIR/fastlane/screenshots/$STORE_LOCALE"

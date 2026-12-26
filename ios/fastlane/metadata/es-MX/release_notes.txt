@@ -1,0 +1,24 @@
+Una actualización centrada en la seguridad, con revisiones más claras antes de enviar o firmar.
+
+SEGURIDAD
+- Centro de seguridad: el estado del dispositivo, la billetera y las conexiones en un solo lugar.
+- Aprobaciones de tokens: revisa y revoca permisos de gasto en redes EVM.
+- Comprobación de recuperación: una lista para confirmar que tus copias de seguridad están en orden.
+- Bloqueo de la app: bloquea ahora o automáticamente tras un tiempo de inactividad.
+- Las pantallas de recuperación se ocultan durante la grabación de pantalla.
+
+ENVÍO Y FIRMA
+- La revisión del envío muestra el historial del destinatario y las alertas sobre la dirección.
+- Las solicitudes de los sitios explican los permisos, los cambios en tus activos y los límites de gasto antes de que apruebes.
+- El MÁX del intercambio conserva suficiente SOL para las comisiones, y los errores son más claros.
+
+BILLETERA
+- Recuperar fondos: trae los fondos de otra billetera con su frase de recuperación, su clave privada o su archivo keystore.
+- Oculta los saldos y elige qué monedas mostrar.
+- Indicaciones más claras sobre la copia de seguridad y la recuperación MPC.
+- Staking: correcciones en los retiros, y Mi staking muestra cuándo puedes retirar.
+- Apariencia clara u oscura.
+
+Y ADEMÁS
+- Ahora disponible en español.
+- Muchas mejoras de diseño y correcciones de errores.
