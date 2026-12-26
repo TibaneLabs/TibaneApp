@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:libwallet/libwallet.dart';
 import 'package:tibaneapp/l10n/l10n.dart';
 import 'package:tibaneapp/screens/browser/approval_sheets.dart';
+import 'package:tibaneapp/services/wallet/unified_account.dart'
+    show abbreviateAccountAddress;
 import 'package:tibaneapp/theme/tibane_theme.dart';
 
 const _origin = 'https://gallery.example';
@@ -138,7 +140,7 @@ void main() {
         await tester.pumpAndSettle();
         for (final text in [
           _origin,
-          _account,
+          abbreviateAccountAddress(_account),
           'Ethereum',
           _recipient,
           '123456789',

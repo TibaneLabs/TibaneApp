@@ -122,7 +122,6 @@ Future<void> runSecurityCenterSmoke(WidgetTester tester) async {
   final result = showConnectSheet(
     tester.element(find.byType(SecurityCenterScreen)),
     host: request.host,
-    accountId: 'demo',
     accountAddress: address,
     request: request,
   );
@@ -131,8 +130,7 @@ Future<void> runSecurityCenterSmoke(WidgetTester tester) async {
     origin,
     address,
     'eth_accounts',
-    l10n.connectConsentNew,
-    l10n.connectConsentUnknown,
+    l10n.connectConsentCheckAddress,
     l10n.connectConsentRead,
     l10n.connectConsentSignAndSend,
   ]) {

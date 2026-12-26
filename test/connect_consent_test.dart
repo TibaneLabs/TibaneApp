@@ -41,7 +41,6 @@ Future<bool> _connect(BuildContext context, Map<String, dynamic> value) {
     context,
     host: request.host,
     accountAddress: _address,
-    accountId: 'selected',
     request: request,
   );
 }
@@ -57,7 +56,7 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   for (final locale in AppLocalizations.supportedLocales) {
-    testWidgets('new site shows grant and full origin in $locale', (
+    testWidgets('site shows the address reminder and permissions in $locale', (
       tester,
     ) async {
       final context = await _screen(tester, locale);
@@ -76,8 +75,7 @@ void main() {
         _origin,
         _address,
         'eth_accounts',
-        l10n.connectConsentUnknown,
-        l10n.connectConsentNew,
+        l10n.connectConsentCheckAddress,
         l10n.connectConsentRead,
         l10n.connectConsentSignAndSend,
       ]) {
@@ -150,24 +148,40 @@ void main() {
     });
   }
 
-  testWidgets('recognized origin shows its name and the active capabilities', (
+  testWidgets(
+    'registered origin uses the same reminder without an endorsement',
+    (tester) async {
+      final context = await _screen(tester, const Locale('en'));
+      final l10n = context.l10n;
+      final result = _connect(context, {
+        'originClassification': 'trusted',
+        'originTrusted': true,
+        'knownName': 'Art Gallery',
+        'alreadyConnected': ['selected'],
+        'disclosure': {'accountRead': true, 'requestSignatures': true},
+      });
+      await tester.pumpAndSettle();
+      expect(find.text(_origin), findsOneWidget);
+      expect(find.text(l10n.connectConsentCheckAddress), findsOneWidget);
+      expect(find.text('Art Gallery'), findsNothing);
+      expect(find.text('Recognized site'), findsNothing);
+      expect(find.text('Unverified site'), findsNothing);
+      expect(find.text(l10n.connectConsentSign), findsOneWidget);
+      expect(find.text(l10n.connectConsentSignAndSend), findsNothing);
+      await _tap(tester, l10n.actionReject);
+      expect(await result, isFalse);
+    },
+  );
+
+  testWidgets('lookalike warning is shown alongside the address reminder', (
     tester,
   ) async {
     final context = await _screen(tester, const Locale('en'));
     final l10n = context.l10n;
-    final result = _connect(context, {
-      'originClassification': 'trusted',
-      'originTrusted': true,
-      'knownName': 'Art Gallery',
-      'alreadyConnected': ['selected'],
-      'disclosure': {'accountRead': true, 'requestSignatures': true},
-    });
+    final result = _connect(context, {'originClassification': 'lookalike'});
     await tester.pumpAndSettle();
-    expect(find.text('Art Gallery'), findsOneWidget);
-    expect(find.text(l10n.connectConsentKnown), findsOneWidget);
-    expect(find.text(l10n.connectConsentNew), findsNothing);
-    expect(find.text(l10n.connectConsentSign), findsOneWidget);
-    expect(find.text(l10n.connectConsentSignAndSend), findsNothing);
+    expect(find.text(l10n.connectConsentAddressWarning), findsOneWidget);
+    expect(find.text(l10n.connectConsentCheckAddress), findsOneWidget);
     await _tap(tester, l10n.actionReject);
     expect(await result, isFalse);
   });

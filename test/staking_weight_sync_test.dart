@@ -8,48 +8,62 @@ StakingPool _pool({
   required BigInt baseTime,
   required BigInt initialBaseTime,
   required BigInt tauSeconds,
-}) =>
-    StakingPool(
-      address: 'POOL',
-      mint: '',
-      tokenVault: '',
-      authority: '',
-      totalStaked: BigInt.zero,
-      sumStakeExp: BigInt.zero,
-      tauSeconds: tauSeconds,
-      baseTime: baseTime,
-      accRewardPerWeightedShare: BigInt.zero,
-      lastUpdateTime: BigInt.zero,
-      bump: 0,
-      lastSyncedLamports: BigInt.zero,
-      minStakeAmount: BigInt.zero,
-      lockDurationSeconds: BigInt.zero,
-      unstakeCooldownSeconds: BigInt.zero,
-      initialBaseTime: initialBaseTime,
-    );
+}) => StakingPool(
+  address: 'POOL',
+  mint: '',
+  tokenVault: '',
+  authority: '',
+  totalStaked: BigInt.zero,
+  sumStakeExp: BigInt.zero,
+  tauSeconds: tauSeconds,
+  baseTime: baseTime,
+  accRewardPerWeightedShare: BigInt.zero,
+  lastUpdateTime: BigInt.zero,
+  bump: 0,
+  lastSyncedLamports: BigInt.zero,
+  minStakeAmount: BigInt.zero,
+  lockDurationSeconds: BigInt.zero,
+  unstakeCooldownSeconds: BigInt.zero,
+  initialBaseTime: initialBaseTime,
+);
 
 UserStake _stake({
   required BigInt expStartFactor,
   required BigInt baseTimeSnapshot,
   BigInt? amount,
-}) =>
-    UserStake(
-      owner: 'OWNER',
-      pool: 'POOL',
-      amount: amount ?? BigInt.from(1),
-      stakeTime: BigInt.zero,
-      expStartFactor: expStartFactor,
-      rewardDebt: BigInt.zero,
-      bump: 0,
-      unstakeRequestAmount: BigInt.zero,
-      unstakeRequestTime: BigInt.zero,
-      lastStakeTime: BigInt.zero,
-      baseTimeSnapshot: baseTimeSnapshot,
-      totalRewardsClaimed: BigInt.zero,
-      claimedRewardsWad: BigInt.zero,
-    );
+}) => UserStake(
+  owner: 'OWNER',
+  pool: 'POOL',
+  amount: amount ?? BigInt.from(1),
+  stakeTime: BigInt.zero,
+  expStartFactor: expStartFactor,
+  rewardDebt: BigInt.zero,
+  bump: 0,
+  unstakeRequestAmount: BigInt.zero,
+  unstakeRequestTime: BigInt.zero,
+  lastStakeTime: BigInt.zero,
+  baseTimeSnapshot: baseTimeSnapshot,
+  totalRewardsClaimed: BigInt.zero,
+  claimedRewardsWad: BigInt.zero,
+);
 
 void main() {
+  test('new stakes rebase only after the site threshold', () {
+    final pool = _pool(
+      baseTime: BigInt.from(1000),
+      initialBaseTime: BigInt.zero,
+      tauSeconds: BigInt.from(100),
+    );
+    expect(
+      pool.needsSyncBeforeStake(DateTime.fromMillisecondsSinceEpoch(2900000)),
+      isFalse,
+    );
+    expect(
+      pool.needsSyncBeforeStake(DateTime.fromMillisecondsSinceEpoch(2901000)),
+      isTrue,
+    );
+  });
+
   group('calculateWeightPercent rebase sync', () {
     // Mainnet pool FLNFLHnFp8S2ENwTDRatNnGH5TCvyUrp7wHh24BqJ1bJ
     // (mint DRtvTCz…pump). Live values captured while reproducing
@@ -77,21 +91,22 @@ void main() {
       expect(weight, lessThan(100));
     });
 
-    test('legacy account (baseTimeSnapshot=0) syncs against initialBaseTime',
-        () {
-      // Pre-snapshot accounts get the same treatment, using
-      // initialBaseTime as the implicit calibration anchor.
-      final stake = _stake(
-        expStartFactor: BigInt.parse('1139569234688720105'),
-        baseTimeSnapshot: BigInt.zero,
-      );
-      final weight = calculateWeightPercent(pool, stake);
-      expect(weight, greaterThan(95));
-      expect(weight, lessThan(100));
-    });
+    test(
+      'legacy account (baseTimeSnapshot=0) syncs against initialBaseTime',
+      () {
+        // Pre-snapshot accounts get the same treatment, using
+        // initialBaseTime as the implicit calibration anchor.
+        final stake = _stake(
+          expStartFactor: BigInt.parse('1139569234688720105'),
+          baseTimeSnapshot: BigInt.zero,
+        );
+        final weight = calculateWeightPercent(pool, stake);
+        expect(weight, greaterThan(95));
+        expect(weight, lessThan(100));
+      },
+    );
 
-    test('already-synced user (baseTimeSnapshot == baseTime) is untouched',
-        () {
+    test('already-synced user (baseTimeSnapshot == baseTime) is untouched', () {
       // Sanity: no sync needed when the snapshot matches the pool's
       // current base. The factor was calibrated post-rebase so the
       // value flows through unchanged — but the displayed weight is

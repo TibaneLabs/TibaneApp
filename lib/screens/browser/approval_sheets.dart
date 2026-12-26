@@ -25,9 +25,12 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/balances_store.dart';
+import '../../services/wallet/unified_account.dart'
+    show abbreviateAccountAddress;
 import '../../theme/tibane_theme.dart';
 import '../../utils/context_extensions.dart';
 import '../../utils/amount.dart';
+import '../../widgets/network_logos.dart';
 import 'connect_consent.dart';
 
 part 'signing_review.dart';
@@ -47,7 +50,9 @@ Future<bool> showTransactionSignSheet(
         host: req.host.isEmpty ? l10n.commonUnknown : req.host,
         approveLabel: l10n.actionApprove,
         canApprove: !blocking,
-        requireReview: true,
+        requireReview: req.isWalletConnect,
+        pinActions: true,
+        showSiteIcon: !req.isWalletConnect,
         request: req,
         body: _transactionBody(context, req, payload, accountAddress),
       ) ??
@@ -58,7 +63,6 @@ Future<bool> showConnectSheet(
   BuildContext context, {
   required String host,
   required String accountAddress,
-  String? accountId,
   ConnectRequest? request,
 }) async {
   final l10n = context.l10n;
@@ -77,7 +81,11 @@ Future<bool> showConnectSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (request != null)
-              ConnectionIdentity(request: request, accountId: accountId),
+              ConnectionIdentity(request: request)
+            else ...[
+              Text(l10n.connectConsentCheckAddress),
+              const SizedBox(height: 16),
+            ],
             _KeyValue(l10n.browserApprovalAccount, accountAddress),
             const SizedBox(height: 16),
             ConnectionPermissions(
@@ -348,6 +356,8 @@ Future<bool?> _show(
   required Widget body,
   bool canApprove = true,
   bool requireReview = false,
+  bool pinActions = false,
+  bool showSiteIcon = false,
   PendingRequest? request,
 }) {
   return showModalBottomSheet<bool>(
@@ -380,12 +390,27 @@ Future<bool?> _show(
             const SizedBox(height: 16),
             Text(title, style: ctx.textTheme.titleLarge),
             const SizedBox(height: 4),
-            Text(
-              host,
-              style: TextStyle(
-                color: context.tibaneColors.textMuted,
-                fontSize: 13,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showSiteIcon) ...[
+                  Icon(
+                    Icons.language,
+                    size: 16,
+                    color: ctx.tibaneColors.textMuted,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    host,
+                    style: TextStyle(
+                      color: ctx.tibaneColors.textMuted,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             if (peer != null &&
@@ -435,8 +460,13 @@ Future<bool?> _show(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(ctx).height * .88,
         ),
-        child: requireReview && canApprove
-            ? _ReviewViewport(content: content, actions: actions)
+        child: requireReview || pinActions
+            ? _ReviewViewport(
+                content: content,
+                actions: actions,
+                canApprove: canApprove,
+                requireReview: requireReview,
+              )
             : SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

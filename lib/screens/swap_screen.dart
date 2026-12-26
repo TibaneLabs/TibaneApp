@@ -156,14 +156,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   static const _slippagePresets = <int>[50, 100, 300];
   static const _quoteTimeout = Duration(seconds: 15);
   static const _tokenMaxQuoteTimeout = Duration(seconds: 6);
+  static final _solMaxReserve = BigInt.from(15000000); // 0.015 SOL
 
-  // The displayed holding is the full balance. Cache the backend's spendable
-  // maximum separately: it accounts for fees and output-account rent.
-  BigInt? _maxSpendableRaw;
-  String? _maxSpendableForPair;
-  bool _loadingMax = false;
   ({int percent, String text, String? maxPair})? _amountPreset;
-  int _amountRequest = 0;
   int _quoteRequest = 0;
   int _holdingsRequest = 0;
   String? _lastAccountContext;
@@ -297,7 +292,6 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       _lastAccountContext = _accountContext;
       _quoteDebounce?.cancel();
       _quoteRequest++;
-      _amountRequest++;
       _holdingsRequest++;
       setState(() {
         _holdings = [];
@@ -312,9 +306,6 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         _error = null;
         _errorReport = null;
         _loadingQuote = false;
-        _loadingMax = false;
-        _maxSpendableRaw = null;
-        _maxSpendableForPair = null;
         _amountController.clear();
       });
       if (wallet.isConnected) _loadHoldings();
@@ -359,12 +350,10 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   }
 
   void _onAmountChanged() {
-    _amountRequest++;
     _quoteRequest++;
     _quoteDebounce?.cancel();
     setState(() {
       if (_amountPreset?.text != _amountController.text) _amountPreset = null;
-      _loadingMax = false;
       _loadingQuote = false;
       _jupiterQuote = null;
       _lwQuote = null;
@@ -663,34 +652,18 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
   }
 
   Future<void> _fetchQuote() async {
-    if (_selectedInput == null || _selectedOutput == null) return;
+    final input = _selectedInput;
+    if (input == null || _selectedOutput == null) return;
     // Accept both period and comma as the decimal separator — the iOS
     // numeric keyboard adapts to the device locale, so European users
     // get a comma key and Dart's parser would otherwise reject it.
     final amountStr = normalizeDecimal(_amountController.text);
     if (amountStr.isEmpty) return;
 
-    final rawAmount = parseTokenAmount(amountStr, _selectedInput!.decimals);
+    final rawAmount = parseTokenAmount(amountStr, input.decimals);
     if (rawAmount == null || rawAmount <= BigInt.zero) return;
-    // Prefer the backend's fee/rent-adjusted limit when available; otherwise
-    // check the full balance here and let quoting enforce spendability.
-    final hasSpendableMax =
-        _maxSpendableRaw != null && _maxSpendableForPair == _swapPairKey;
-    var ceiling = hasSpendableMax ? _maxSpendableRaw! : _selectedInput!.balance;
-    if (ceiling > _selectedInput!.balance) ceiling = _selectedInput!.balance;
-    if (rawAmount > ceiling) {
-      debugPrint(
-        '[swap.validate] EXCEEDS raw=$rawAmount ceiling=$ceiling '
-        'uiBalance=${_selectedInput!.uiBalance} '
-        'maxSpendableRaw=$_maxSpendableRaw '
-        'symbol=${_selectedInput!.symbol} dec=${_selectedInput!.decimals}',
-      );
-      final l10n = context.l10n;
-      setState(
-        () => _quoteError = hasSpendableMax
-            ? l10n.swapExceedsSpendableMax
-            : l10n.swapExceedsBalance,
-      );
+    if (rawAmount > input.balance) {
+      setState(() => _quoteError = context.l10n.swapExceedsBalance);
       return;
     }
 
@@ -706,6 +679,15 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       _jupiterQuote = null;
       _quoteOutUi = null;
     });
+
+    // Wallet-funded swaps still need a reserve when the full native balance
+    // is entered manually or the network has no fixed MAX reserve.
+    if (wallet.kind == WalletKind.inapp &&
+        input.mint == _nativeMint &&
+        rawAmount == input.balance) {
+      _showNativeFeeWarning(input);
+      return;
+    }
 
     try {
       if (wallet.kind == WalletKind.inapp) {
@@ -725,11 +707,32 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     }
   }
 
+  void _showNativeFeeWarning(TokenHolding input) {
+    setState(() {
+      _quoteError = context.l10n.swapReserveNetworkFee(input.symbol);
+      _loadingQuote = false;
+    });
+  }
+
+  bool _fitsNativeFee(TokenHolding input, BigInt rawAmount, lw.Amount? fee) {
+    if (input.mint != _nativeMint ||
+        fee == null ||
+        fee.isMax ||
+        fee.exp < 0 ||
+        fee.exp > 255) {
+      return true;
+    }
+    final remaining = input.balance - rawAmount;
+    final ten = BigInt.from(10);
+    return remaining * ten.pow(fee.exp) >= fee.value * ten.pow(input.decimals);
+  }
+
   Future<void> _fetchQuoteJupiter(
     WalletService wallet,
     BigInt rawAmount,
     int request,
   ) async {
+    final input = _selectedInput!;
     final quote = await _jupiter
         .fetchQuote(
           inputMint: _selectedInput!.mint,
@@ -740,6 +743,16 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
         )
         .timeout(_quoteTimeout);
     if (!mounted || request != _quoteRequest) return;
+    final lamports = quote.networkFeeLamports;
+    final fee = lamports == null ? null : lw.Amount(BigInt.from(lamports), 9);
+    if (!_fitsNativeFee(input, rawAmount, fee) ||
+        (input.mint == _nativeMint &&
+            rawAmount == input.balance &&
+            fee == null &&
+            !quote.gasless)) {
+      _showNativeFeeWarning(input);
+      return;
+    }
     setState(() {
       _jupiterQuote = quote;
       _lwQuote = null;
@@ -834,6 +847,10 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       usedTokenMax = true;
     }
     if (!isCurrent()) return;
+    if (!_fitsNativeFee(input, rawAmount, quote.networkFee)) {
+      _showNativeFeeWarning(input);
+      return;
+    }
     setState(() {
       _lwQuote = quote;
       _lwQuoteUsesTokenMax = usedTokenMax;
@@ -853,132 +870,34 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       _amountPreset?.text == _amountController.text &&
       _amountPreset?.maxPair == _swapPairKey;
 
-  Future<void> _setPercent(int percent) async {
+  void _setPercent(int percent) {
     final input = _selectedInput;
     if (input == null) return;
     _amountFocus.unfocus();
-    final request = ++_amountRequest;
     final pair = _swapPairKey;
-    final output = _selectedOutput;
-    final wallet = context.read<WalletService>();
-    bool isCurrent() =>
-        mounted && request == _amountRequest && pair == _swapPairKey;
-    var raw = input.balance * BigInt.from(percent) ~/ BigInt.from(100);
-    lw.SwapQuote? maxQuote;
-    // Token fees are paid in the native currency, not subtracted from tokens.
-    // Filling MAX must not depend on a second balance scan or a swap route.
-    if (percent == 100 && input.mint == _nativeMint && output != null) {
-      _quoteDebounce?.cancel();
-      _quoteRequest++;
-      setState(() {
-        _loadingMax = true;
-        _loadingQuote = false;
-        _quoteError = null;
-        _error = null;
-        _errorReport = null;
-        _hasQuote = false;
-        _lwQuote = null;
-        _jupiterQuote = null;
-        _quoteOutUi = null;
-      });
-      try {
-        final client = await wallet.libwallet.ensureClient().timeout(
-          _quoteTimeout,
-        );
-        if (!isCurrent()) return;
-        final quote = await client.swap
-            .maxSpendable(
-              tokenIn: SwapTokenRef(
-                address: swapTokenAddress(input.mint, nativeMint: _nativeMint),
-                decimals: input.decimals,
-                symbol: input.symbol,
-              ),
-              tokenOut: SwapTokenRef(
-                address: swapTokenAddress(output.mint, nativeMint: _nativeMint),
-                decimals: _outputDecimals,
-                symbol: output.symbol,
-              ),
-              from: wallet.kind == WalletKind.inapp
-                  ? wallet.libwallet.accountId ?? wallet.publicKey
-                  : wallet.publicKey,
-              network: wallet.libwallet.currentNetwork?.id,
-              slippageBps: _slippageBps,
-            )
-            .timeout(_quoteTimeout);
-        if (!isCurrent()) return;
-        if (!quote.isExecutable && quote.status != 'no_route') {
-          setState(
-            () => _quoteError = walletErrorMessageForContext(
-              context,
-              lw.SwapError(code: quote.status, message: quote.statusMessage),
-            ),
-          );
-          return;
-        }
-        final quoteRaw = quote.amountIn.isMax
-            ? null
-            : parseTokenAmount(quote.amountIn.toString(), input.decimals);
-        if (quoteRaw == null || quoteRaw <= BigInt.zero) {
-          setState(
-            () => _quoteError = walletErrorMessageForContext(
-              context,
-              lw.SwapError(code: quote.status, message: quote.statusMessage),
-            ),
-          );
-          return;
-        }
-        raw = quoteRaw < input.balance ? quoteRaw : input.balance;
-        if (raw <= BigInt.zero) {
-          setState(() => _quoteError = context.l10n.swapMaxAmountUnavailable);
-          return;
-        }
-        _maxSpendableRaw = raw;
-        _maxSpendableForPair = pair;
-        if (quote.isExecutable &&
-            raw == quoteRaw &&
-            wallet.kind == WalletKind.inapp) {
-          maxQuote = quote;
-        }
-      } catch (e) {
-        if (!isCurrent()) return;
-        setState(() => _quoteError = context.l10n.swapMaxAmountUnavailable);
-        debugPrint('swap.maxSpendable failed: $e');
-        return;
-      } finally {
-        if (mounted && request == _amountRequest) {
-          setState(() => _loadingMax = false);
-        }
-      }
-    } else if (percent == 100 && input.mint == _nativeMint) {
-      setState(() => _quoteError = context.l10n.swapMaxAmountUnavailable);
-      return;
-    }
-    if (!isCurrent()) return;
-    // Format the official base-unit amount exactly; rounding can exceed MAX.
+    final raw = percent == 100 && _isSolana && input.mint == _nativeMint
+        ? (input.balance > _solMaxReserve
+              ? input.balance - _solMaxReserve
+              : BigInt.zero)
+        : input.balance * BigInt.from(percent) ~/ BigInt.from(100);
     final text = formatExactTokenAmount(raw, input.decimals);
-    _amountController.text = text;
+    if (_amountController.text == text) {
+      _onAmountChanged();
+    } else {
+      _amountController.text = text;
+    }
     setState(() {
       _amountPreset = (
         percent: percent,
         text: text,
         maxPair: percent == 100 ? pair : null,
       );
-      if (maxQuote != null) {
-        _quoteDebounce?.cancel();
-        _lwQuote = maxQuote;
-        _lwQuoteUsesTokenMax = false;
-        _jupiterQuote = null;
-        _hasQuote = true;
-        _quoteOutUi = maxQuote.amountOut.toDouble();
-        _loadingQuote = false;
-      }
+      _error = null;
+      _errorReport = null;
     });
-    if (percent == 100 &&
-        maxQuote == null &&
-        _selectedOutput != null &&
-        raw > BigInt.zero) {
+    if (percent == 100 && _selectedOutput != null && raw > BigInt.zero) {
       _quoteDebounce?.cancel();
-      await _fetchQuote();
+      unawaited(_fetchQuote());
     }
   }
 
@@ -1339,7 +1258,6 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
     // An amount and any in-flight quote belong to the old direction.
     _quoteDebounce?.cancel();
     _quoteRequest++;
-    _amountRequest++;
     setState(() {
       _selectedInput = newInput;
       _selectedOutput = _SwapToken(
@@ -1354,10 +1272,7 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
       _jupiterQuote = null;
       _lwQuote = null;
       _loadingQuote = false;
-      _loadingMax = false;
       _amountPreset = null;
-      _maxSpendableRaw = null;
-      _maxSpendableForPair = null;
       _hasQuote = false;
       _quoteOutUi = null;
       _quoteError = null;
@@ -1788,11 +1703,9 @@ class _SwapScreenState extends State<SwapScreen> with TxConfirmationRefresh {
                       key: Key('swap-percent-$pct'),
                       label: pct == 100 ? l10n.sendMax : '$pct%',
                       selected: selectedPercent == pct,
-                      loading: pct == 100 && _loadingMax,
-                      onTap:
-                          _selectedInput != null && !(pct == 100 && _loadingMax)
-                          ? () => _setPercent(pct)
-                          : null,
+                      onTap: _selectedInput == null
+                          ? null
+                          : () => _setPercent(pct),
                     ),
                   ),
                 ),
@@ -2322,14 +2235,12 @@ class _SwapToken {
 class _PercentButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
-  final bool loading;
   final bool selected;
 
   const _PercentButton({
     super.key,
     required this.label,
     this.onTap,
-    this.loading = false,
     this.selected = false,
   });
 
@@ -2354,36 +2265,17 @@ class _PercentButton extends StatelessWidget {
           ),
         ),
         child: Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Opacity(
-                opacity: loading ? 0 : 1,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: context.tibaneMono(
-                      fontSize: 15.84,
-                      fontWeight: FontWeight.w500,
-                      color: onTap != null
-                          ? orange
-                          : context.tibaneColors.textDim,
-                    ),
-                  ),
-                ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: context.tibaneMono(
+                fontSize: 15.84,
+                fontWeight: FontWeight.w500,
+                color: onTap != null ? orange : context.tibaneColors.textDim,
               ),
-              if (loading)
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: orange,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),

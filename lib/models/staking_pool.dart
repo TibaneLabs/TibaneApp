@@ -74,6 +74,13 @@ class StakingPool {
     return now - initialBaseTime.toInt();
   }
 
+  /// Match ChiefStaker's site: rebase ahead of the on-chain age limit.
+  bool needsSyncBeforeStake(DateTime now) {
+    final timestamp = BigInt.from(now.millisecondsSinceEpoch ~/ 1000);
+    return tauSeconds > BigInt.zero &&
+        timestamp - baseTime > tauSeconds * BigInt.from(19);
+  }
+
   /// Format tau as human-readable duration
   String get tauFormatted {
     final tau = tauSeconds.toInt();
@@ -216,6 +223,12 @@ class UserStake {
   });
 
   bool get hasUnstakeRequest => unstakeRequestAmount > BigInt.zero;
+
+  bool isReadyToWithdraw(StakingPool pool, DateTime now) =>
+      hasUnstakeRequest &&
+      (pool.unstakeCooldownSeconds == BigInt.zero ||
+          BigInt.from(now.millisecondsSinceEpoch ~/ 1000) >=
+              unstakeRequestTime + pool.unstakeCooldownSeconds);
 
   static UserStake? deserialize(Uint8List data) {
     if (data.length < 153) return null;

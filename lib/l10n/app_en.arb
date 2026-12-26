@@ -65,7 +65,7 @@
   "transactionSubmittedBody": "Waiting for network confirmation. Check Activity for the final status.",
   "sendReceiptFailedTitle": "Send failed",
   "sendReceiptFailedBody": "The network could not complete this transfer.",
-  "browserUnknownEffects": "We could not verify all effects of this transaction. Only approve if you trust this site.",
+  "browserApproveTrustedSite": "Only approve if you trust this site.",
   "browserBaseUnits": "Amount (base units)",
   "walletPasswordUpdateIncomplete": "The password update is incomplete. Keep both passwords and retry with the same old and new passwords.",
   "walletOperationChanged": "The account or network changed. Review the transaction again.",
@@ -151,6 +151,10 @@
   "languageNameFrench": "Français",
   "@languageNameFrench": {
     "description": "Endonym for French. Keep as 'Français' in every locale."
+  },
+  "languageNameSpanish": "Español",
+  "@languageNameSpanish": {
+    "description": "Endonym for Spanish. Keep as 'Español' in every locale."
   },
   "languageNameJapanese": "日本語",
   "@languageNameJapanese": {
@@ -1679,8 +1683,14 @@
   "swapSwitching": "Switching…",
   "swapNoSolanaMainnet": "No Solana mainnet found",
   "swapExceedsBalance": "Amount exceeds balance",
-  "swapExceedsSpendableMax": "Amount exceeds spendable max (keep some SOL for fees)",
-  "swapMaxAmountUnavailable": "Max amount unavailable for this pair",
+  "swapReserveNetworkFee": "Reduce the amount to leave some {symbol} for network fees.",
+  "@swapReserveNetworkFee": {
+    "placeholders": {
+      "symbol": {
+        "type": "String"
+      }
+    }
+  },
   "sendMaxAmountUnavailable": "Couldn't calculate the maximum right now. Please try again.",
   "swapNotConfirmed": "Could not confirm the swap.",
   "swapUkUnavailableTitle": "Swap not available in your region",
@@ -1987,6 +1997,7 @@
     }
   },
   "stakingCooldownReady": "Ready",
+  "stakingReadyToWithdraw": "Ready to Withdraw",
   "stakingActionsSection": "ACTIONS",
   "stakingClaimRewards": "Claim {amount} SOL",
   "@stakingClaimRewards": {
@@ -2444,9 +2455,7 @@
   "wcSessionsPair": "Pair",
   "wcSessionsSessionsSection": "Sessions",
   "wcSessionsEmpty": "No active sessions.",
-  "connectConsentNew": "New connection for this account. Check the full site address before continuing.",
-  "connectConsentKnown": "Recognized site",
-  "connectConsentUnknown": "Unverified site",
+  "connectConsentCheckAddress": "Check the full site address before continuing.",
   "connectConsentSimilar": "This address resembles a recognized site. Check the original address below.",
   "connectConsentBlocked": "Connection blocked",
   "connectConsentUnicode": "Internationalized address",
@@ -2474,6 +2483,7 @@
   "wcProposalAccountsToExpose": "Accounts to expose",
   "wcProposalNoAccounts": "You don't have any accounts that match the chains this dApp is asking for.",
   "browserReviewScroll": "Scroll to the end to review all details",
+  "browserReviewTechnicalDetails": "Technical details",
   "browserReviewTransfer": "Transfer",
   "browserReviewOutgoing": "You send",
   "browserReviewIncoming": "You receive",
@@ -2504,7 +2514,7 @@
   "browserReviewMethod": "Method",
   "browserReviewBaseUnits": "base units",
   "browserReviewToken": "Token",
-  "browserReviewTransferCall": "Transaction request",
+  "browserReviewTransferCall": "Review transaction",
   "browserReviewCurrentValue": "Amount sent with the call",
   "browserApprovalConnectTitle": "Connect wallet",
   "browserApprovalAccount": "Account",

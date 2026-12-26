@@ -43,6 +43,7 @@ void main() {
 
     expect(find.text('System default'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
+    expect(find.text('Español'), findsOneWidget);
     expect(find.text('Français'), findsOneWidget);
     expect(find.text('日本語'), findsOneWidget);
     expect(find.text('Português (Brasil)'), findsOneWidget);
@@ -57,12 +58,12 @@ void main() {
   testWidgets('tapping a language selects and persists it', (tester) async {
     final controller = await pumpSwitcher(tester);
 
-    await tester.tap(find.text('Français'));
+    await tester.tap(find.text('Español'));
     await tester.pumpAndSettle();
 
-    expect(controller.locale, const Locale('fr'));
+    expect(controller.locale, const Locale('es'));
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('app_locale'), 'fr');
+    expect(prefs.getString('app_locale'), 'es');
   });
 
   testWidgets('Japanese renders (glyphs present, not empty)', (tester) async {

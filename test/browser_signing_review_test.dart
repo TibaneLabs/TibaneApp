@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import 'package:tibaneapp/l10n/l10n.dart';
 import 'package:tibaneapp/screens/browser/approval_sheets.dart';
 import 'package:tibaneapp/services/balances_store.dart';
+import 'package:tibaneapp/services/wallet/unified_account.dart'
+    show abbreviateAccountAddress;
 import 'package:tibaneapp/theme/tibane_theme.dart';
 
 const _account = '0x1111111111111111111111111111111111111111';
@@ -71,23 +73,22 @@ Future<bool> _message(
   accountAddress: _account,
 );
 
-Future<bool> _transaction(BuildContext context, Map<String, dynamic> data) =>
-    showTransactionSignSheet(
-      context,
-      req:
-          PendingRequest.fromJson({
-                'Type': 'transaction_sign',
-                'Host': _origin,
-                'Value': {
-                  'network': _network,
-                  'networkName': 'Ethereum',
-                  ...data,
-                },
-              })
-              as TransactionSignRequest,
-      payload: Uint8List(0),
-      accountAddress: _account,
-    );
+Future<bool> _transaction(
+  BuildContext context,
+  Map<String, dynamic> data, {
+  Uint8List? payload,
+}) => showTransactionSignSheet(
+  context,
+  req:
+      PendingRequest.fromJson({
+            'Type': 'transaction_sign',
+            'Host': _origin,
+            'Value': {'network': _network, 'networkName': 'Ethereum', ...data},
+          })
+          as TransactionSignRequest,
+  payload: payload ?? Uint8List(0),
+  accountAddress: _account,
+);
 
 Future<void> _decline(
   WidgetTester tester,
@@ -260,11 +261,16 @@ void main() {
       _spender,
       _token,
       '$amount ${l10n.browserReviewBaseUnits}',
-      '61234',
-      '314',
-      '41',
       l10n.sendFeeUnavailable,
     ]) {
+      expect(find.text(text), findsOneWidget);
+    }
+    expect(find.text('61234'), findsNothing);
+    final details = find.text(l10n.browserReviewTechnicalDetails);
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    for (final text in ['61234', '314', '41', _account]) {
       expect(find.text(text), findsOneWidget);
     }
     await _decline(tester, l10n.actionReject, result);
@@ -282,8 +288,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.browserReviewZero), findsOneWidget);
       expect(find.text(l10n.browserReviewGrantBody), findsNothing);
-      expect(find.text(l10n.browserUnknownEffects), findsOneWidget);
+      expect(find.text(l10n.browserApproveTrustedSite), findsOneWidget);
       expect(find.text(_spender), findsOneWidget);
+      await _decline(tester, l10n.actionReject, result);
+    },
+  );
+
+  testWidgets(
+    'browser approvals do not require opening or scrolling raw details',
+    (tester) async {
+      final context = await _screen(tester);
+      final l10n = context.l10n;
+      final payload = Uint8List(450)..fillRange(0, 450, 0xab);
+      final result = _transaction(context, {
+        'decodedMethod': 'unknown',
+        'effectsUnavailable': 'simulation timed out',
+      }, payload: payload);
+      await tester.pumpAndSettle();
+      final approve = find.widgetWithText(FilledButton, l10n.actionApprove);
+      final details = find.text(l10n.browserReviewTechnicalDetails);
+      expect(find.text(_origin), findsOneWidget);
+      expect(find.text(abbreviateAccountAddress(_account)), findsOneWidget);
+      expect(find.text(l10n.sendFeeUnavailable), findsOneWidget);
+      expect(find.text(l10n.browserApproveTrustedSite), findsOneWidget);
+      expect(find.text('unknown'), findsNothing);
+      expect(find.text('Action not identified'), findsNothing);
+      expect(find.textContaining('ab ab ab'), findsNothing);
+      expect(find.text(l10n.browserReviewScroll), findsNothing);
+      expect(tester.widget<FilledButton>(approve).onPressed, isNotNull);
+      await tester.ensureVisible(details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ab ab ab'), findsOneWidget);
+      expect(tester.widget<FilledButton>(approve).onPressed, isNotNull);
+      await tester.tap(approve);
+      await tester.pumpAndSettle();
+      expect(await result, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a blocking transaction advisory still disables approval', (
+    tester,
+  ) async {
+    final context = await _screen(tester);
+    final l10n = context.l10n;
+    final result = _transaction(context, {
+      'warnings': [
+        {'severity': 'block', 'message': 'Transaction blocked'},
+      ],
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Transaction blocked'), findsOneWidget);
+    final approve = find.widgetWithText(FilledButton, l10n.actionApprove);
+    expect(tester.widget<FilledButton>(approve).onPressed, isNull);
+    await _decline(tester, l10n.actionReject, result);
+  });
+
+  testWidgets(
+    'a known native transfer shows the exact amount and fee upfront',
+    (tester) async {
+      final context = await _screen(tester);
+      final l10n = context.l10n;
+      final result = _transaction(context, {
+        'effects': [
+          {
+            'type': 'native_transfer',
+            'from': _account,
+            'to': _spender,
+            'amount': '1000000000000000000',
+          },
+        ],
+        'feeAmount': '21000000000000',
+        'feeDecimals': 18,
+        'feeSymbol': 'ETH',
+      });
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.browserReviewOutgoing), findsOneWidget);
+      expect(find.text('1 ETH'), findsOneWidget);
+      expect(find.text('0.000021 ETH'), findsOneWidget);
+      expect(find.text(_spender), findsOneWidget);
+      expect(find.text(l10n.browserReviewScroll), findsNothing);
       await _decline(tester, l10n.actionReject, result);
     },
   );

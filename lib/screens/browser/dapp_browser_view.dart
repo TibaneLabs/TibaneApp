@@ -109,6 +109,12 @@ class _DAppBrowserViewState extends State<DAppBrowserView> {
   Future<void> _bootstrap() async {
     final wallet = context.read<WalletService>();
     final client = await wallet.libwallet.ensureClient();
+    try {
+      await registerTibaneBrowserOrigin(client.web3);
+    } catch (error) {
+      // Keep the default origin checks if the registry is unavailable.
+      debugPrint('Could not register Tibane browser origin: $error');
+    }
     final iconData = await rootBundle.load('assets/app_icon.png');
     final iconB64 = base64Encode(iconData.buffer.asUint8List());
 
