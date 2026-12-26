@@ -1,0 +1,5 @@
+Sécurité : Centre de sécurité, consultation et révocation des autorisations de jetons (EVM), liste de contrôle de récupération, verrouillage immédiat ou après inactivité.
+Vérifications plus claires avant d'envoyer ou de signer : historique du destinataire, alertes sur l'adresse, effets des demandes des sites.
+Récupérez les fonds d'un autre portefeuille (phrase, clé privée ou keystore).
+Soldes masquables, apparence claire ou sombre, corrections du staking.
+Désormais en espagnol.

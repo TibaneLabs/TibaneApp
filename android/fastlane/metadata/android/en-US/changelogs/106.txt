@@ -1,0 +1,5 @@
+Security: a Security Center, token approval review and revoke on EVM networks, a recovery checklist, and app lock on demand or after inactivity.
+Clearer reviews before you send or sign: recipient history, address warnings, and what a site request changes.
+Recover funds from another wallet with its recovery phrase, private key, or keystore file.
+Hide balances, choose which coins to show, light or dark appearance, staking withdrawal fixes.
+Now in Spanish.

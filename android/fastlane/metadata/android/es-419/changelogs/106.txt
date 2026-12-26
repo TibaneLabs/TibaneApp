@@ -1,0 +1,5 @@
+Seguridad: Centro de seguridad, revisión y revocación de aprobaciones de tokens (EVM), lista de comprobación de recuperación y bloqueo inmediato o tras inactividad.
+Revisiones más claras antes de enviar o firmar: historial del destinatario, alertas de dirección y qué cambia cada solicitud de un sitio.
+Recupera fondos de otra billetera (frase, clave privada o keystore).
+Oculta saldos, apariencia clara u oscura y correcciones en el staking.
+Ahora en español.

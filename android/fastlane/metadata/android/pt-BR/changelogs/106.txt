@@ -1,0 +1,5 @@
+Segurança: Central de segurança, revisão e revogação de permissões de tokens (EVM), lista de verificação de recuperação e bloqueio imediato ou após inatividade.
+Revisões mais claras antes de enviar ou assinar: histórico do destinatário, alertas de endereço e o que cada pedido de site altera.
+Recupere fundos de outra carteira (frase, chave privada ou keystore).
+Ocultar saldos, aparência clara ou escura e correções no staking.
+Agora em espanhol.

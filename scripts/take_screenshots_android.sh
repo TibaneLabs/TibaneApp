@@ -9,7 +9,7 @@
 #   ./scripts/take_screenshots_android.sh                                # Pixel 7 Pro phone
 #   ./scripts/take_screenshots_android.sh Pixel_7_Pro_API_35
 #   ./scripts/take_screenshots_android.sh Tablet_10in_API_33 tenInch     # tablet
-#   ./scripts/take_screenshots_android.sh Pixel_7_Pro_API_35 phone ja    # app language (en, fr, ja, pt)
+#   ./scripts/take_screenshots_android.sh Pixel_7_Pro_API_35 phone ja    # app language (en, fr, ja, pt, es)
 
 set -e
 
@@ -25,6 +25,7 @@ case "$APP_LOCALE" in
     fr) STORE_LOCALE="fr-FR" ;;
     ja) STORE_LOCALE="ja-JP" ;;
     pt) STORE_LOCALE="pt-BR" ;;
+    es) STORE_LOCALE="es-419" ;;
     *) echo "Unknown locale: $APP_LOCALE"; exit 1 ;;
 esac
 case "$KIND" in

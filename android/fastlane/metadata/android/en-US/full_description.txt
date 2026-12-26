@@ -33,7 +33,7 @@ DAPP BROWSER
 - Launch any Solana dApp from the in-app browser.
 - Sign with the wallet you already have set up.
 
-Available in English, French, Japanese, and Portuguese.
+Available in English, French, Japanese, Portuguese, and Spanish.
 
 Open source. Built by Tibane Labs, a Solana research team named after the cat that started it all.
 
